@@ -1,0 +1,62 @@
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--bg-chrome);
+  color: var(--ink);
+  font: var(--ui-body);
+  /* Un logiciel de bureau : on ne sélectionne pas le texte de l'interface. */
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: default;
+}
+
+button {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-md);
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+
+input,
+select {
+  margin: 0;
+  color: inherit;
+  font: inherit;
+}
+
+a {
+  color: var(--accent);
+}
+
+svg {
+  flex: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+  }
+}

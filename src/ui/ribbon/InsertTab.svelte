@@ -1,0 +1,50 @@
+<script lang="ts">
+  import ArrowRightToLine from '@lucide/svelte/icons/arrow-right-to-line'
+  import BookText from '@lucide/svelte/icons/book-text'
+  import Code from '@lucide/svelte/icons/code'
+  import File from '@lucide/svelte/icons/file'
+  import FileText from '@lucide/svelte/icons/file-text'
+  import Image from '@lucide/svelte/icons/image'
+  import Images from '@lucide/svelte/icons/images'
+  import Link from '@lucide/svelte/icons/link'
+  import Note from '@lucide/svelte/icons/panel-bottom'
+  import PageBreak from '@lucide/svelte/icons/separator-horizontal'
+  import Sigma from '@lucide/svelte/icons/sigma'
+  import Table from '@lucide/svelte/icons/table'
+  import TableOfContents from '@lucide/svelte/icons/table-of-contents'
+  import TableProperties from '@lucide/svelte/icons/table-properties'
+  import RibbonButton from './RibbonButton.svelte'
+  import RibbonGroup from './RibbonGroup.svelte'
+</script>
+
+<RibbonGroup label="Pages">
+  <RibbonButton large label="Page de garde" icon={FileText} />
+  <div class="col">
+    <RibbonButton label="Page blanche" icon={File} />
+    <RibbonButton label="Saut de page" icon={PageBreak} />
+  </div>
+</RibbonGroup>
+
+<RibbonGroup label="Éléments">
+  <RibbonButton large label="Image" icon={Image} />
+  <RibbonButton large label="Tableau" icon={Table} />
+  <RibbonButton large label="Équation" icon={Sigma} />
+  <RibbonButton large label="Code" icon={Code} />
+</RibbonGroup>
+
+<RibbonGroup label="Liens">
+  <div class="col">
+    <RibbonButton label="Lien" icon={Link} />
+    <RibbonButton label="Renvoi" icon={ArrowRightToLine} />
+    <RibbonButton label="Note de bas de page" icon={Note} />
+  </div>
+</RibbonGroup>
+
+<RibbonGroup label="Listes automatiques">
+  <RibbonButton large label="Table des matières" icon={TableOfContents} />
+  <div class="col">
+    <RibbonButton label="Table des figures" icon={Images} />
+    <RibbonButton label="Table des tableaux" icon={TableProperties} />
+    <RibbonButton label="Glossaire" icon={BookText} />
+  </div>
+</RibbonGroup>

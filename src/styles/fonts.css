@@ -1,0 +1,23 @@
+/* Latin Modern Roman : la police des documents LaTeX (licence GUST, voir assets/fonts). */
+@font-face {
+  font-family: 'Latin Modern Roman';
+  src: url('../assets/fonts/LatinModernRoman-Regular.woff') format('woff');
+  font-weight: 400;
+}
+@font-face {
+  font-family: 'Latin Modern Roman';
+  src: url('../assets/fonts/LatinModernRoman-Italic.woff') format('woff');
+  font-weight: 400;
+  font-style: italic;
+}
+@font-face {
+  font-family: 'Latin Modern Roman';
+  src: url('../assets/fonts/LatinModernRoman-Bold.woff') format('woff');
+  font-weight: 700;
+}
+@font-face {
+  font-family: 'Latin Modern Roman';
+  src: url('../assets/fonts/LatinModernRoman-BoldItalic.woff') format('woff');
+  font-weight: 700;
+  font-style: italic;
+}

@@ -1,0 +1,107 @@
+/*
+ * Jetons de la charte OTex Editor. Le nom de chaque variable est celui de la charte.
+ * Le thème sombre change les valeurs des couleurs, jamais les noms.
+ */
+:root {
+  color-scheme: light;
+
+  /* Fonds */
+  --bg-chrome: #f3f3f3;
+  --bg-panel: #fafafa;
+  --bg-canvas: #e4e4e4;
+  --bg-raised: #ffffff;
+  --bg-hover: #e6e6e6;
+  --bg-pressed: #d9d9d9;
+
+  /* Page : toujours blanche, comme le PDF */
+  --page: #ffffff;
+  --page-ink: #1f1f1f;
+
+  /* Filets et texte */
+  --line: #dadada;
+  --line-strong: #8a8a8a;
+  --ink: #1f1f1f;
+  --ink-muted: #5c5c5c;
+
+  /* Accent */
+  --accent: #1a5bbe;
+  --on-accent: #ffffff;
+  --accent-soft: #dde8f8;
+
+  /* Signaux */
+  --danger: #e5372c;
+  --danger-text: #b3261e;
+  --warning: #f5a524;
+  --warning-text: #8a5300;
+  --success: #1fa055;
+  --success-text: #0e6e39;
+
+  /* Polices */
+  --sans: 'Inter Variable', 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+  --doc: 'Latin Modern Roman', 'CMU Serif', 'Source Serif 4', Georgia, serif;
+  --mono: 'JetBrains Mono', ui-monospace, Consolas, monospace;
+
+  /* Styles de texte, à utiliser avec la propriété `font` */
+  --ui-title: 600 15px/20px var(--sans);
+  --ui-heading: 600 13px/18px var(--sans);
+  --ui-body: 400 13px/18px var(--sans);
+  --ui-label: 400 12px/16px var(--sans);
+  --ui-caption: 400 11px/14px var(--sans);
+  --doc-title: 400 28px/36px var(--doc);
+  --doc-h1: 700 22px/30px var(--doc);
+  --doc-h2: 700 17px/24px var(--doc);
+  --doc-body: 400 15px/22px var(--doc);
+  --code: 400 12px/18px var(--mono);
+
+  /* Espacements */
+  --space-1: 2px;
+  --space-2: 4px;
+  --space-3: 8px;
+  --space-4: 12px;
+  --space-5: 16px;
+  --space-6: 24px;
+
+  /* Angles */
+  --radius-sm: 2px;
+  --radius-md: 4px;
+  --radius-lg: 6px;
+
+  /* Dimensions */
+  --size-control: 24px;
+  --size-control-lg: 28px;
+  --size-menubar: 28px;
+  --size-ribbon-tabs: 30px;
+  --size-ribbon: 104px;
+  --size-statusbar: 24px;
+
+  /* Ombres */
+  --shadow-page: 0 1px 3px rgba(0, 0, 0, 0.18);
+  --shadow-popover: 0 4px 12px rgba(0, 0, 0, 0.16);
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  --bg-chrome: #202020;
+  --bg-panel: #262626;
+  --bg-canvas: #151515;
+  --bg-raised: #2e2e2e;
+  --bg-hover: #333333;
+  --bg-pressed: #3d3d3d;
+
+  --line: #3a3a3a;
+  --line-strong: #7a7a7a;
+  --ink: #e8e8e8;
+  --ink-muted: #ababab;
+
+  --accent: #6aa5f5;
+  --on-accent: #0b1a2e;
+  --accent-soft: #203550;
+
+  --danger: #ff6b5e;
+  --danger-text: #ff6b5e;
+  --warning: #ffc53d;
+  --warning-text: #ffc53d;
+  --success: #3dd68c;
+  --success-text: #3dd68c;
+}
