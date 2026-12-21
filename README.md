@@ -6,7 +6,7 @@
 
 ## Lancer l'application
 
-Il faut [Rust](https://rustup.rs) 1.92 ou plus récent, [Node.js](https://nodejs.org) 22 ou plus récent, et les [prérequis de Tauri](https://tauri.app/start/prerequisites/) pour votre système.
+Il faut [Rust](https://rustup.rs) 1.94 ou plus récent (`rustup update stable` pour le mettre à jour), [Node.js](https://nodejs.org) 22 ou plus récent, et les [prérequis de Tauri](https://tauri.app/start/prerequisites/) pour votre système.
 
 ```sh
 npm install
