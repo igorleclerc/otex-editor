@@ -4,7 +4,10 @@ const h = (level: number, text: string, numbered = true) => schema.node('heading
 const p = (text: string) => schema.node('paragraph', null, schema.text(text))
 const li = (text: string) => schema.node('list_item', null, p(text))
 
-/** Document d'exemple affiché au démarrage, en attendant l'ouverture de fichiers. */
+/** Un nouveau document : un paragraphe vide. */
+export const emptyDocument = schema.node('doc', null, schema.node('paragraph'))
+
+/** Document d'exemple affiché au démarrage, en attendant l'écran d'accueil. */
 export const sampleDocument = schema.node('doc', null, [
   h(1, 'Introduction'),
   h(2, 'Contexte'),

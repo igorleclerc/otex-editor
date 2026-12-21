@@ -2,7 +2,7 @@
 
 Éditeur LaTeX moderne et simple : on écrit dans une interface visuelle, sans taper de commandes LaTeX.
 
-**État actuel :** la page est modifiable : styles, polices, listes, titres numérotés, plan et pages A4. L'enregistrement et la compilation en PDF ne sont pas encore branchés, donc certains boutons ne font rien.
+**État actuel :** la page est modifiable : styles, polices, listes, titres numérotés, plan et pages A4. Les documents s'ouvrent et s'enregistrent au format `.otex`. La compilation en PDF n'est pas encore branchée, donc certains boutons ne font rien.
 
 ## Lancer l'application
 

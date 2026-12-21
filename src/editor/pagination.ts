@@ -158,7 +158,7 @@ export function pagination(onLayout: (layout: Layout) => void) {
     view: (view) => {
       let frame = 0
       let stale = true
-      let last: Layout = { pages: 1, page: 1 }
+      let last: Layout | null = null
 
       const paginate = () => {
         const scroller = view.dom.closest('main')
@@ -184,7 +184,7 @@ export function pagination(onLayout: (layout: Layout) => void) {
         const pages = key.getState(view.state)!.find().length + 1
         const y = view.coordsAtPos(view.state.selection.head, 1).top - view.dom.getBoundingClientRect().top
         const page = Math.min(pages, Math.max(1, Math.floor(y / (PAGE.height + PAGE.gap)) + 1))
-        if (pages !== last.pages || page !== last.page) onLayout((last = { pages, page }))
+        if (pages !== last?.pages || page !== last.page) onLayout((last = { pages, page }))
       }
       const schedule = () => {
         frame ||= requestAnimationFrame(run)

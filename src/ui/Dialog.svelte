@@ -1,0 +1,101 @@
+<script lang="ts">
+  import X from '@lucide/svelte/icons/x'
+  import { dialog } from '../state/dialog.svelte'
+  import IconButton from './IconButton.svelte'
+
+  const question = $derived(dialog.current)
+</script>
+
+{#if question}
+  <dialog
+    aria-labelledby="dialog-title"
+    aria-describedby="dialog-message"
+    {@attach (element) => {
+      element.showModal()
+      element.querySelector<HTMLButtonElement>('.primary')?.focus()
+    }}
+    oncancel={(event) => {
+      event.preventDefault()
+      question.answer(question.cancel)
+    }}
+  >
+    <header>
+      <h2 id="dialog-title">{question.title}</h2>
+      <IconButton label="Fermer" onclick={() => question.answer(question.cancel)}>
+        <X size={14} strokeWidth={1.5} />
+      </IconButton>
+    </header>
+    <p id="dialog-message">{question.message}</p>
+    <footer>
+      {#each question.actions as action, i (action.id)}
+        <button
+          type="button"
+          class={{ primary: i === question.actions.length - 1 }}
+          onclick={() => question.answer(action.id)}
+        >
+          {action.label}
+        </button>
+      {/each}
+    </footer>
+  </dialog>
+{/if}
+
+<style>
+  dialog {
+    width: 440px;
+    padding: 0;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--bg-raised);
+    box-shadow: var(--shadow-popover);
+    color: var(--ink);
+  }
+  dialog::backdrop {
+    background: rgba(0, 0, 0, 0.32);
+  }
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    height: 40px;
+    padding: 0 var(--space-3) 0 var(--space-5);
+    border-bottom: 1px solid var(--line);
+  }
+  h2 {
+    margin: 0;
+    font: var(--ui-title);
+  }
+  p {
+    margin: 0;
+    padding: var(--space-5);
+    overflow-wrap: anywhere;
+  }
+  footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: var(--space-3);
+    padding: var(--space-4) var(--space-5);
+    border-top: 1px solid var(--line);
+    background: var(--bg-panel);
+  }
+  footer button {
+    height: var(--size-control-lg);
+    padding: 0 14px;
+    border: 1px solid var(--line-strong);
+    background: var(--bg-raised);
+    font: var(--ui-label);
+  }
+  footer button:hover {
+    background: var(--bg-hover);
+  }
+  footer .primary,
+  footer .primary:hover {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+  }
+  footer button:focus-visible {
+    outline-offset: 2px;
+  }
+</style>
