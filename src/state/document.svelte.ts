@@ -4,9 +4,8 @@ import { editor } from '../editor/editor.svelte'
 import { parseDocument, serializeDocument } from '../editor/file'
 import { emptyDocument } from '../editor/sample'
 import { dialog } from './dialog.svelte'
+import { messageOf } from './error'
 import { suggestName } from './file-name'
-
-const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error))
 
 /** Le fichier du document ouvert : nouveau, ouvrir, enregistrer, fermer. */
 class DocumentSession {

@@ -1,5 +1,7 @@
 <script lang="ts">
   import { editor } from '../editor/editor.svelte'
+  import { pdf } from '../state/pdf.svelte'
+  import PdfStatus from './PdfStatus.svelte'
 
   const count = new Intl.NumberFormat('fr-FR')
 </script>
@@ -8,7 +10,9 @@
   <span>Page {editor.layout.page} sur {editor.layout.pages}</span>
   <span>{count.format(editor.words)} {editor.words > 1 ? 'mots' : 'mot'}</span>
   <span>Français</span>
-  <span class="compile">PDF pas encore généré</span>
+  <div class="compile">
+    {#if pdf.compiling || pdf.exported || pdf.status === 'error'}<PdfStatus />{/if}
+  </div>
   <span>100 %</span>
 </footer>
 

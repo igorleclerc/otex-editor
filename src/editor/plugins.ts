@@ -10,7 +10,7 @@ import { deletePageBreakBefore, insertPageBreak } from './commands'
 import { getOutline } from './outline'
 import { pagination, type Layout } from './pagination'
 import { schema } from './schema'
-import { FONTS, isFont, PX_PER_PT } from './typography'
+import { FONTS, isFont, lineHeightOf, PX_PER_PT } from './typography'
 
 const { nodes, marks } = schema
 
@@ -49,9 +49,8 @@ const documentStyle = new Plugin({
     attributes: ({ doc }) => {
       const { font, fontSize, lineSpacing } = doc.attrs
       const family = FONTS[isFont(font) ? font : 'latin-modern-roman'].css
-      // L'interligne simple de LaTeX vaut 1,2 fois la taille du texte.
-      const lineHeight = lineSpacing === 1 ? 1.2 : lineSpacing
-      return { style: `font-family: ${family}; font-size: ${fontSize * PX_PER_PT}px; line-height: ${lineHeight}` }
+      const size = fontSize * PX_PER_PT
+      return { style: `font-family: ${family}; font-size: ${size}px; line-height: ${lineHeightOf(lineSpacing)}` }
     },
   },
 })

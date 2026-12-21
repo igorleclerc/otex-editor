@@ -1,0 +1,43 @@
+import type { Mark } from 'prosemirror-model'
+import { schema } from './schema'
+import { FONTS, type FontId } from './typography'
+
+export { toLatex } from './latex'
+
+const { marks } = schema
+const paragraph = (...applied: Mark[]) => schema.node('paragraph', null, schema.text('Essai « œuvre » 1ᵉ', applied))
+
+/** Toutes les graisses d'une police. */
+const everyFace = (font: FontId) => {
+  const family = marks.font_family.create({ font })
+  const [strong, em, caps] = [marks.strong.create(), marks.em.create(), marks.small_caps.create()]
+  return [[], [strong], [em], [strong, em], [caps], [strong, caps], [em, caps]].map((face) => paragraph(family, ...face))
+}
+
+const list = (type: 'bullet_list' | 'ordered_list') =>
+  schema.node(type, null, schema.node('list_item', null, paragraph()))
+
+/**
+ * Documents d'essai pour `scripts/collect-latex.mjs`. Ils doivent employer tout ce que le schéma
+ * permet : un fichier LaTeX qu'ils n'utilisent pas ne serait pas livré avec l'application.
+ * Il en faut un par taille de base, car LaTeX a un fichier de réglages pour chacune.
+ */
+export const trialDocuments = [10, 11, 12].map((fontSize) =>
+  schema.node('doc', { fontSize }, [
+    ...[1, 2, 3].flatMap((level) =>
+      [true, false].map((numbered) => schema.node('heading', { level, numbered }, schema.text('Titre'))),
+    ),
+    ...(Object.keys(FONTS) as FontId[]).flatMap(everyFace),
+    paragraph(marks.underline.create()),
+    paragraph(marks.superscript.create()),
+    paragraph(marks.subscript.create()),
+    paragraph(marks.font_size.create({ size: 24 })),
+    schema.node('paragraph', { align: 'center' }, schema.node('hard_break')),
+    schema.node('paragraph', { align: 'left' }),
+    list('bullet_list'),
+    list('ordered_list'),
+    schema.node('blockquote', null, paragraph()),
+    schema.node('page_break'),
+    paragraph(),
+  ]),
+)

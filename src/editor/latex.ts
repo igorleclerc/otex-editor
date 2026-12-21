@@ -1,0 +1,210 @@
+import type { Mark, Node } from 'prosemirror-model'
+import { FONTS, lineHeightOf, PX_PER_PT, type FontId } from './typography'
+
+const pt = (value: number) => `${Number(value.toFixed(2))}pt`
+const px = (value: number) => pt(value / PX_PER_PT)
+
+const fontCommand = (font: FontId) => `\\otex${font.replace(/-/g, '')}`
+
+const SPECIALS: Record<string, string> = {
+  '\\': '\\textbackslash{}',
+  '{': '\\{',
+  '}': '\\}',
+  $: '\\$',
+  '&': '\\&',
+  '#': '\\#',
+  '%': '\\%',
+  _: '\\_',
+  '^': '\\textasciicircum{}',
+  '~': '\\textasciitilde{}',
+  '`': '\\textasciigrave{}',
+  '"': '\\textquotedbl{}',
+  '\u00a0': '~',
+  '\u202f': '\\,',
+  '\u00ad': '\\-',
+}
+
+/** Protège le texte de l'utilisateur : rien de ce qu'il tape ne doit être lu comme une commande. */
+export function escapeLatex(text: string): string {
+  return (
+    text
+      .replace(/[\p{Cc}\u200b\ufeff]/gu, ' ')
+      .replace(/[\\{}$&#%_^~`"\u00a0\u202f\u00ad]/g, (character) => SPECIALS[character])
+      // LaTeX transformerait « -- », « << », « ,, » ou « '' » en un seul signe.
+      .replace(/([-<>,'])(?=\1)/g, '$1{}')
+  )
+}
+
+const MARKS: Record<string, (text: string, mark: Mark, lineHeight: number) => string> = {
+  strong: (text) => `\\textbf{${text}}`,
+  em: (text) => `\\textit{${text}}`,
+  underline: (text) => `\\uline{${text}}`,
+  superscript: (text) => `\\textsuperscript{${text}}`,
+  subscript: (text) => `\\textsubscript{${text}}`,
+  small_caps: (text) => `\\textsc{${text}}`,
+  font_family: (text, mark) => `{${fontCommand(mark.attrs.font)} ${text}}`,
+  // `\strut` donne à la ligne la hauteur de ce texte, même s'il est seul de sa taille.
+  font_size: (text, mark, lineHeight) => `{${fontSize(mark.attrs.size, lineHeight)}\\strut ${text}}`,
+}
+
+/** Le soulignement doit entourer directement le texte : LaTeX ne coupe pas une ligne soulignée dans un groupe. */
+const innermostFirst = (marks: readonly Mark[]) => {
+  const isUnderline = (mark: Mark) => mark.type.name === 'underline'
+  return [...marks.filter(isUnderline), ...marks.filter((mark) => !isUnderline(mark))]
+}
+
+const fontSize = (size: number, lineHeight: number) =>
+  `\\fontsize{${Number(size.toFixed(2))}}{${Number((size * lineHeight).toFixed(2))}}\\selectfont`
+
+class LatexWriter {
+  readonly #lineHeight: number
+
+  constructor(lineHeight: number) {
+    this.#lineHeight = lineHeight
+  }
+
+  #inline(node: Node, lineBreak: string): string {
+    let result = ''
+    node.forEach((child) => {
+      if (child.type.name === 'hard_break') result += lineBreak
+      else
+        result += innermostFirst(child.marks).reduce(
+          (text, mark) => MARKS[mark.type.name](text, mark, this.#lineHeight),
+          escapeLatex(child.text!),
+        )
+    })
+    return result
+  }
+
+  #paragraph(node: Node): string {
+    // Une ligne vide à l'écran doit garder sa hauteur dans le PDF.
+    if (node.childCount === 0) return '\\mbox{}\\par'
+    // `{}` évite que LaTeX prenne pour une option un « [ » ou un « * » au début de la ligne suivante.
+    const text = this.#inline(node, '\\leavevmode\\\\{}')
+    const align = { left: '\\raggedright ', center: '\\centering ', justify: '' }[node.attrs.align as string]
+    const size = this.#commonSize(node)
+    const setup = `${align}${size ? `${fontSize(size, this.#lineHeight)} ` : ''}`
+    return setup ? `{${setup}{}${text}\\par}` : `{}${text}\\par`
+  }
+
+  /** La taille du paragraphe, si tout son texte a la même : elle règle alors aussi l'interligne. */
+  #commonSize(node: Node): number | null {
+    const sizes = new Set<number | null>()
+    node.forEach((child) => {
+      if (child.isText) sizes.add(child.marks.find((mark) => mark.type.name === 'font_size')?.attrs.size ?? null)
+    })
+    return sizes.size === 1 ? [...sizes][0] : null
+  }
+
+  #heading(node: Node): string {
+    const command = ['chapter', 'section', 'subsection'][node.attrs.level - 1]
+    const plain = escapeLatex(node.textBetween(0, node.content.size, ' ', ' '))
+    const title = this.#inline(node, ' ')
+    if (node.attrs.numbered) return `\\${command}[{${plain}}]{${title}}`
+    return `\\${command}*{${title}}\n\\addcontentsline{toc}{${command}}{${plain}}`
+  }
+
+  #list(node: Node, environment: string): string {
+    const items: string[] = []
+    node.forEach((item) => items.push(`\\item{}${this.blocks(item)}`))
+    return `\\begin{${environment}}\n${items.join('\n')}\n\\end{${environment}}`
+  }
+
+  blocks(parent: Node): string {
+    const blocks: string[] = []
+    let pageIsEmpty = true
+    parent.forEach((node) => {
+      switch (node.type.name) {
+        case 'paragraph':
+          blocks.push(this.#paragraph(node))
+          break
+        case 'heading':
+          blocks.push(this.#heading(node))
+          break
+        case 'blockquote':
+          blocks.push(`\\begin{otexquote}\n${this.blocks(node)}\n\\end{otexquote}`)
+          break
+        case 'bullet_list':
+          blocks.push(this.#list(node, 'itemize'))
+          break
+        case 'ordered_list':
+          blocks.push(this.#list(node, 'enumerate'))
+          break
+        case 'page_break':
+          // Sans `\mbox{}`, LaTeX ignorerait un saut sur une page encore vide.
+          blocks.push(pageIsEmpty ? '\\mbox{}\\newpage' : '\\newpage')
+          break
+        default:
+          throw new Error(`Élément sans équivalent LaTeX : ${node.type.name}`)
+      }
+      pageIsEmpty = node.type.name === 'page_break'
+    })
+    return blocks.join('\n\n')
+  }
+}
+
+function fontOptions(font: FontId) {
+  const files: { bold: string; italic: string; boldItalic: string; smallCaps?: string } = FONTS[font].files
+  const options = [
+    `BoldFont=${files.bold}`,
+    `ItalicFont=${files.italic}`,
+    `BoldItalicFont=${files.boldItalic}`,
+    ...(files.smallCaps ? [`SmallCapsFont=${files.smallCaps}`] : []),
+  ]
+  return `{${FONTS[font].files.regular}}[${options.join(',')}]`
+}
+
+function usedFonts(doc: Node): FontId[] {
+  const fonts = new Set<FontId>()
+  doc.descendants((node) => {
+    for (const mark of node.marks) if (mark.type.name === 'font_family') fonts.add(mark.attrs.font)
+  })
+  return [...fonts]
+}
+
+/** Traduit le document en LaTeX. Les mesures reprennent celles de la page affichée. */
+export function toLatex(doc: Node): string {
+  const { font, fontSize: size, lineSpacing } = doc.attrs as { font: FontId; fontSize: number; lineSpacing: number }
+  const lineHeight = lineHeightOf(lineSpacing)
+  const classSize = size <= 10 ? 10 : size >= 12 ? 12 : 11
+  const title = (scale: number, height: number) => `\\bfseries\\raggedright${fontSize(size * scale, height)}`
+
+  return `\\documentclass[${classSize}pt,a4paper,openany]{report}
+\\usepackage[margin=25mm]{geometry}
+\\usepackage{fontspec}
+\\usepackage[french]{babel}
+\\frenchsetup{StandardLists=true,AutoSpacePunctuation=false}
+\\usepackage{xcolor}
+\\usepackage[normalem]{ulem}
+\\usepackage{enumitem}
+\\usepackage{titlesec}
+\\setmainfont${fontOptions(font)}
+${usedFonts(doc)
+  .map((used) => `\\newfontfamily${fontCommand(used)}${fontOptions(used)}`)
+  .join('\n')}
+\\renewcommand{\\normalsize}{${fontSize(size, lineHeight)}}
+\\normalsize
+\\setlength{\\parindent}{0pt}
+\\setlength{\\parskip}{${px(12)}}
+\\setlength{\\emergencystretch}{2em}
+\\raggedbottom
+\\titleclass{\\chapter}{straight}
+\\titleformat{\\chapter}[display]{${title(1.467, 1.35)}}{\\normalfont${fontSize(size * 0.94, lineHeight)}\\color[HTML]{5C5C5C}\\MakeUppercase{\\chaptertitlename\\ \\thechapter}}{0pt}{}
+\\titleformat{\\section}{${title(1.133, 1.4)}}{\\thesection}{0.6em}{}
+\\titleformat{\\subsection}{${title(1, lineHeight)}}{\\thesubsection}{0.6em}{}
+\\titlespacing*{\\chapter}{0pt}{${px(28)}}{${px(12)}}
+\\titlespacing*{\\section}{0pt}{${px(8)}}{${px(-4)}}
+\\titlespacing*{\\subsection}{0pt}{${px(8)}}{${px(-4)}}
+\\setlistdepth{20}
+\\renewlist{itemize}{itemize}{20}
+\\renewlist{enumerate}{enumerate}{20}
+\\setlist{topsep=0pt,partopsep=0pt,itemsep=${px(-8)},parsep=\\parskip,leftmargin=${px(28)}}
+\\setlist[itemize]{label=\\textbullet}
+\\setlist[enumerate]{label=\\arabic*.}
+\\newenvironment{otexquote}{\\list{}{\\leftmargin${px(32)}\\rightmargin\\leftmargin\\topsep0pt\\partopsep0pt\\parsep\\parskip\\listparindent0pt}\\item\\relax}{\\endlist}
+\\usepackage[hidelinks,unicode,bookmarksnumbered]{hyperref}
+\\begin{document}
+${new LatexWriter(lineHeight).blocks(doc)}
+\\end{document}
+`
+}

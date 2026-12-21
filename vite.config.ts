@@ -5,6 +5,7 @@ import { defineConfig } from 'vite'
 export default defineConfig({
   plugins: [svelte()],
   clearScreen: false,
+  build: { rolldownOptions: { input: ['index.html', 'splash.html'] } },
   server: {
     port: 1420,
     strictPort: true,
