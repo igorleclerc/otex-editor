@@ -1,8 +1,23 @@
 <script lang="ts">
+  import { setAlign, setHeadingNumbered, setStyle, type BlockStyle } from '../editor/commands'
+  import { editor } from '../editor/editor.svelte'
+  import type { Align } from '../editor/schema'
   import Select from './Select.svelte'
   import Tabs from './Tabs.svelte'
 
   let active = $state<'properties' | 'preview'>('properties')
+
+  const styles: Record<BlockStyle, string> = {
+    normal: 'Normal',
+    heading1: 'Titre 1',
+    heading2: 'Titre 2',
+    heading3: 'Titre 3',
+    quote: 'Citation',
+  }
+  const aligns: Record<Align, string> = { justify: 'Justifié', left: 'À gauche', center: 'Centré' }
+
+  const keyOf = <K extends string>(labels: Record<K, string>, label: string) =>
+    (Object.keys(labels) as K[]).find((key) => labels[key] === label)!
 </script>
 
 <aside aria-label="Panneau de droite">
@@ -21,21 +36,37 @@
   </div>
   <div class="panel" role="tabpanel" id="side-panel" aria-labelledby="side-tab-{active}">
     {#if active === 'properties'}
-      <h2>Équation</h2>
+      <h2>{editor.heading ? 'Titre' : 'Paragraphe'}</h2>
       <div class="field">
-        Numérotation
-        <Select label="Numérotation" large options={['Par chapitre (1.1)', 'Continue (1)', 'Aucune']} />
+        Style
+        <Select
+          label="Style"
+          large
+          options={Object.values(styles)}
+          bind:value={() => styles[editor.style], (label) => editor.run(setStyle(keyOf(styles, label)))}
+        />
       </div>
-      <div class="field">
-        Alignement
-        <Select label="Alignement" large options={['Centré', 'À gauche']} />
-      </div>
-      <label class="check"><input type="checkbox" checked /> Ajouter à la liste des équations</label>
-      <label class="field">
-        Étiquette de renvoi
-        <input class="text" value="eq:energie" spellcheck="false" />
-      </label>
-      <p>L'étiquette sert à citer l'équation ailleurs : « voir l'équation (1.1) ».</p>
+      {#if editor.align}
+        <div class="field">
+          Alignement
+          <Select
+            label="Alignement"
+            large
+            options={Object.values(aligns)}
+            bind:value={() => aligns[editor.align ?? 'justify'], (label) => editor.run(setAlign(keyOf(aligns, label)))}
+          />
+        </div>
+      {/if}
+      {#if editor.heading}
+        <label class="check">
+          <input
+            type="checkbox"
+            bind:checked={() => editor.heading?.numbered ?? false, (value) => editor.run(setHeadingNumbered(value))}
+          />
+          Numéroter ce titre
+        </label>
+        <p>Un titre non numéroté reste dans le plan : c'est l'usage pour un résumé ou une conclusion.</p>
+      {/if}
     {:else}
       <p class="empty">L'aperçu PDF s'affichera ici après la première compilation.</p>
     {/if}
@@ -80,14 +111,6 @@
   }
   .check input {
     accent-color: var(--accent);
-  }
-  .text {
-    height: var(--size-control-lg);
-    padding: 0 var(--space-3);
-    border: 1px solid var(--line-strong);
-    border-radius: var(--radius-md);
-    background: var(--bg-raised);
-    font: var(--code);
   }
   p {
     margin: 0;

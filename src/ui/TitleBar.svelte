@@ -8,6 +8,7 @@
   import Square from '@lucide/svelte/icons/square'
   import Undo from '@lucide/svelte/icons/undo-2'
   import X from '@lucide/svelte/icons/x'
+  import { editor } from '../editor/editor.svelte'
   import IconButton from './IconButton.svelte'
 
   const isMac = navigator.userAgent.includes('Mac OS')
@@ -19,8 +20,8 @@
   <div class="left" data-tauri-drag-region>
     <span class="logo" aria-hidden="true">OT</span>
     <IconButton label="Enregistrer (Ctrl+S)"><Save size={16} strokeWidth={1.5} /></IconButton>
-    <IconButton label="Annuler (Ctrl+Z)"><Undo size={16} strokeWidth={1.5} /></IconButton>
-    <IconButton label="Rétablir (Ctrl+Y)"><Redo size={16} strokeWidth={1.5} /></IconButton>
+    <IconButton label="Annuler (Ctrl+Z)" disabled={!editor.canUndo} onclick={editor.undo}><Undo size={16} strokeWidth={1.5} /></IconButton>
+    <IconButton label="Rétablir (Ctrl+Y)" disabled={!editor.canRedo} onclick={editor.redo}><Redo size={16} strokeWidth={1.5} /></IconButton>
   </div>
   <div class="title" data-tauri-drag-region>Document.otex — OTex Editor</div>
   <label class="search">

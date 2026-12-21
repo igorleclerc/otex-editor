@@ -1,8 +1,13 @@
+<script lang="ts">
+  import { editor } from '../editor/editor.svelte'
+
+  const count = new Intl.NumberFormat('fr-FR')
+</script>
+
 <footer>
-  <span>Page 3 sur 42</span>
-  <span>12 480 mots</span>
+  <span>{count.format(editor.words)} {editor.words > 1 ? 'mots' : 'mot'}</span>
   <span>Français</span>
-  <span class="compile"><span class="dot"></span>PDF à jour</span>
+  <span class="compile">PDF pas encore généré</span>
   <span>100 %</span>
 </footer>
 
@@ -19,16 +24,6 @@
     font: var(--ui-caption);
   }
   .compile {
-    display: flex;
-    align-items: center;
-    gap: 6px;
     margin-left: auto;
-    color: var(--success-text);
-  }
-  .dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--success);
   }
 </style>
