@@ -1,5 +1,6 @@
 <script lang="ts">
   import { setAlign, setHeadingNumbered, setStyle, type BlockStyle } from '../editor/commands'
+  import { setFigure } from '../editor/figure'
   import { editor } from '../editor/editor.svelte'
   import type { Align } from '../editor/schema'
   import Select from './Select.svelte'
@@ -19,36 +20,60 @@
 
 <aside aria-label="Propriétés">
   <div class="panel">
-    <h2>{editor.heading ? 'Titre' : 'Paragraphe'}</h2>
-    <div class="field">
-      Style
-      <Select
-        label="Style"
-        large
-        options={Object.values(styles)}
-        bind:value={() => styles[editor.style], (label) => editor.run(setStyle(keyOf(styles, label)))}
-      />
-    </div>
-    {#if editor.align}
-      <div class="field">
-        Alignement
-        <Select
-          label="Alignement"
-          large
-          options={Object.values(aligns)}
-          bind:value={() => aligns[editor.align ?? 'justify'], (label) => editor.run(setAlign(keyOf(aligns, label)))}
+    {#if editor.figure}
+      <h2>Image</h2>
+      <label class="field">
+        <span class="value">Largeur <span>{editor.figure.width} %</span></span>
+        <input
+          type="range"
+          min="10"
+          max="100"
+          step="5"
+          value={editor.figure.width}
+          oninput={(event) => editor.run(setFigure({ width: event.currentTarget.valueAsNumber }), false)}
         />
-      </div>
-    {/if}
-    {#if editor.heading}
+      </label>
       <label class="check">
         <input
           type="checkbox"
-          bind:checked={() => editor.heading?.numbered ?? false, (value) => editor.run(setHeadingNumbered(value))}
+          bind:checked={() => editor.figure?.numbered ?? false, (numbered) => editor.run(setFigure({ numbered }))}
         />
-        Numéroter ce titre
+        Numéroter cette figure
       </label>
-      <p>Un titre non numéroté reste dans le plan : c'est l'usage pour un résumé ou une conclusion.</p>
+      <button type="button" class="action" onclick={editor.replaceImage}>Remplacer l'image…</button>
+      <p>La largeur se mesure par rapport au texte. La légende s'écrit sous l'image, dans la page.</p>
+    {:else}
+      <h2>{editor.heading ? 'Titre' : 'Paragraphe'}</h2>
+      <div class="field">
+        Style
+        <Select
+          label="Style"
+          large
+          options={Object.values(styles)}
+          bind:value={() => styles[editor.style], (label) => editor.run(setStyle(keyOf(styles, label)))}
+        />
+      </div>
+      {#if editor.align}
+        <div class="field">
+          Alignement
+          <Select
+            label="Alignement"
+            large
+            options={Object.values(aligns)}
+            bind:value={() => aligns[editor.align ?? 'justify'], (label) => editor.run(setAlign(keyOf(aligns, label)))}
+          />
+        </div>
+      {/if}
+      {#if editor.heading}
+        <label class="check">
+          <input
+            type="checkbox"
+            bind:checked={() => editor.heading?.numbered ?? false, (value) => editor.run(setHeadingNumbered(value))}
+          />
+          Numéroter ce titre
+        </label>
+        <p>Un titre non numéroté reste dans le plan : c'est l'usage pour un résumé ou une conclusion.</p>
+      {/if}
     {/if}
   </div>
 </aside>
@@ -85,6 +110,22 @@
     display: flex;
     align-items: center;
     gap: var(--space-3);
+  }
+  .value {
+    display: flex;
+    justify-content: space-between;
+  }
+  .field input {
+    width: 100%;
+    accent-color: var(--accent);
+  }
+  .action {
+    height: var(--size-control-lg);
+    border: 1px solid var(--line);
+    background: var(--bg-raised);
+  }
+  .action:hover {
+    background: var(--bg-hover);
   }
   .check input {
     accent-color: var(--accent);

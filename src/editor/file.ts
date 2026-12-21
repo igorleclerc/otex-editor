@@ -3,7 +3,7 @@ import { schema } from './schema'
 
 const FORMAT = 'otex'
 /** À augmenter quand une version plus ancienne de l'application ne saurait plus lire le fichier. */
-const VERSION = 1
+const VERSION = 2
 
 export function serializeDocument(doc: Node): string {
   return JSON.stringify({ format: FORMAT, version: VERSION, document: doc.toJSON() }, null, 1)

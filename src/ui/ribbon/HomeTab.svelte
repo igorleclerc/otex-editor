@@ -118,7 +118,7 @@
 
 <RibbonGroup label="Insérer">
   <RibbonButton large label="Équation" icon={Sigma} />
-  <RibbonButton large label="Image" icon={Image} />
+  <RibbonButton large label="Image" icon={Image} onclick={editor.insertImages} />
   <RibbonButton large label="Tableau" icon={Table} />
   <RibbonButton large label="Citer" icon={BookMarked} />
 </RibbonGroup>

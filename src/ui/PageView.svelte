@@ -107,6 +107,39 @@
       margin-right: 0.6em;
       content: attr(data-number);
     }
+    figure {
+      margin: 20px 0;
+      text-align: center;
+    }
+    figure img {
+      display: block;
+      margin: 0 auto;
+      cursor: default;
+    }
+    figure.ProseMirror-selectednode {
+      outline: none;
+    }
+    figure.ProseMirror-selectednode img {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    figure.ProseMirror-selectednode ::selection {
+      background: transparent;
+    }
+    figcaption {
+      margin-top: 8px;
+      font-size: 0.9em;
+    }
+    figcaption[data-number]::before {
+      content: attr(data-number) ' — ';
+    }
+    figcaption.empty::before {
+      color: var(--ink-muted);
+      content: 'Ajouter une légende';
+    }
+    figcaption.empty[data-number]::before {
+      content: attr(data-number) ' — Ajouter une légende';
+    }
     blockquote {
       margin: 0 0 12px;
       padding: 0 32px;

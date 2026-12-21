@@ -1,6 +1,6 @@
-import { NodeRange, type Attrs, type MarkType, type Node, type NodeType } from 'prosemirror-model'
+import { NodeRange, type Attrs, type MarkType, type Node, type NodeType, type ResolvedPos } from 'prosemirror-model'
 import { wrapRangeInList } from 'prosemirror-schema-list'
-import { Selection, TextSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state'
+import { NodeSelection, Selection, TextSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state'
 import { findWrapping, liftTarget } from 'prosemirror-transform'
 import { schema, type Align, type MarkName } from './schema'
 import type { FontId } from './typography'
@@ -165,13 +165,22 @@ export const appendSection: Command = (state, dispatch) => {
   return true
 }
 
+/** Où insérer un bloc sans couper de phrase, de liste ou de citation : avant ou après le bloc courant. */
+export function insertionPoint($pos: ResolvedPos): number {
+  if ($pos.depth === 0) return $pos.pos
+  const isBefore = $pos.depth === 1 && $pos.parentOffset === 0 && $pos.parent.childCount > 0
+  return isBefore ? $pos.before(1) : $pos.after(1)
+}
+
 /**
  * Insère un saut de page et place le curseur au début de la page suivante.
  * Dans une liste ou une citation, le saut se place après elle : on ne la coupe pas.
  */
 export const insertPageBreak: Command = (state, dispatch) => {
-  const tr = state.tr.deleteSelection()
-  const { $from } = tr.selection
+  const { tr } = state
+  // Une image sélectionnée reste en place : le saut vient après elle.
+  if (!(tr.selection instanceof NodeSelection)) tr.deleteSelection()
+  const $from = tr.selection instanceof NodeSelection ? tr.selection.$to : tr.selection.$from
   let pos: number
   if ($from.depth === 0) pos = $from.pos
   else if ($from.depth > 1 || $from.parentOffset === $from.parent.content.size) pos = $from.after(1)

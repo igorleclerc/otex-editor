@@ -1,4 +1,5 @@
 import { baseKeymap, chainCommands, exitCode, toggleMark } from 'prosemirror-commands'
+import { dropCursor } from 'prosemirror-dropcursor'
 import { history, redo, undo } from 'prosemirror-history'
 import { inputRules, undoInputRule, wrappingInputRule } from 'prosemirror-inputrules'
 import { keymap } from 'prosemirror-keymap'
@@ -7,7 +8,8 @@ import { liftListItem, sinkListItem, splitListItem } from 'prosemirror-schema-li
 import { Plugin, type Command } from 'prosemirror-state'
 import { Decoration, DecorationSet } from 'prosemirror-view'
 import { deletePageBreakBefore, insertPageBreak } from './commands'
-import { getOutline } from './outline'
+import { figures, leaveCaption, selectFigureFromCaption, stopAtCaptionEnd } from './figure'
+import { getFigureNumbers, getOutline } from './outline'
 import { pagination, type Layout } from './pagination'
 import { schema } from './schema'
 import { FONTS, isFont, lineHeightOf, PX_PER_PT } from './typography'
@@ -20,26 +22,37 @@ const lineBreak: Command = chainCommands(exitCode, (state, dispatch) => {
 })
 
 function numberDecorations(doc: Node) {
-  return DecorationSet.create(
-    doc,
-    getOutline(doc)
-      .filter((item) => item.number)
-      .map((item) =>
-        Decoration.node(item.pos, item.pos + doc.nodeAt(item.pos)!.nodeSize, {
-          'data-number': item.level === 1 ? `Chapitre ${item.number}` : item.number,
-        }),
-      ),
-  )
+  const headings = getOutline(doc)
+    .filter((item) => item.number)
+    .map((item) =>
+      Decoration.node(item.pos, item.pos + doc.nodeAt(item.pos)!.nodeSize, {
+        'data-number': item.level === 1 ? `Chapitre ${item.number}` : item.number,
+      }),
+    )
+  const numbers = getFigureNumbers(doc)
+  const captions: Decoration[] = []
+  doc.forEach((node, pos) => {
+    if (node.type !== nodes.figure) return
+    const caption = node.firstChild!
+    const number = numbers.get(pos)
+    captions.push(
+      Decoration.node(pos + 1, pos + 1 + caption.nodeSize, {
+        ...(number && { 'data-number': `Figure ${number}` }),
+        ...(!caption.childCount && { class: 'empty' }),
+      }),
+    )
+  })
+  return DecorationSet.create(doc, [...headings, ...captions])
 }
 
-/** Affiche les numéros des titres sans les écrire dans le texte. */
-const headingNumbers: Plugin<DecorationSet> = new Plugin({
+/** Affiche les numéros des titres et des figures sans les écrire dans le texte. */
+const numbering: Plugin<DecorationSet> = new Plugin({
   state: {
     init: (_, state) => numberDecorations(state.doc),
     apply: (tr, value) => (tr.docChanged ? numberDecorations(tr.doc) : value),
   },
   props: {
-    decorations: (state) => headingNumbers.getState(state),
+    decorations: (state) => numbering.getState(state),
   },
 })
 
@@ -55,7 +68,7 @@ const documentStyle = new Plugin({
   },
 })
 
-export const createPlugins = (onLayout: (layout: Layout) => void) => [
+export const createPlugins = (onLayout: (layout: Layout) => void, onError: (message: string) => void) => [
   inputRules({
     rules: [
       // « - » ou « * » puis espace : liste à puces. « 1. » puis espace : liste numérotée.
@@ -71,15 +84,18 @@ export const createPlugins = (onLayout: (layout: Layout) => void) => [
     'Mod-i': toggleMark(marks.em),
     'Mod-u': toggleMark(marks.underline),
     'Mod-Enter': insertPageBreak,
-    Backspace: chainCommands(undoInputRule, deletePageBreakBefore),
-    Enter: splitListItem(nodes.list_item),
+    Backspace: chainCommands(undoInputRule, deletePageBreakBefore, selectFigureFromCaption),
+    Delete: stopAtCaptionEnd,
+    Enter: chainCommands(leaveCaption, splitListItem(nodes.list_item)),
     'Shift-Enter': lineBreak,
     Tab: sinkListItem(nodes.list_item),
     'Shift-Tab': liftListItem(nodes.list_item),
   }),
   keymap(baseKeymap),
   history(),
-  headingNumbers,
+  numbering,
+  figures(onError),
+  dropCursor({ color: 'var(--accent)', width: 2 }),
   documentStyle,
   pagination(onLayout),
 ]

@@ -4,13 +4,41 @@ import { redo, undo } from 'prosemirror-history'
 import type { Node } from 'prosemirror-model'
 import { EditorState, TextSelection, type Command } from 'prosemirror-state'
 import { EditorView } from 'prosemirror-view'
+import { dialog } from '../state/dialog.svelte'
 import { activeAlign, activeFont, activeFontSize, activeList, activeStyle, isMarkActive } from './commands'
+import { activeFigure, insertImageFiles, setFigure } from './figure'
+import { readImage } from './image'
 import { countWords, getOutline } from './outline'
 import type { Layout } from './pagination'
 import { createPlugins } from './plugins'
 import { sampleDocument } from './sample'
 import { schema, type MarkName } from './schema'
+import { messageOf } from '../state/error'
 import type { FontId } from './typography'
+
+function pickImages(multiple: boolean): Promise<File[]> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = 'image/*'
+    input.multiple = multiple
+    input.hidden = true
+    const finish = () => {
+      input.remove()
+      resolve([...input.files!])
+    }
+    input.onchange = finish
+    input.oncancel = finish
+    // Hors de la page, WebKit peut libérer le champ avant que l'utilisateur ait choisi.
+    document.body.append(input)
+    input.click()
+  })
+}
+
+async function showImageError(message: string) {
+  await dialog.notify("L'image n'a pas été insérée", message)
+  editor.focus()
+}
 
 /**
  * Relie ProseMirror à l'interface. ProseMirror garde le document ; le ruban, le plan et
@@ -20,7 +48,7 @@ class Editor {
   /** Nombre de pages à l'écran et page où se trouve le curseur. */
   layout = $state.raw<Layout>({ pages: 1, page: 1 })
   #state = $state.raw(
-    EditorState.create({ doc: sampleDocument, plugins: createPlugins((layout) => (this.layout = layout)) }),
+    EditorState.create({ doc: sampleDocument, plugins: createPlugins((layout) => (this.layout = layout), showImageError) }),
   )
   #view: EditorView | null = null
   #doc = $derived(this.#state.doc)
@@ -43,6 +71,7 @@ class Editor {
     const { parent } = this.#state.selection.$from
     return parent.type.name === 'heading' ? { numbered: parent.attrs.numbered as boolean } : null
   })
+  readonly figure = $derived(activeFigure(this.#state)?.node.attrs ?? null)
   /** Position du titre de la section courante, pour le plan. */
   readonly currentSection = $derived.by(() => {
     const { from } = this.#state.selection
@@ -86,11 +115,29 @@ class Editor {
     this.#view?.focus()
   }
 
-  run(command: Command) {
+  /** `focus` à `false` laisse le clavier au réglage en cours de manipulation. */
+  run(command: Command, focus = true) {
     const view = this.#view
     if (!view) return
     command(view.state, view.dispatch, view)
-    view.focus()
+    if (focus) view.focus()
+  }
+
+  /** Demande des images à l'utilisateur et les insère près du curseur. */
+  insertImages = async () => {
+    const files = await pickImages(true)
+    await insertImageFiles(files, (command) => this.run(command), showImageError)
+  }
+
+  /** Change l'image de la figure active, en gardant sa largeur et sa légende. */
+  replaceImage = async () => {
+    const [file] = await pickImages(false)
+    if (!file) return
+    try {
+      this.run(setFigure({ ...(await readImage(file)) }))
+    } catch (error) {
+      showImageError(messageOf(error))
+    }
   }
 
   can(command: Command) {

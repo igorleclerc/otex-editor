@@ -12,7 +12,7 @@ const breakPage = () => schema.node('page_break')
 
 /** Le corps du document, sans le préambule. */
 function body(...content: Node[]) {
-  const latex = toLatex(schema.node('doc', null, content))
+  const { source: latex } = toLatex(schema.node('doc', null, content))
   return latex.slice(latex.indexOf('\\begin{document}') + 17, latex.indexOf('\n\\end{document}'))
 }
 
@@ -45,10 +45,28 @@ describe('mise en forme', () => {
 
   it('ne déclare que les polices utilisées', () => {
     const heros = marks.font_family.create({ font: 'tex-gyre-heros' })
-    const latex = toLatex(schema.node('doc', null, paragraph(text('a', heros))))
+    const { source: latex } = toLatex(schema.node('doc', null, paragraph(text('a', heros))))
     expect(latex).toContain('\\newfontfamily\\otextexgyreheros{texgyreheros-regular.otf}')
     expect(latex).toContain('{\\otextexgyreheros a}')
     expect(latex).not.toContain('termes')
+  })
+})
+
+describe('figures', () => {
+  const png = 'data:image/png;base64,iVBORw0KGgo='
+  const figure = (attrs: object, ...caption: Node[]) =>
+    schema.node('figure', { src: png, pixelWidth: 200, pixelHeight: 100, ...attrs }, schema.node('caption', null, caption))
+
+  it('numérote la légende et ne donne chaque image qu\'une fois', () => {
+    const doc = schema.node('doc', null, [figure({ width: 50 }, text('A & B')), figure({ numbered: false })])
+    const { source, images } = toLatex(doc)
+    expect(images).toEqual([{ name: 'image-1.png', data: 'iVBORw0KGgo=' }])
+    expect(source).toContain('\\includegraphics[width=226.4pt]{image-1.png}\n\\caption[{A \\& B}]{A \\& B}')
+    expect(source.match(/\\caption[[*{]/g)).toHaveLength(1)
+  })
+
+  it('réduit une image trop haute pour la page', () => {
+    expect(body(figure({ pixelHeight: 2000 }))).toContain('width=55.94pt')
   })
 })
 

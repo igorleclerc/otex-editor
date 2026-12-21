@@ -1,5 +1,6 @@
 import { Schema, type DOMOutputSpec, type MarkSpec, type NodeSpec } from 'prosemirror-model'
 
+import { figureSize, IMAGE_SOURCE } from './image'
 import { DEFAULT_FONT, FONTS, isFont, PX_PER_PT } from './typography'
 
 export type Align = 'justify' | 'left' | 'center'
@@ -13,6 +14,28 @@ const align = {
 
 function checkFont(value: unknown) {
   if (!isFont(value)) throw new RangeError('Police inconnue')
+}
+
+function checkImage(value: unknown) {
+  if (typeof value !== 'string' || !IMAGE_SOURCE.test(value)) throw new RangeError('Image illisible')
+}
+
+function checkPositive(value: unknown) {
+  if (typeof value !== 'number' || !(value > 0)) throw new RangeError('Dimension incorrecte')
+}
+
+function checkPercent(value: unknown) {
+  checkPositive(value)
+  if ((value as number) > 100) throw new RangeError('Largeur incorrecte')
+}
+
+/** Relit une figure copiée depuis l'éditeur ; les autres pages web n'ont pas ces attributs. */
+function parseFigure(dom: HTMLElement) {
+  const src = dom.querySelector('img')?.getAttribute('src') ?? ''
+  const [pixelWidth, pixelHeight] = (dom.dataset.pixels ?? '').split(' ').map(Number)
+  const width = Number(dom.dataset.width)
+  if (!IMAGE_SOURCE.test(src) || !(pixelWidth > 0 && pixelHeight > 0 && width > 0 && width <= 100)) return false
+  return { src, pixelWidth, pixelHeight, width, numbered: dom.dataset.numbered !== 'false' }
 }
 
 function parseAlign(dom: HTMLElement): Align {
@@ -55,6 +78,36 @@ const nodes = {
     atom: true,
     parseDOM: [{ tag: 'div[data-page-break]' }],
     toDOM: (): DOMOutputSpec => ['div', { 'data-page-break': '', class: 'page-break' }, 'Saut de page'],
+  },
+  /** Une image et sa légende. L'image est dans le document : le fichier `.otex` se suffit à lui-même. */
+  figure: {
+    content: 'caption',
+    group: 'block',
+    isolating: true,
+    attrs: {
+      src: { validate: checkImage },
+      pixelWidth: { validate: checkPositive },
+      pixelHeight: { validate: checkPositive },
+      /** En pour cent de la largeur du texte. */
+      width: { default: 100, validate: checkPercent },
+      numbered: { default: true, validate: 'boolean' },
+    },
+    parseDOM: [{ tag: 'figure', getAttrs: parseFigure }],
+    toDOM: (node): DOMOutputSpec => {
+      const { src, pixelWidth, pixelHeight, width, numbered } = node.attrs
+      const size = figureSize(node)
+      return [
+        'figure',
+        { 'data-width': width, 'data-numbered': String(numbered), 'data-pixels': `${pixelWidth} ${pixelHeight}` },
+        ['img', { src, alt: '', contenteditable: 'false', style: `width: ${size.width}px; height: ${size.height}px` }],
+        ['div', 0],
+      ]
+    },
+  },
+  caption: {
+    content: 'inline*',
+    parseDOM: [{ tag: 'figcaption' }],
+    toDOM: (): DOMOutputSpec => ['figcaption', 0],
   },
   blockquote: {
     content: 'paragraph+',
