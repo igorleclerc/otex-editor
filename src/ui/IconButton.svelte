@@ -4,13 +4,14 @@
   interface Props {
     label: string
     pressed?: boolean
+    disabled?: boolean
     onclick?: () => void
     children: Snippet
   }
-  let { label, pressed, onclick, children }: Props = $props()
+  let { label, pressed, disabled, onclick, children }: Props = $props()
 </script>
 
-<button type="button" aria-label={label} title={label} aria-pressed={pressed} {onclick}>
+<button type="button" aria-label={label} title={label} aria-pressed={pressed} {disabled} {onclick}>
   {@render children()}
 </button>
 
@@ -23,10 +24,13 @@
     height: var(--size-control);
     flex: none;
   }
-  button:hover {
+  button:disabled {
+    opacity: 0.4;
+  }
+  button:hover:enabled {
     background: var(--bg-hover);
   }
-  button:active,
+  button:active:enabled,
   button[aria-pressed='true'] {
     background: var(--bg-pressed);
   }

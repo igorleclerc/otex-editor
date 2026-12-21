@@ -13,6 +13,8 @@
   import Table from '@lucide/svelte/icons/table'
   import TableOfContents from '@lucide/svelte/icons/table-of-contents'
   import TableProperties from '@lucide/svelte/icons/table-properties'
+  import { insertPageBreak } from '../../editor/commands'
+  import { editor } from '../../editor/editor.svelte'
   import RibbonButton from './RibbonButton.svelte'
   import RibbonGroup from './RibbonGroup.svelte'
 </script>
@@ -21,7 +23,7 @@
   <RibbonButton large label="Page de garde" icon={FileText} />
   <div class="col">
     <RibbonButton label="Page blanche" icon={File} />
-    <RibbonButton label="Saut de page" icon={PageBreak} />
+    <RibbonButton label="Saut de page" icon={PageBreak} onclick={() => editor.run(insertPageBreak)} />
   </div>
 </RibbonGroup>
 

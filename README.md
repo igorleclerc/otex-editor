@@ -2,7 +2,7 @@
 
 Éditeur LaTeX moderne et simple : on écrit dans une interface visuelle, sans taper de commandes LaTeX.
 
-**État actuel :** squelette. L'écran principal est affiché, mais l'édition et la compilation ne sont pas encore branchées. Les onglets du ruban, les panneaux et le choix du thème fonctionnent ; les autres boutons ne font rien.
+**État actuel :** la page est modifiable : styles, polices, listes, titres numérotés, plan et pages A4. L'enregistrement et la compilation en PDF ne sont pas encore branchés, donc certains boutons ne font rien.
 
 ## Lancer l'application
 
@@ -19,6 +19,7 @@ Autres commandes :
 | --- | --- |
 | `npm run dev` | L'interface seule, dans un navigateur : <http://localhost:1420> |
 | `npm run check` | Vérifie les types de l'interface |
+| `npm test` | Lance les tests de l'éditeur |
 | `npm run tauri build` | Produit l'installeur pour votre système |
 
 ## Structure
@@ -26,16 +27,18 @@ Autres commandes :
 ```
 src-tauri/          Le cœur en Rust : fenêtre, puis fichiers et compilation
 src/styles/         La charte en variables CSS (tokens.css), clair et sombre
+src/editor/         L'éditeur ProseMirror : schéma, commandes, plan, pagination
 src/ui/             Menus, plan, page, panneau de droite, barre d'état
 src/ui/ribbon/      Le ruban : un fichier par onglet
 src/state/          L'état partagé de l'interface
-src/assets/fonts/   Latin Modern, la police des documents (licence GUST)
+src/assets/fonts/   Latin Modern et TeX Gyre, les polices des documents (licence GUST)
 ```
 
 ## Pile
 
 - [Tauri 2](https://tauri.app) et Rust pour l'application
 - [Svelte 5](https://svelte.dev) et TypeScript pour l'interface
-- À venir : [ProseMirror](https://prosemirror.net) pour l'édition, [Tectonic](https://tectonic-typesetting.github.io) pour la compilation
+- [ProseMirror](https://prosemirror.net) pour l'édition
+- À venir : [Tectonic](https://tectonic-typesetting.github.io) pour la compilation
 
 L'icône actuelle est provisoire.

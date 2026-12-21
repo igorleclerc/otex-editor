@@ -5,6 +5,9 @@
   import LayoutTemplate from '@lucide/svelte/icons/layout-template'
   import PanelTop from '@lucide/svelte/icons/panel-top'
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal'
+  import { setDocumentAttr } from '../../editor/commands'
+  import { editor } from '../../editor/editor.svelte'
+  import { fontByLabel, fontLabels, FONTS } from '../../editor/typography'
   import Select from '../Select.svelte'
   import RibbonButton from './RibbonButton.svelte'
   import RibbonGroup from './RibbonGroup.svelte'
@@ -14,23 +17,7 @@
     { label: 'Marges', options: ['Normales', 'Étroites', 'Larges'] },
     { label: 'Orientation', options: ['Portrait', 'Paysage'] },
   ]
-  const text = [
-    { label: 'Police', options: ['Latin Modern', 'Times', 'Palatino'] },
-    { label: 'Taille', options: ['12 pt', '11 pt', '10 pt'] },
-    { label: 'Interligne', options: ['1,5', '1', '2'] },
-  ]
 </script>
-
-{#snippet fields(items: typeof page, width: string)}
-  <div class="col">
-    {#each items as item (item.label)}
-      <div class="field">
-        <span aria-hidden="true">{item.label}</span>
-        <Select label={item.label} {width} options={item.options} />
-      </div>
-    {/each}
-  </div>
-{/snippet}
 
 <RibbonGroup label="Modèle">
   <RibbonButton large label="Modèle" icon={LayoutTemplate} />
@@ -40,9 +27,55 @@
   </div>
 </RibbonGroup>
 
-<RibbonGroup label="Page">{@render fields(page, '90px')}</RibbonGroup>
+<RibbonGroup label="Page">
+  <div class="col">
+    {#each page as item (item.label)}
+      <div class="field">
+        <span aria-hidden="true">{item.label}</span>
+        <Select label={item.label} width="90px" options={item.options} />
+      </div>
+    {/each}
+  </div>
+</RibbonGroup>
 
-<RibbonGroup label="Texte">{@render fields(text, '110px')}</RibbonGroup>
+<RibbonGroup label="Texte">
+  <div class="col">
+    <div class="field">
+      <span aria-hidden="true">Police</span>
+      <Select
+        label="Police du document"
+        width="150px"
+        options={fontLabels}
+        bind:value={
+          () => FONTS[editor.settings.font].label, (label) => editor.run(setDocumentAttr('font', fontByLabel(label)))
+        }
+      />
+    </div>
+    <div class="field">
+      <span aria-hidden="true">Taille</span>
+      <Select
+        label="Taille du document"
+        width="150px"
+        options={['10 pt', '11 pt', '12 pt']}
+        bind:value={
+          () => `${editor.settings.fontSize} pt`, (size) => editor.run(setDocumentAttr('fontSize', parseInt(size)))
+        }
+      />
+    </div>
+    <div class="field">
+      <span aria-hidden="true">Interligne</span>
+      <Select
+        label="Interligne du document"
+        width="150px"
+        options={['1', '1,5', '2']}
+        bind:value={
+          () => String(editor.settings.lineSpacing).replace('.', ','),
+          (value) => editor.run(setDocumentAttr('lineSpacing', Number(value.replace(',', '.'))))
+        }
+      />
+    </div>
+  </div>
+</RibbonGroup>
 
 <RibbonGroup label="En-têtes">
   <RibbonButton large label="En-tête et pied" icon={PanelTop} />

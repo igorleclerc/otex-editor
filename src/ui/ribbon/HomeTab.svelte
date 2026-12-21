@@ -17,14 +17,31 @@
   import Superscript from '@lucide/svelte/icons/superscript'
   import Table from '@lucide/svelte/icons/table'
   import BookMarked from '@lucide/svelte/icons/book-marked'
+  import { setAlign, setFont, setFontSize, setStyle, toggleList, toggleQuote, type BlockStyle } from '../../editor/commands'
+  import { editor } from '../../editor/editor.svelte'
+  import type { Align, MarkName } from '../../editor/schema'
+  import { fontByLabel, fontLabels, FONTS } from '../../editor/typography'
   import IconButton from '../IconButton.svelte'
   import Select from '../Select.svelte'
   import RibbonButton from './RibbonButton.svelte'
   import RibbonGroup from './RibbonGroup.svelte'
 
   const icon = { size: 16, strokeWidth: 1.5 }
-  const styles = ['Normal', 'Titre 1', 'Titre 2', 'Citation']
-  let style = $state('Titre 1')
+  const styles: { id: BlockStyle; label: string }[] = [
+    { id: 'normal', label: 'Normal' },
+    { id: 'heading1', label: 'Titre 1' },
+    { id: 'heading2', label: 'Titre 2' },
+    { id: 'quote', label: 'Citation' },
+  ]
+
+  const sizes = ['8', '9', '10', '11', '12', '14', '16', '18', '20', '24']
+
+  const mark = (name: MarkName) => ({ pressed: editor.hasMark(name), onclick: () => editor.toggleMark(name) })
+  const align = (value: Align) => ({
+    pressed: editor.align === value,
+    disabled: editor.align === null,
+    onclick: () => editor.run(setAlign(value)),
+  })
 </script>
 
 <RibbonGroup label="Presse-papiers">
@@ -38,16 +55,26 @@
 <RibbonGroup label="Police">
   <div class="col">
     <div class="row">
-      <Select label="Police" width="150px" options={['Latin Modern Roman', 'Times', 'Palatino']} />
-      <Select label="Taille" width="52px" value="12" options={['10', '11', '12']} />
+      <Select
+        label="Police du texte"
+        width="150px"
+        options={fontLabels}
+        bind:value={() => FONTS[editor.font].label, (label) => editor.run(setFont(fontByLabel(label)))}
+      />
+      <Select
+        label="Taille du texte"
+        width="52px"
+        options={sizes}
+        bind:value={() => String(editor.fontSize), (size) => editor.run(setFontSize(Number(size)))}
+      />
     </div>
     <div class="row">
-      <IconButton label="Gras (Ctrl+B)"><b>G</b></IconButton>
-      <IconButton label="Italique (Ctrl+I)" pressed><i>I</i></IconButton>
-      <IconButton label="Souligné (Ctrl+U)"><u>S</u></IconButton>
-      <IconButton label="Exposant"><Superscript {...icon} /></IconButton>
-      <IconButton label="Indice"><Subscript {...icon} /></IconButton>
-      <IconButton label="Petites capitales"><SmallCaps {...icon} /></IconButton>
+      <IconButton label="Gras (Ctrl+B)" {...mark('strong')}><b>G</b></IconButton>
+      <IconButton label="Italique (Ctrl+I)" {...mark('em')}><i>I</i></IconButton>
+      <IconButton label="Souligné (Ctrl+U)" {...mark('underline')}><u>S</u></IconButton>
+      <IconButton label="Exposant" {...mark('superscript')}><Superscript {...icon} /></IconButton>
+      <IconButton label="Indice" {...mark('subscript')}><Subscript {...icon} /></IconButton>
+      <IconButton label="Petites capitales" {...mark('small_caps')}><SmallCaps {...icon} /></IconButton>
     </div>
   </div>
 </RibbonGroup>
@@ -55,22 +82,36 @@
 <RibbonGroup label="Paragraphe">
   <div class="col">
     <div class="row">
-      <IconButton label="Liste à puces"><List {...icon} /></IconButton>
-      <IconButton label="Liste numérotée"><ListOrdered {...icon} /></IconButton>
-      <IconButton label="Citation"><Quote {...icon} /></IconButton>
+      <IconButton
+        label="Liste à puces"
+        pressed={editor.list === 'bullet_list'}
+        onclick={() => editor.run(toggleList('bullet_list'))}><List {...icon} /></IconButton>
+      <IconButton
+        label="Liste numérotée"
+        pressed={editor.list === 'ordered_list'}
+        onclick={() => editor.run(toggleList('ordered_list'))}><ListOrdered {...icon} /></IconButton>
+      <IconButton
+        label="Citation"
+        pressed={editor.style === 'quote'}
+        onclick={() => editor.run(toggleQuote)}><Quote {...icon} /></IconButton>
     </div>
     <div class="row">
-      <IconButton label="Aligner à gauche"><AlignLeft {...icon} /></IconButton>
-      <IconButton label="Centrer"><AlignCenter {...icon} /></IconButton>
-      <IconButton label="Justifier" pressed><AlignJustify {...icon} /></IconButton>
+      <IconButton label="Aligner à gauche" {...align('left')}><AlignLeft {...icon} /></IconButton>
+      <IconButton label="Centrer" {...align('center')}><AlignCenter {...icon} /></IconButton>
+      <IconButton label="Justifier" {...align('justify')}><AlignJustify {...icon} /></IconButton>
     </div>
   </div>
 </RibbonGroup>
 
 <RibbonGroup label="Styles">
-  {#each styles as name, i (name)}
-    <button type="button" class="style s{i}" aria-pressed={style === name} onclick={() => (style = name)}>
-      {name}
+  {#each styles as { id, label } (id)}
+    <button
+      type="button"
+      class="style {id}"
+      aria-pressed={editor.style === id}
+      onclick={() => editor.run(setStyle(id))}
+    >
+      {label}
     </button>
   {/each}
 </RibbonGroup>
@@ -103,15 +144,15 @@
   .style[aria-pressed='true'] {
     border: 2px solid var(--accent);
   }
-  .s1 {
+  .heading1 {
     font-size: 17px;
     font-weight: 700;
   }
-  .s2 {
+  .heading2 {
     font-size: 15px;
     font-weight: 700;
   }
-  .s3 {
+  .quote {
     font-style: italic;
   }
 </style>

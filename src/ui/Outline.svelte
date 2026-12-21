@@ -1,25 +1,10 @@
 <script lang="ts">
   import ChevronsLeft from '@lucide/svelte/icons/chevrons-left'
   import Plus from '@lucide/svelte/icons/plus'
+  import { appendSection } from '../editor/commands'
+  import { editor } from '../editor/editor.svelte'
   import { ui } from '../state/ui.svelte'
   import IconButton from './IconButton.svelte'
-
-  // Contenu d'exemple, en attendant le vrai modèle de document.
-  const sections = [
-    { title: 'Page de garde', level: 1 },
-    { title: 'Résumé', level: 1 },
-    { title: 'Table des matières', level: 1 },
-    { title: '1 Introduction', level: 1 },
-    { title: '1.1 Contexte', level: 2 },
-    { title: '1.2 Problématique', level: 2 },
-    { title: "2 État de l'art", level: 1 },
-    { title: '3 Méthodologie', level: 1 },
-    { title: '4 Résultats', level: 1 },
-    { title: 'Conclusion', level: 1 },
-    { title: 'Bibliographie', level: 1 },
-    { title: 'Annexes', level: 1 },
-  ]
-  let current = $state('1 Introduction')
 </script>
 
 <aside aria-label="Plan du document">
@@ -30,19 +15,22 @@
     </IconButton>
   </div>
   <nav aria-label="Sections">
-    {#each sections as section (section.title)}
+    {#each editor.outline as item (item.pos)}
       <button
         type="button"
-        class={{ sub: section.level === 2 }}
-        aria-current={section.title === current ? 'true' : undefined}
-        onclick={() => (current = section.title)}
+        class="level{item.level}"
+        aria-current={item.pos === editor.currentSection ? 'true' : undefined}
+        onclick={() => editor.goTo(item.pos)}
       >
-        {section.title}
+        {item.number}
+        {item.title || 'Titre vide'}
       </button>
+    {:else}
+      <p>Appliquez le style Titre 1 à une ligne pour la voir ici.</p>
     {/each}
   </nav>
   <div class="foot">
-    <button type="button" class="add"><Plus size={14} strokeWidth={1.5} />Ajouter une section</button>
+    <button type="button" class="add" onclick={() => editor.run(appendSection)}><Plus size={14} strokeWidth={1.5} />Ajouter une section</button>
   </div>
 </aside>
 
@@ -74,10 +62,22 @@
   nav button {
     flex: none;
     padding: var(--space-2) var(--space-3);
+    overflow: hidden;
     text-align: left;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
-  nav button.sub {
+  nav button.level2 {
     padding-left: var(--space-6);
+  }
+  nav button.level3 {
+    padding-left: 40px;
+  }
+  nav p {
+    margin: 0;
+    padding: var(--space-2) var(--space-3);
+    color: var(--ink-muted);
+    font: var(--ui-label);
   }
   nav button:hover,
   .add:hover {
