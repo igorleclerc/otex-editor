@@ -116,6 +116,18 @@
       margin: 0 auto;
       cursor: default;
     }
+    figure[data-align='left'] {
+      text-align: left;
+    }
+    figure[data-align='left'] img {
+      margin-left: 0;
+    }
+    figure[data-align='right'] {
+      text-align: right;
+    }
+    figure[data-align='right'] img {
+      margin-right: 0;
+    }
     figure.ProseMirror-selectednode {
       outline: none;
     }

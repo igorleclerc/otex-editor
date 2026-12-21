@@ -65,6 +65,12 @@ describe('figures', () => {
     expect(source.match(/\\caption[[*{]/g)).toHaveLength(1)
   })
 
+  it("aligne l'image et sa légende du même côté", () => {
+    const latex = body(figure({ align: 'right' }, text('A')))
+    expect(latex).toContain('[H]\n\\raggedleft\n')
+    expect(latex).toContain('\\captionsetup{justification=raggedleft}\n\\caption')
+  })
+
   it('réduit une image trop haute pour la page', () => {
     expect(body(figure({ pixelHeight: 2000 }))).toContain('width=55.94pt')
   })

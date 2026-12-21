@@ -1,5 +1,6 @@
 import type { Mark, Node } from 'prosemirror-model'
 import { figureSize, IMAGE_SOURCE } from './image'
+import type { FigureAlign } from './schema'
 import { FONTS, lineHeightOf, PX_PER_PT, type FontId } from './typography'
 
 const pt = (value: number) => `${Number(value.toFixed(2))}pt`
@@ -134,17 +135,19 @@ class LatexWriter {
   }
 
   #figure(node: Node): string {
+    const align = { left: 'raggedright', center: 'centering', right: 'raggedleft' }[node.attrs.align as FigureAlign]
     const caption = node.firstChild!
     const text = this.#inline(caption, '\\leavevmode\\\\{}')
     const plain = escapeLatex(caption.textBetween(0, caption.content.size, ' ', ' '))
     const lines = [`\\includegraphics[width=${px(figureSize(node).width)}]{${this.#imageName(node.attrs.src)}}`]
+    if (align !== 'centering') lines.push(`\\captionsetup{justification=${align}}`)
     if (node.attrs.numbered) {
       // Sans légende, il ne doit pas rester de tiret après le numéro.
       if (!text) lines.push('\\captionsetup{labelsep=none}')
       lines.push(`\\caption[{${plain}}]{${text}}`)
     } else if (text) lines.push(`\\caption*{${text}}`)
     // LaTeX n'ajoute l'espace entre paragraphes qu'après une figure, pas avant.
-    return `\\vspace{\\parskip}\n\\begin{figure}[H]\n\\centering\n${lines.join('\n')}\n\\end{figure}`
+    return `\\vspace{\\parskip}\n\\begin{figure}[H]\n\\${align}\n${lines.join('\n')}\n\\end{figure}`
   }
 
   #list(node: Node, environment: string): string {

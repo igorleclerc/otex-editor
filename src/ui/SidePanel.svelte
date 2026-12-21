@@ -2,7 +2,7 @@
   import { setAlign, setHeadingNumbered, setStyle, type BlockStyle } from '../editor/commands'
   import { setFigure } from '../editor/figure'
   import { editor } from '../editor/editor.svelte'
-  import type { Align } from '../editor/schema'
+  import type { Align, FigureAlign } from '../editor/schema'
   import Select from './Select.svelte'
 
   const styles: Record<BlockStyle, string> = {
@@ -13,6 +13,7 @@
     quote: 'Citation',
   }
   const aligns: Record<Align, string> = { justify: 'Justifié', left: 'À gauche', center: 'Centré' }
+  const figureAligns: Record<FigureAlign, string> = { left: 'À gauche', center: 'Centré', right: 'À droite' }
 
   const keyOf = <K extends string>(labels: Record<K, string>, label: string) =>
     (Object.keys(labels) as K[]).find((key) => labels[key] === label)!
@@ -33,6 +34,18 @@
           oninput={(event) => editor.run(setFigure({ width: event.currentTarget.valueAsNumber }), false)}
         />
       </label>
+      <div class="field">
+        Alignement
+        <Select
+          label="Alignement"
+          large
+          options={Object.values(figureAligns)}
+          bind:value={
+            () => figureAligns[(editor.figure?.align ?? 'center') as FigureAlign],
+            (label) => editor.run(setFigure({ align: keyOf(figureAligns, label) }))
+          }
+        />
+      </div>
       <label class="check">
         <input
           type="checkbox"

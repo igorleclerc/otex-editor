@@ -19,6 +19,7 @@
   import BookMarked from '@lucide/svelte/icons/book-marked'
   import { setAlign, setFont, setFontSize, setStyle, toggleList, toggleQuote, type BlockStyle } from '../../editor/commands'
   import { editor } from '../../editor/editor.svelte'
+  import { setFigure } from '../../editor/figure'
   import type { Align, MarkName } from '../../editor/schema'
   import { fontByLabel, fontLabels, FONTS } from '../../editor/typography'
   import IconButton from '../IconButton.svelte'
@@ -38,9 +39,10 @@
 
   const mark = (name: MarkName) => ({ pressed: editor.hasMark(name), onclick: () => editor.toggleMark(name) })
   const align = (value: Align) => ({
-    pressed: editor.align === value,
-    disabled: editor.align === null,
-    onclick: () => editor.run(setAlign(value)),
+    pressed: (editor.figure?.align ?? editor.align) === value,
+    // Une image ne se justifie pas.
+    disabled: editor.figure ? value === 'justify' : editor.align === null,
+    onclick: () => editor.run(editor.figure && value !== 'justify' ? setFigure({ align: value }) : setAlign(value)),
   })
 </script>
 

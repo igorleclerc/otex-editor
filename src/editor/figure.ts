@@ -2,7 +2,7 @@ import type { Node } from 'prosemirror-model'
 import { NodeSelection, Plugin, TextSelection, type Command, type EditorState } from 'prosemirror-state'
 import { insertionPoint } from './commands'
 import { naturalWidth, readImage, type Picture } from './image'
-import { schema } from './schema'
+import { schema, type FigureAlign } from './schema'
 
 const { nodes } = schema
 
@@ -35,8 +35,8 @@ export function insertFigures(images: Picture[], pos?: number): Command {
   }
 }
 
-/** Change la largeur, le numéro ou l'image de la figure active. */
-export function setFigure(attrs: Partial<Picture & { width: number; numbered: boolean }>): Command {
+/** Change la largeur, l'alignement, le numéro ou l'image de la figure active. */
+export function setFigure(attrs: Partial<Picture & { width: number; align: FigureAlign; numbered: boolean }>): Command {
   return (state, dispatch) => {
     const figure = activeFigure(state)
     if (!figure) return false

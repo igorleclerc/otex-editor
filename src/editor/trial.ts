@@ -22,10 +22,10 @@ const PIXEL = {
   jpeg: '/9j/4AAQSkZJRgABAQAAAAAAAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AH//Z',
 }
 
-const figure = (type: keyof typeof PIXEL, numbered: boolean) =>
+const figure = (type: keyof typeof PIXEL, numbered: boolean, align = 'center') =>
   schema.node(
     'figure',
-    { src: `data:image/${type};base64,${PIXEL[type]}`, pixelWidth: 1, pixelHeight: 1, width: 10, numbered },
+    { src: `data:image/${type};base64,${PIXEL[type]}`, pixelWidth: 1, pixelHeight: 1, width: 10, align, numbered },
     schema.node('caption', null, schema.text('Légende')),
   )
 
@@ -48,6 +48,8 @@ export const trialDocuments = [10, 11, 12].map((fontSize) =>
     schema.node('paragraph', { align: 'left' }),
     figure('png', true),
     figure('jpeg', false),
+    figure('png', true, 'left'),
+    figure('png', true, 'right'),
     list('bullet_list'),
     list('ordered_list'),
     schema.node('blockquote', null, paragraph()),

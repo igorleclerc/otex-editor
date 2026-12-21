@@ -4,11 +4,19 @@ import { figureSize, IMAGE_SOURCE } from './image'
 import { DEFAULT_FONT, FONTS, isFont, PX_PER_PT } from './typography'
 
 export type Align = 'justify' | 'left' | 'center'
+export type FigureAlign = 'left' | 'center' | 'right'
 
 const align = {
   default: 'justify',
   validate: (value: unknown) => {
     if (value !== 'justify' && value !== 'left' && value !== 'center') throw new RangeError('Alignement inconnu')
+  },
+}
+
+const figureAlign = {
+  default: 'center',
+  validate: (value: unknown) => {
+    if (value !== 'left' && value !== 'center' && value !== 'right') throw new RangeError('Alignement inconnu')
   },
 }
 
@@ -35,7 +43,15 @@ function parseFigure(dom: HTMLElement) {
   const [pixelWidth, pixelHeight] = (dom.dataset.pixels ?? '').split(' ').map(Number)
   const width = Number(dom.dataset.width)
   if (!IMAGE_SOURCE.test(src) || !(pixelWidth > 0 && pixelHeight > 0 && width > 0 && width <= 100)) return false
-  return { src, pixelWidth, pixelHeight, width, numbered: dom.dataset.numbered !== 'false' }
+  const { align, numbered } = dom.dataset
+  return {
+    src,
+    pixelWidth,
+    pixelHeight,
+    width,
+    align: align === 'left' || align === 'right' ? align : 'center',
+    numbered: numbered !== 'false',
+  }
 }
 
 function parseAlign(dom: HTMLElement): Align {
@@ -90,15 +106,21 @@ const nodes = {
       pixelHeight: { validate: checkPositive },
       /** En pour cent de la largeur du texte. */
       width: { default: 100, validate: checkPercent },
+      align: figureAlign,
       numbered: { default: true, validate: 'boolean' },
     },
     parseDOM: [{ tag: 'figure', getAttrs: parseFigure }],
     toDOM: (node): DOMOutputSpec => {
-      const { src, pixelWidth, pixelHeight, width, numbered } = node.attrs
+      const { src, pixelWidth, pixelHeight, width, align, numbered } = node.attrs
       const size = figureSize(node)
       return [
         'figure',
-        { 'data-width': width, 'data-numbered': String(numbered), 'data-pixels': `${pixelWidth} ${pixelHeight}` },
+        {
+          'data-width': width,
+          'data-align': align,
+          'data-numbered': String(numbered),
+          'data-pixels': `${pixelWidth} ${pixelHeight}`,
+        },
         ['img', { src, alt: '', contenteditable: 'false', style: `width: ${size.width}px; height: ${size.height}px` }],
         ['div', 0],
       ]
