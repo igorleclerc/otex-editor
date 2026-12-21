@@ -3,7 +3,7 @@ name = "otex-editor"
 version = "0.1.0"
 description = "Éditeur LaTeX moderne et simple"
 edition = "2021"
-rust-version = "1.92"
+rust-version = "1.94"
 
 # Le suffixe `_lib` évite un conflit de nom avec le binaire sous Windows.
 [lib]
