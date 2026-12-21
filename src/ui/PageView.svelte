@@ -113,6 +113,7 @@
     }
     figure img {
       display: block;
+      max-width: 100%;
       margin: 0 auto;
       cursor: default;
     }
@@ -127,6 +128,47 @@
     }
     figure[data-align='right'] img {
       margin-right: 0;
+    }
+    .figure-row {
+      display: grid;
+      grid-template-rows: auto auto;
+      grid-auto-columns: minmax(0, 1fr);
+      grid-auto-flow: column;
+      column-gap: 20px;
+      margin: 20px 0;
+    }
+    /* Les légendes d'une rangée commencent à la même hauteur, comme dans le PDF. */
+    .figure-row > figure {
+      display: grid;
+      grid-row: span 2;
+      grid-template-rows: subgrid;
+      margin: 0;
+    }
+    .figure-row img {
+      align-self: end;
+    }
+    /* Le trait vertical remplace celui qui annonce un dépôt entre deux blocs. */
+    .side-drop ~ .drop-line {
+      display: none;
+    }
+    figure.drop-left,
+    figure.drop-right {
+      position: relative;
+    }
+    figure.drop-left::after,
+    figure.drop-right::after {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: var(--accent);
+      content: '';
+    }
+    figure.drop-left::after {
+      left: -11px;
+    }
+    figure.drop-right::after {
+      right: -11px;
     }
     figure.ProseMirror-selectednode {
       outline: none;

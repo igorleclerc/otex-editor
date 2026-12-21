@@ -7,14 +7,23 @@ import { EditorView } from 'prosemirror-view'
 import { dialog } from '../state/dialog.svelte'
 import { activeAlign, activeFont, activeFontSize, activeList, activeStyle, isMarkActive } from './commands'
 import { activeFigure, insertImageFiles, setFigure } from './figure'
+import { columnsAt } from './figure-row'
 import { readImage } from './image'
 import { countWords, getOutline } from './outline'
 import type { Layout } from './pagination'
 import { createPlugins } from './plugins'
 import { sampleDocument } from './sample'
-import { schema, type MarkName } from './schema'
+import { schema, type FigureAlign, type MarkName } from './schema'
 import { messageOf } from '../state/error'
 import type { FontId } from './typography'
+
+interface FigureState {
+  width: number
+  align: FigureAlign
+  numbered: boolean
+  /** Nombre d'images sur la même ligne. */
+  columns: number
+}
 
 function pickImages(multiple: boolean): Promise<File[]> {
   return new Promise((resolve) => {
@@ -71,7 +80,12 @@ class Editor {
     const { parent } = this.#state.selection.$from
     return parent.type.name === 'heading' ? { numbered: parent.attrs.numbered as boolean } : null
   })
-  readonly figure = $derived(activeFigure(this.#state)?.node.attrs ?? null)
+  readonly figure = $derived.by((): FigureState | null => {
+    const figure = activeFigure(this.#state)
+    if (!figure) return null
+    const { width, align, numbered } = figure.node.attrs
+    return { width, align, numbered, columns: columnsAt(this.#state, figure.pos) }
+  })
   /** Position du titre de la section courante, pour le plan. */
   readonly currentSection = $derived.by(() => {
     const { from } = this.#state.selection

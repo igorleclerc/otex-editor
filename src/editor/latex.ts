@@ -1,5 +1,5 @@
 import type { Mark, Node } from 'prosemirror-model'
-import { figureSize, IMAGE_SOURCE } from './image'
+import { columnWidth, figureSize, IMAGE_SOURCE } from './image'
 import type { FigureAlign } from './schema'
 import { FONTS, lineHeightOf, PX_PER_PT, type FontId } from './typography'
 
@@ -70,6 +70,9 @@ export interface LatexImage {
   data: string
 }
 
+// LaTeX n'ajoute l'espace entre paragraphes qu'après une figure, pas avant.
+const float = (content: string) => `\\vspace{\\parskip}\n\\begin{figure}[H]\n${content}\n\\end{figure}`
+
 class LatexWriter {
   readonly #lineHeight: number
   /** Une image employée plusieurs fois n'est écrite qu'une fois. */
@@ -134,20 +137,27 @@ class LatexWriter {
     return `\\${command}*{${title}}\n\\addcontentsline{toc}{${command}}{${plain}}`
   }
 
-  #figure(node: Node): string {
+  /** Le contenu d'une figure, quand `columns` images partagent la ligne. */
+  #figure(node: Node, columns = 1): string {
     const align = { left: 'raggedright', center: 'centering', right: 'raggedleft' }[node.attrs.align as FigureAlign]
     const caption = node.firstChild!
     const text = this.#inline(caption, '\\leavevmode\\\\{}')
     const plain = escapeLatex(caption.textBetween(0, caption.content.size, ' ', ' '))
-    const lines = [`\\includegraphics[width=${px(figureSize(node).width)}]{${this.#imageName(node.attrs.src)}}`]
+    const lines = [`\\includegraphics[width=${px(figureSize(node, columns).width)}]{${this.#imageName(node.attrs.src)}}`]
     if (align !== 'centering') lines.push(`\\captionsetup{justification=${align}}`)
     if (node.attrs.numbered) {
       // Sans légende, il ne doit pas rester de tiret après le numéro.
       if (!text) lines.push('\\captionsetup{labelsep=none}')
       lines.push(`\\caption[{${plain}}]{${text}}`)
     } else if (text) lines.push(`\\caption*{${text}}`)
-    // LaTeX n'ajoute l'espace entre paragraphes qu'après une figure, pas avant.
-    return `\\vspace{\\parskip}\n\\begin{figure}[H]\n\\${align}\n${lines.join('\n')}\n\\end{figure}`
+    return `\\${align}\n${lines.join('\n')}`
+  }
+
+  #row(node: Node): string {
+    const width = px(columnWidth(node.childCount))
+    return node.children
+      .map((figure) => `\\begin{minipage}[t]{${width}}\n${this.#figure(figure, node.childCount)}\n\\end{minipage}`)
+      .join('\\hfill\n')
   }
 
   #list(node: Node, environment: string): string {
@@ -168,7 +178,10 @@ class LatexWriter {
           blocks.push(this.#heading(node))
           break
         case 'figure':
-          blocks.push(this.#figure(node))
+          blocks.push(float(this.#figure(node)))
+          break
+        case 'figure_row':
+          blocks.push(float(this.#row(node)))
           break
         case 'blockquote':
           blocks.push(`\\begin{otexquote}\n${this.blocks(node)}\n\\end{otexquote}`)

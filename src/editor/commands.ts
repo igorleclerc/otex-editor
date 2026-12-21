@@ -183,7 +183,7 @@ export const insertPageBreak: Command = (state, dispatch) => {
   const $from = tr.selection instanceof NodeSelection ? tr.selection.$to : tr.selection.$from
   let pos: number
   if ($from.depth === 0) pos = $from.pos
-  else if ($from.depth > 1 || $from.parentOffset === $from.parent.content.size) pos = $from.after(1)
+  else if (!$from.parent.isTextblock || $from.depth > 1 || $from.parentOffset === $from.parent.content.size) pos = $from.after(1)
   else if ($from.parentOffset === 0) pos = $from.before(1)
   else {
     tr.split($from.pos)

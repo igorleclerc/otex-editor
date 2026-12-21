@@ -37,6 +37,9 @@ function checkPercent(value: unknown) {
   if ((value as number) > 100) throw new RangeError('Largeur incorrecte')
 }
 
+/** Au-delà, les images deviennent trop petites pour être lisibles. */
+export const MAX_COLUMNS = 4
+
 /** Relit une figure copiée depuis l'éditeur ; les autres pages web n'ont pas ces attributs. */
 function parseFigure(dom: HTMLElement) {
   const src = dom.querySelector('img')?.getAttribute('src') ?? ''
@@ -121,10 +124,19 @@ const nodes = {
           'data-numbered': String(numbered),
           'data-pixels': `${pixelWidth} ${pixelHeight}`,
         },
-        ['img', { src, alt: '', contenteditable: 'false', style: `width: ${size.width}px; height: ${size.height}px` }],
+        ['img', { src, alt: '', contenteditable: 'false', style: `width: ${size.width}px; aspect-ratio: ${pixelWidth} / ${pixelHeight}` }],
         ['div', 0],
       ]
     },
+  },
+  /** Des figures côte à côte, en colonnes de même largeur. */
+  figure_row: {
+    // Une rangée vidée ou réduite à une image est défaite par `figureRows`.
+    content: `figure{0,${MAX_COLUMNS}}`,
+    group: 'block',
+    isolating: true,
+    parseDOM: [{ tag: 'div[data-figure-row]' }],
+    toDOM: (): DOMOutputSpec => ['div', { 'data-figure-row': '', class: 'figure-row' }, 0],
   },
   caption: {
     content: 'inline*',

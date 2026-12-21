@@ -1,6 +1,7 @@
 <script lang="ts">
   import { setAlign, setHeadingNumbered, setStyle, type BlockStyle } from '../editor/commands'
   import { setFigure } from '../editor/figure'
+  import { joinPreviousFigure, leaveRow } from '../editor/figure-row'
   import { editor } from '../editor/editor.svelte'
   import type { Align, FigureAlign } from '../editor/schema'
   import Select from './Select.svelte'
@@ -15,6 +16,9 @@
   const aligns: Record<Align, string> = { justify: 'Justifié', left: 'À gauche', center: 'Centré' }
   const figureAligns: Record<FigureAlign, string> = { left: 'À gauche', center: 'Centré', right: 'À droite' }
 
+  /** Des images côte à côte se partagent la largeur du texte. */
+  const maxWidth = $derived(Math.ceil(20 / (editor.figure?.columns ?? 1)) * 5)
+
   const keyOf = <K extends string>(labels: Record<K, string>, label: string) =>
     (Object.keys(labels) as K[]).find((key) => labels[key] === label)!
 </script>
@@ -24,13 +28,13 @@
     {#if editor.figure}
       <h2>Image</h2>
       <label class="field">
-        <span class="value">Largeur <span>{editor.figure.width} %</span></span>
+        <span class="value">Largeur <span>{Math.min(editor.figure.width, maxWidth)} %</span></span>
         <input
           type="range"
           min="10"
-          max="100"
+          max={maxWidth}
           step="5"
-          value={editor.figure.width}
+          value={Math.min(editor.figure.width, maxWidth)}
           oninput={(event) => editor.run(setFigure({ width: event.currentTarget.valueAsNumber }), false)}
         />
       </label>
@@ -41,7 +45,7 @@
           large
           options={Object.values(figureAligns)}
           bind:value={
-            () => figureAligns[(editor.figure?.align ?? 'center') as FigureAlign],
+            () => figureAligns[editor.figure?.align ?? 'center'],
             (label) => editor.run(setFigure({ align: keyOf(figureAligns, label) }))
           }
         />
@@ -54,7 +58,20 @@
         Numéroter cette figure
       </label>
       <button type="button" class="action" onclick={editor.replaceImage}>Remplacer l'image…</button>
+      {#if editor.figure.columns > 1}
+        <button type="button" class="action" onclick={() => editor.run(leaveRow)}>Remettre sur sa propre ligne</button>
+      {:else}
+        <button
+          type="button"
+          class="action"
+          disabled={!editor.can(joinPreviousFigure)}
+          onclick={() => editor.run(joinPreviousFigure)}
+        >
+          Placer à côté de l'image précédente
+        </button>
+      {/if}
       <p>La largeur se mesure par rapport au texte. La légende s'écrit sous l'image, dans la page.</p>
+      <p class="more">Pour mettre des images côte à côte, faites glisser l'une sur le bord gauche ou droit de l'autre.</p>
     {:else}
       <h2>{editor.heading ? 'Titre' : 'Paragraphe'}</h2>
       <div class="field">
@@ -137,7 +154,11 @@
     border: 1px solid var(--line);
     background: var(--bg-raised);
   }
-  .action:hover {
+  .action:disabled {
+    color: var(--ink-muted);
+    opacity: 0.6;
+  }
+  .action:hover:not(:disabled) {
     background: var(--bg-hover);
   }
   .check input {
@@ -148,5 +169,9 @@
     padding-top: var(--space-4);
     border-top: 1px solid var(--line);
     color: var(--ink-muted);
+  }
+  .more {
+    padding-top: 0;
+    border-top: 0;
   }
 </style>

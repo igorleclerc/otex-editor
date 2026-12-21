@@ -9,6 +9,7 @@ import { Plugin, type Command } from 'prosemirror-state'
 import { Decoration, DecorationSet } from 'prosemirror-view'
 import { deletePageBreakBefore, insertPageBreak } from './commands'
 import { figures, leaveCaption, selectFigureFromCaption, stopAtCaptionEnd } from './figure'
+import { figureRows } from './figure-row'
 import { getFigureNumbers, getOutline } from './outline'
 import { pagination, type Layout } from './pagination'
 import { schema } from './schema'
@@ -31,8 +32,8 @@ function numberDecorations(doc: Node) {
     )
   const numbers = getFigureNumbers(doc)
   const captions: Decoration[] = []
-  doc.forEach((node, pos) => {
-    if (node.type !== nodes.figure) return
+  doc.descendants((node, pos) => {
+    if (node.type !== nodes.figure) return node.type === nodes.figure_row
     const caption = node.firstChild!
     const number = numbers.get(pos)
     captions.push(
@@ -41,6 +42,7 @@ function numberDecorations(doc: Node) {
         ...(!caption.childCount && { class: 'empty' }),
       }),
     )
+    return false
   })
   return DecorationSet.create(doc, [...headings, ...captions])
 }
@@ -94,8 +96,9 @@ export const createPlugins = (onLayout: (layout: Layout) => void, onError: (mess
   keymap(baseKeymap),
   history(),
   numbering,
+  figureRows(),
   figures(onError),
-  dropCursor({ color: 'var(--accent)', width: 2 }),
+  dropCursor({ color: 'var(--accent)', width: 2, class: 'drop-line' }),
   documentStyle,
   pagination(onLayout),
 ]

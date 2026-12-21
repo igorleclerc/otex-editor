@@ -50,6 +50,7 @@ export const trialDocuments = [10, 11, 12].map((fontSize) =>
     figure('jpeg', false),
     figure('png', true, 'left'),
     figure('png', true, 'right'),
+    schema.node('figure_row', null, [figure('png', true), figure('jpeg', false, 'left')]),
     list('bullet_list'),
     list('ordered_list'),
     schema.node('blockquote', null, paragraph()),

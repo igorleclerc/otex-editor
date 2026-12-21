@@ -1,6 +1,7 @@
 import type { Node } from 'prosemirror-model'
 import { NodeSelection, Plugin, TextSelection, type Command, type EditorState } from 'prosemirror-state'
 import { insertionPoint } from './commands'
+import { placeBeside, sideAt } from './figure-row'
 import { naturalWidth, readImage, type Picture } from './image'
 import { schema, type FigureAlign } from './schema'
 
@@ -15,12 +16,15 @@ export function activeFigure({ selection }: EditorState): { node: Node; pos: num
   return $from.parent.type === nodes.caption ? { node: $from.node(-1), pos: $from.before(-1) } : null
 }
 
+const createFigure = (image: Picture) =>
+  nodes.figure.create({ ...image, width: naturalWidth(image) }, nodes.caption.create())
+
 /** Insère les images à `pos`, ou près du curseur, puis place le curseur dans la première légende. */
 export function insertFigures(images: Picture[], pos?: number): Command {
   return (state, dispatch) => {
     if (!images.length) return false
     const { tr } = state
-    const figures = images.map((image) => nodes.figure.create({ ...image, width: naturalWidth(image) }, nodes.caption.create()))
+    const figures = images.map(createFigure)
     const $at = pos === undefined ? state.selection.$to : state.doc.resolve(pos)
     const isEmptyParagraph = $at.depth === 1 && $at.parent.type === nodes.paragraph && $at.parent.childCount === 0
     const start = isEmptyParagraph ? $at.before() : insertionPoint($at)
@@ -52,7 +56,7 @@ export function setFigure(attrs: Partial<Picture & { width: number; align: Figur
 export const leaveCaption: Command = (state, dispatch) => {
   const { $to } = state.selection
   if ($to.parent.type !== nodes.caption) return false
-  const after = $to.after(-1)
+  const after = $to.after(1)
   const tr = state.tr
   const next = tr.doc.nodeAt(after)
   if (next?.type !== nodes.paragraph || next.childCount) tr.insert(after, nodes.paragraph.create())
@@ -80,15 +84,12 @@ export async function insertImageFiles(
   files: Blob[],
   run: (command: Command) => void,
   onError: (message: string) => void,
-  pos?: number,
+  insert: (images: Picture[]) => Command = insertFigures,
 ) {
   const results = await Promise.allSettled(files.map(readImage))
   const images = results.flatMap((result) => (result.status === 'fulfilled' ? [result.value] : []))
   if (images.length) {
-    // Le document a pu raccourcir pendant la lecture.
-    run((state, dispatch) =>
-      insertFigures(images, pos === undefined ? pos : Math.min(pos, state.doc.content.size))(state, dispatch),
-    )
+    run(insert(images))
   }
   const failure = results.find((result) => result.status === 'rejected')
   if (failure) onError(failure.reason instanceof Error ? failure.reason.message : String(failure.reason))
@@ -128,8 +129,13 @@ export const figures = (onError: (message: string) => void) =>
         const files = imageFiles(event.dataTransfer)
         if (!files.length) return false
         const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos
+        const beside = sideAt(view, event, files.length)
         view.focus()
-        void insertImageFiles(files, (command) => command(view.state, view.dispatch), onError, pos)
+        const insert = (images: Picture[]): Command => (state, dispatch) =>
+          (beside && placeBeside(beside.target, beside.side, images.map(createFigure))(state, dispatch)) ||
+          // Le document a pu raccourcir pendant la lecture.
+          insertFigures(images, pos && Math.min(pos, state.doc.content.size))(state, dispatch)
+        void insertImageFiles(files, (command) => command(view.state, view.dispatch), onError, insert)
         return true
       },
     },

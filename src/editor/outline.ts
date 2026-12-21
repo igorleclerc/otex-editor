@@ -38,8 +38,9 @@ export function getFigureNumbers(doc: Node): Map<number, string> {
   const numbers = new Map<number, string>()
   let chapter = 0
   let count = 0
-  doc.forEach((node, pos) => {
-    if (!node.attrs.numbered) return
+  doc.descendants((node, pos) => {
+    if (node.type.name === 'figure_row') return true
+    if (!node.attrs.numbered) return false
     if (node.type.name === 'heading' && node.attrs.level === 1) {
       chapter++
       count = 0
@@ -47,6 +48,7 @@ export function getFigureNumbers(doc: Node): Map<number, string> {
       count++
       numbers.set(pos, chapter ? `${chapter}.${count}` : `${count}`)
     }
+    return false
   })
   return numbers
 }

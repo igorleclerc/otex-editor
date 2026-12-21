@@ -2,7 +2,7 @@
 
 Éditeur LaTeX moderne et simple : on écrit dans une interface visuelle, sans taper de commandes LaTeX.
 
-**État actuel :** la page est modifiable : styles, polices, listes, titres numérotés, plan et pages A4. Les images s'insèrent, se collent ou se déposent dans la page, avec une légende et un numéro de figure. Les documents s'ouvrent et s'enregistrent au format `.otex`. L'aperçu PDF s'ouvre à la place du document, et le PDF s'exporte. Certains boutons du ruban ne font encore rien.
+**État actuel :** la page est modifiable : styles, polices, listes, titres numérotés, plan et pages A4. Les images s'insèrent, se collent ou se déposent dans la page, seules ou côte à côte, avec une légende et un numéro de figure. Les documents s'ouvrent et s'enregistrent au format `.otex`. L'aperçu PDF s'ouvre à la place du document, et le PDF s'exporte. Certains boutons du ruban ne font encore rien.
 
 ## Lancer l'application
 

@@ -3,6 +3,7 @@ import { EditorState, NodeSelection, TextSelection, type Command } from 'prosemi
 import { describe, expect, it } from 'vitest'
 import { insertPageBreak, setStyle, toggleList } from './commands'
 import { activeFigure, insertFigures, leaveCaption, selectFigureFromCaption, setFigure } from './figure'
+import { joinPreviousFigure, leaveRow, placeBeside, figureRows } from './figure-row'
 import { jpegOrientation, naturalWidth } from './image'
 import { getFigureNumbers } from './outline'
 import { schema } from './schema'
@@ -74,6 +75,75 @@ describe('édition', () => {
         expect(shape(next.doc)[0]).toBe('figure:un')
       }
     }
+  })
+})
+
+describe('images côte à côte', () => {
+  const row = (...captions: string[]) => schema.node('figure_row', null, captions.map((caption) => figure(caption)))
+  /** Le document sur une ligne : « [a b] c » pour une rangée de deux figures puis une figure. */
+  const layout = (root: Node) =>
+    root.children
+      .map((node) => (node.type.name === 'figure_row' ? `[${node.children.map((n) => n.textContent).join(' ')}]` : node.textContent))
+      .join(' ')
+  const find = (root: Node, caption: string) => {
+    let found = -1
+    root.descendants((node, pos) => {
+      if (node.type.name === 'figure' && node.textContent === caption) found = pos
+    })
+    return found
+  }
+  const start = (root: Node, caption: string) =>
+    EditorState.create({ doc: root, plugins: [figureRows()], selection: NodeSelection.create(root, find(root, caption)) })
+  const move = (root: Node, caption: string, side: 'left' | 'right', target: string) => {
+    const source = find(root, caption)
+    const state = run(start(root, caption), placeBeside(find(root, target), side, [root.nodeAt(source)!], source))
+    expect(activeFigure(state)?.node.textContent).toBe(caption)
+    return layout(state.doc)
+  }
+
+  it("place une figure à gauche ou à droite d'une autre", () => {
+    const root = doc(figure('a'), p('texte'), figure('b'), p())
+    expect(move(root, 'a', 'right', 'b')).toBe('texte [b a] ')
+    expect(move(root, 'a', 'left', 'b')).toBe('texte [a b] ')
+    expect(move(root, 'b', 'right', 'a')).toBe('[a b] texte ')
+    expect(move(root, 'b', 'left', 'a')).toBe('[b a] texte ')
+  })
+
+  it("change l'ordre d'une rangée, même pleine", () => {
+    const root = doc(row('a', 'b', 'c', 'd'), figure('e'), p())
+    expect(move(root, 'a', 'right', 'c')).toBe('[b c a d] e ')
+    expect(move(root, 'd', 'left', 'a')).toBe('[d a b c] e ')
+    expect(move(root, 'b', 'right', 'a')).toBe('[a b c d] e ')
+    expect(placeBeside(find(root, 'a'), 'left', [root.nodeAt(find(root, 'e'))!], find(root, 'e'))(start(root, 'e'))).toBe(false)
+  })
+
+  it("défait une rangée qui n'a plus qu'une image", () => {
+    const root = doc(row('a', 'b'), figure('c'), p())
+    expect(move(root, 'a', 'left', 'c')).toBe('b [a c] ')
+    expect(layout(run(start(root, 'a'), (state, dispatch) => (dispatch?.(state.tr.deleteSelection()), true)).doc)).toBe('b c ')
+  })
+
+  it('rejoint la rangée précédente et en ressort', () => {
+    const joined = run(start(doc(row('a', 'b'), figure('c'), p()), 'c'), joinPreviousFigure)
+    expect(layout(joined.doc)).toBe('[a b c] ')
+    const left = run(joined, leaveRow)
+    expect(layout(left.doc)).toBe('[a b] c ')
+    expect(activeFigure(left)?.node.textContent).toBe('c')
+    expect(joinPreviousFigure(start(doc(p('texte'), figure('a')), 'a'))).toBe(false)
+  })
+
+  it('place le texte et les insertions après la rangée', () => {
+    const root = doc(row('a', 'b'), p('fin'))
+    const inCaption = at(root, find(root, 'a') + 2)
+    expect(shape(run(inCaption, leaveCaption).doc)).toEqual(['figure_row:ab', 'paragraph:', 'paragraph:fin'])
+    expect(shape(run(inCaption, insertFigures([image])).doc)).toEqual(['figure_row:ab', 'figure:', 'paragraph:fin'])
+    for (const state of [inCaption, start(root, 'a')]) {
+      expect(shape(run(state, insertPageBreak).doc).slice(0, 2)).toEqual(['figure_row:ab', 'page_break:'])
+    }
+  })
+
+  it('numérote de gauche à droite', () => {
+    expect([...getFigureNumbers(doc(figure('a'), row('b', 'c'), figure('d'))).values()]).toEqual(['1', '2', '3', '4'])
   })
 })
 

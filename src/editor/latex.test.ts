@@ -71,6 +71,14 @@ describe('figures', () => {
     expect(latex).toContain('\\captionsetup{justification=raggedleft}\n\\caption')
   })
 
+  it('partage la largeur entre des images côte à côte', () => {
+    const latex = body(schema.node('figure_row', null, [figure({}, text('A')), figure({ width: 20 }, text('B'))]))
+    expect(latex.match(/begin{figure}/g)).toHaveLength(1)
+    expect(latex.match(/begin{minipage}\[t]{218.4pt}/g)).toHaveLength(2)
+    expect(latex).toContain('width=218.4pt')
+    expect(latex).toContain('width=90.56pt')
+  })
+
   it('réduit une image trop haute pour la page', () => {
     expect(body(figure({ pixelHeight: 2000 }))).toContain('width=55.94pt')
   })

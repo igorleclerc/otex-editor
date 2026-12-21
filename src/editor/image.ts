@@ -11,14 +11,19 @@ export interface Picture {
 
 export const IMAGE_SOURCE = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+/]+=*)$/
 
+/** Espace entre deux images côte à côte. */
+const COLUMN_GAP = 20
 const TEXT_WIDTH = PAGE.width - 2 * PAGE.margin
 /** Une image trop haute ne laisserait pas de place à sa légende. */
 const MAX_HEIGHT = 0.8 * (PAGE.height - 2 * PAGE.margin)
 
+/** Largeur d'une colonne quand `columns` images partagent la ligne, en pixels de page. */
+export const columnWidth = (columns: number) => (TEXT_WIDTH - (columns - 1) * COLUMN_GAP) / columns
+
 /** Taille affichée, en pixels de page. La même sert à l'écran et dans le PDF. */
-export function figureSize({ attrs }: Node): { width: number; height: number } {
+export function figureSize({ attrs }: Node, columns = 1): { width: number; height: number } {
   const ratio = attrs.pixelHeight / attrs.pixelWidth
-  const width = Math.min((TEXT_WIDTH * attrs.width) / 100, MAX_HEIGHT / ratio)
+  const width = Math.min((TEXT_WIDTH * attrs.width) / 100, columnWidth(columns), MAX_HEIGHT / ratio)
   return { width, height: width * ratio }
 }
 

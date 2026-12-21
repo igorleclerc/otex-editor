@@ -79,7 +79,7 @@ function findBreaks(view: EditorView): Break[] {
       titles = null
       return false
     }
-    const isFigure = node.type.name === 'figure'
+    const isFigure = node.type.name === 'figure' || node.type.name === 'figure_row'
     if (!node.isTextblock && !isFigure) return true
     const dom = view.nodeDOM(pos)
     if (!(dom instanceof HTMLElement)) return false
