@@ -19,8 +19,7 @@ class PdfState {
   compiling = $state(false)
   /** Fichiers LaTeX téléchargés pendant la compilation en cours. */
   downloads = $state(0)
-  /** Nom du fichier tout juste exporté. */
-  exported = $state<string | null>(null)
+  #exported = $state<string | null>(null)
 
   /** Le document de la dernière tentative, réussie ou non. */
   #attempted = $state.raw<Node | null>(null)
@@ -28,6 +27,8 @@ class PdfState {
   #exporting = false
 
   readonly upToDate = $derived(this.#attempted === editor.document)
+  /** Nom du fichier exporté, tant que le document n'a pas changé depuis. */
+  readonly exported = $derived(this.upToDate ? this.#exported : null)
   readonly status = $derived.by((): PdfStatus => {
     if (this.compiling) return 'compiling'
     if (this.error) return 'error'
@@ -57,7 +58,7 @@ class PdfState {
     if (this.error) await this.retry()
     try {
       if (this.error) throw this.error
-      this.exported = await invoke<string | null>('export_pdf', {
+      this.#exported = await invoke<string | null>('export_pdf', {
         suggestedName: session.path
           ? session.name.replace(/\.otex$/i, '.pdf')
           : suggestName(editor.outline.find((item) => item.title)?.title, 'pdf'),
@@ -80,7 +81,7 @@ class PdfState {
     this.compiling = true
     this.downloads = 0
     this.error = null
-    this.exported = null
+    this.#exported = null
     try {
       if (!isTauri()) throw "Le PDF n'est disponible que dans l'application."
       const { missing } = await invoke<{ missing: string[] }>('compile_pdf', {

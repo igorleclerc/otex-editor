@@ -1,4 +1,6 @@
 <script lang="ts" generics="Id extends string">
+  import type { Snippet } from 'svelte'
+
   interface Props {
     label: string
     tabs: { id: Id; label: string }[]
@@ -7,8 +9,10 @@
     prefix: string
     height: string
     padding?: string
+    /** Ce qui suit les onglets, au bout de la barre. */
+    end?: Snippet
   }
-  let { label, tabs, active = $bindable(), prefix, height, padding = 'var(--space-4)' }: Props = $props()
+  let { label, tabs, active = $bindable(), prefix, height, padding = 'var(--space-4)', end }: Props = $props()
 
   let list: HTMLDivElement
 
@@ -23,29 +27,38 @@
   }
 </script>
 
-<div class="tabs" role="tablist" tabindex="-1" aria-label={label} bind:this={list} {onkeydown} style:height>
-  {#each tabs as tab (tab.id)}
-    <button
-      type="button"
-      role="tab"
-      id="{prefix}-tab-{tab.id}"
-      aria-selected={tab.id === active}
-      aria-controls="{prefix}-panel"
-      tabindex={tab.id === active ? 0 : -1}
-      style:padding="0 {padding}"
-      onclick={() => (active = tab.id)}
-    >
-      {tab.label}
-    </button>
-  {/each}
+<div class="tabs" style:height>
+  <div class="list" role="tablist" tabindex="-1" aria-label={label} bind:this={list} {onkeydown}>
+    {#each tabs as tab (tab.id)}
+      <button
+        type="button"
+        role="tab"
+        id="{prefix}-tab-{tab.id}"
+        aria-selected={tab.id === active}
+        aria-controls="{prefix}-panel"
+        tabindex={tab.id === active ? 0 : -1}
+        style:padding="0 {padding}"
+        onclick={() => (active = tab.id)}
+      >
+        {tab.label}
+      </button>
+    {/each}
+  </div>
+  {@render end?.()}
 </div>
 
 <style>
   .tabs {
     display: flex;
     flex: none;
-    gap: var(--space-2);
+    align-items: center;
+    justify-content: space-between;
     padding: 0 var(--space-3);
+  }
+  .list {
+    display: flex;
+    gap: var(--space-2);
+    height: 100%;
   }
   button {
     height: 100%;

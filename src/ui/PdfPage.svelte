@@ -16,7 +16,7 @@
   /** Seules les pages proches de la zone visible sont dessinées. */
   function watch(element: HTMLElement) {
     const observer = new IntersectionObserver(([entry]) => (visible = entry.isIntersecting), {
-      root: element.closest('.pages'),
+      root: element.closest('.pages, nav'),
       rootMargin: '600px 0px',
     })
     observer.observe(element)

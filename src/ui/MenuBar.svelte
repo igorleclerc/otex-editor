@@ -1,6 +1,7 @@
 <script lang="ts">
   import { session } from '../state/document.svelte'
   import { pdf } from '../state/pdf.svelte'
+  import { ui } from '../state/ui.svelte'
 
   type Item = { label: string; shortcut?: string; action: () => void } | 'separator'
 
@@ -13,6 +14,7 @@
         'separator',
         { label: 'Enregistrer', shortcut: 'Ctrl+S', action: session.save },
         { label: 'Enregistrer sous…', shortcut: 'Ctrl+Maj+S', action: session.saveAs },
+        { label: 'Aperçu PDF', action: ui.openPreview },
         { label: 'Exporter en PDF…', action: pdf.export },
         'separator',
         { label: 'Quitter', action: session.close },

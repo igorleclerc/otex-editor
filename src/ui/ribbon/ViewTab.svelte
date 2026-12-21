@@ -1,6 +1,5 @@
 <script lang="ts">
   import CodeXml from '@lucide/svelte/icons/code-xml'
-  import Columns from '@lucide/svelte/icons/columns-2'
   import Eye from '@lucide/svelte/icons/eye'
   import File from '@lucide/svelte/icons/file'
   import Focus from '@lucide/svelte/icons/maximize'
@@ -18,15 +17,8 @@
 </script>
 
 <RibbonGroup label="Disposition">
-  <RibbonButton large label="Page seule" icon={File} pressed={!ui.sidePanelOpen} onclick={() => (ui.sidePanelOpen = false)} />
-  <RibbonButton
-    large
-    label="Page + aperçu PDF"
-    icon={Columns}
-    pressed={ui.sidePanelOpen && ui.sideTab === 'preview'}
-    onclick={() => ui.showSidePanel('preview')}
-  />
-  <RibbonButton large label="Aperçu seul" icon={Eye} />
+  <RibbonButton large label="Document" icon={File} pressed={!ui.previewOpen} onclick={ui.closePreview} />
+  <RibbonButton large label="Aperçu PDF" icon={Eye} pressed={ui.previewOpen} onclick={ui.openPreview} />
 </RibbonGroup>
 
 <RibbonGroup label="Panneaux">
@@ -40,8 +32,8 @@
     <RibbonButton
       label="Propriétés"
       icon={PanelRight}
-      pressed={ui.sidePanelOpen && ui.sideTab === 'properties'}
-      onclick={() => ui.showSidePanel('properties')}
+      pressed={ui.sidePanelOpen}
+      onclick={() => (ui.sidePanelOpen = !ui.sidePanelOpen)}
     />
     <RibbonButton
       label="Barre d'état"

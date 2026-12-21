@@ -10,7 +10,7 @@
   }
   const incomplete = $derived(pdf.missing.length > 0 && (pdf.status === 'ready' || pdf.status === 'stale'))
   const label = $derived.by(() => {
-    if (pdf.exported && pdf.status === 'ready') return `Exporté : ${pdf.exported}`
+    if (pdf.exported) return `Exporté : ${pdf.exported}`
     return incomplete ? 'PDF incomplet' : labels[pdf.status]
   })
 </script>

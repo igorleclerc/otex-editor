@@ -12,6 +12,18 @@
   "app": {
     "windows": [
       {
+        "label": "splash",
+        "url": "splash.html",
+        "title": "OTex Editor",
+        "width": 420,
+        "height": 240,
+        "center": true,
+        "resizable": false,
+        "decorations": false,
+        "skipTaskbar": true,
+        "backgroundColor": "#f3f3f3"
+      },
+      {
         "label": "main",
         "title": "OTex Editor",
         "width": 1440,
@@ -19,7 +31,8 @@
         "minWidth": 1200,
         "minHeight": 640,
         "center": true,
-        "decorations": false
+        "decorations": false,
+        "visible": false
       }
     ],
     "security": {
@@ -38,6 +51,10 @@
     "category": "Productivity",
     "shortDescription": "Éditeur LaTeX moderne et simple",
     "externalBin": ["binaries/otex-tectonic"],
+    "resources": {
+      "binaries/latex-files.tar.gz": "latex-files.tar.gz",
+      "binaries/latex-files.id": "latex-files.id"
+    },
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

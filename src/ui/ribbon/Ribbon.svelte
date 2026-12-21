@@ -1,4 +1,6 @@
 <script lang="ts">
+  import Eye from '@lucide/svelte/icons/eye'
+  import { ui } from '../../state/ui.svelte'
   import Tabs from '../Tabs.svelte'
   import HomeTab from './HomeTab.svelte'
   import InsertTab from './InsertTab.svelte'
@@ -13,8 +15,7 @@
     layout: LayoutTab,
     view: ViewTab,
   }
-  let active = $state<keyof typeof contents>('home')
-  const Content = $derived(contents[active])
+  const Content = $derived(contents[ui.ribbonTab])
 </script>
 
 <Tabs
@@ -28,13 +29,39 @@
     { id: 'layout', label: 'Mise en page' },
     { id: 'view', label: 'Affichage' },
   ]}
-  bind:active
-/>
-<div class="ribbon" role="tabpanel" id="ribbon-panel" aria-labelledby="ribbon-tab-{active}">
+  bind:active={() => ui.ribbonTab, (tab) => ui.showRibbonTab(tab)}
+>
+  {#snippet end()}
+    <button
+      type="button"
+      class="preview"
+      aria-pressed={ui.previewOpen}
+      onclick={ui.previewOpen ? ui.closePreview : ui.openPreview}
+    >
+      <Eye size={16} strokeWidth={1.5} aria-hidden="true" />
+      Aperçu PDF
+    </button>
+  {/snippet}
+</Tabs>
+<div class="ribbon" role="tabpanel" id="ribbon-panel" aria-labelledby="ribbon-tab-{ui.ribbonTab}">
   <Content />
 </div>
 
 <style>
+  .preview {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+    height: var(--size-control);
+    padding: 0 var(--space-3);
+    font: var(--ui-label);
+  }
+  .preview:hover {
+    background: var(--bg-hover);
+  }
+  .preview[aria-pressed='true'] {
+    background: var(--bg-pressed);
+  }
   .ribbon {
     display: flex;
     flex: none;

@@ -1,0 +1,85 @@
+// Rassemble les fichiers LaTeX dont les documents ont besoin, pour les livrer avec l'application :
+// sans eux, le premier PDF demanderait plusieurs centaines de téléchargements.
+// Des documents d'essai, qui emploient toute la mise en forme, disent à Tectonic lesquels prendre.
+import { spawn, spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { createServer } from 'vite'
+
+const folder = fileURLToPath(new URL('../src-tauri/binaries/', import.meta.url))
+const cache = join(folder, 'latex-cache')
+const archive = join(folder, 'latex-files.tar.gz')
+const stamp = join(folder, 'latex-files.id')
+
+/** Le LaTeX vient du code de l'éditeur : la liste des fichiers suit donc ses évolutions. */
+async function trialDocuments() {
+  const vite = await createServer({
+    configFile: false,
+    appType: 'custom',
+    logLevel: 'error',
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
+  })
+  try {
+    const { trialDocuments, toLatex } = await vite.ssrLoadModule('/src/editor/trial.ts')
+    return trialDocuments.map(toLatex)
+  } finally {
+    await vite.close()
+  }
+}
+
+function compile(program, cwd) {
+  return new Promise((resolve, reject) => {
+    const env = { ...process.env, TECTONIC_CACHE_DIR: cache }
+    const child = spawn(program, ['-X', 'compile', '--untrusted', 'document.tex'], { cwd, env })
+    let log = ''
+    const read = (chunk) => {
+      log += chunk
+      const count = log.split('note: downloading ').length - 1
+      if (count && process.stdout.isTTY) process.stdout.write(`\r${count} fichiers reçus `)
+    }
+    child.stdout.on('data', read)
+    child.stderr.on('data', read)
+    child.on('error', reject)
+    child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(log.trim().split('\n').slice(-5).join('\n')))))
+  })
+}
+
+async function collect() {
+  const engine = readdirSync(folder).find((name) => name.endsWith('.version'))
+  const program = join(folder, engine.replace('.version', process.platform === 'win32' ? '.exe' : ''))
+  const documents = await trialDocuments()
+  const id = createHash('sha256')
+    .update(readFileSync(join(folder, engine)))
+    .update(documents.join())
+    .digest('hex')
+    .slice(0, 16)
+  if (existsSync(archive) && existsSync(stamp) && readFileSync(stamp, 'utf8') === id) return
+
+  console.log('Téléchargement des fichiers LaTeX, une seule fois. Cela peut prendre quelques minutes…')
+  await rm(stamp, { force: true })
+  await mkdir(cache, { recursive: true })
+  const temporary = await mkdtemp(join(folder, 'trial-'))
+  try {
+    for (const latex of documents) {
+      await writeFile(join(temporary, 'document.tex'), latex)
+      await compile(program, temporary)
+    }
+  } finally {
+    await rm(temporary, { recursive: true, force: true })
+  }
+  const tar = process.platform === 'win32' ? join(process.env.SystemRoot, 'System32', 'tar.exe') : 'tar'
+  const { status, error, stderr } = spawnSync(tar, ['-czf', '../latex-files.tar.gz', '.'], { cwd: cache, encoding: 'utf8' })
+  if (status !== 0) throw error ?? new Error(stderr)
+  await writeFile(stamp, id)
+  console.log('Fichiers LaTeX prêts.')
+}
+
+try {
+  await collect()
+} catch (error) {
+  console.error(`Les fichiers LaTeX n'ont pas pu être rassemblés : ${error.message}`)
+  process.exitCode = 1
+}

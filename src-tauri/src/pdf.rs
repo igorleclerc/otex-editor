@@ -1,10 +1,12 @@
 //! Production du PDF avec Tectonic, un programme livré à côté de l'application.
 //!
 //! L'interface envoie le LaTeX du document ; la compilation se fait dans un dossier temporaire.
-//! Au premier lancement, Tectonic télécharge les fichiers LaTeX dont il a besoin et les garde.
+//! Les fichiers LaTeX utiles sont livrés avec l'application et installés au premier lancement.
+//! S'il en manque un, Tectonic le télécharge et le garde.
 
 use std::{
-    env, fs,
+    env,
+    fs::{self, File},
     io::{self, BufRead, BufReader, Read},
     path::{Path, PathBuf},
     process::{Child, Command, Stdio},
@@ -15,6 +17,7 @@ use std::{
     thread,
 };
 
+use flate2::read::GzDecoder;
 use serde::Serialize;
 use tauri::{
     ipc::{Channel, Response},
@@ -30,7 +33,13 @@ const PDF: Format = Format {
     extension: "pdf",
 };
 
+/// Présent dans le dossier des fichiers LaTeX quand ils y sont tous.
+const INSTALLED: &str = "installed";
+
 pub struct Compiler {
+    /// Archive des fichiers LaTeX livrée avec l'application.
+    archive: PathBuf,
+    /// Dossier où Tectonic lit ces fichiers. Son nom change avec leur version.
     cache: PathBuf,
     work: TempDir,
     /// Une seule compilation à la fois : elles partagent le même dossier.
@@ -46,9 +55,12 @@ pub struct Compiled {
 }
 
 impl Compiler {
-    pub fn new(cache: PathBuf) -> io::Result<Self> {
+    pub fn new(resources: &Path, caches: &Path) -> io::Result<Self> {
+        // Sans version lisible, l'archive l'est sans doute aussi peu : Tectonic téléchargera.
+        let version = fs::read_to_string(resources.join("latex-files.id")).unwrap_or_default();
         Ok(Self {
-            cache: cache.join("tectonic"),
+            archive: resources.join("latex-files.tar.gz"),
+            cache: caches.join(format!("tectonic-{}", version.trim())),
             work: tempfile::Builder::new().prefix("otex-").tempdir()?,
             turn: Mutex::default(),
             running: Mutex::default(),
@@ -58,6 +70,52 @@ impl Compiler {
 
     fn pdf(&self) -> PathBuf {
         self.work.path().join("document.pdf")
+    }
+
+    /// Installe les fichiers LaTeX livrés avec l'application, si ce n'est pas déjà fait.
+    pub fn install_files(&self) -> io::Result<()> {
+        let _turn = self.turn.lock().unwrap();
+        if self.cache.join(INSTALLED).exists() {
+            return Ok(());
+        }
+        // Préparés à part puis renommés : une installation interrompue ne laisse rien à moitié fait.
+        let temporary = self.cache.with_extension("new");
+        remove_if_present(&temporary)?;
+        fs::create_dir_all(&temporary)?;
+        tar::Archive::new(GzDecoder::new(BufReader::new(File::open(&self.archive)?)))
+            .unpack(&temporary)?;
+        File::create(temporary.join(INSTALLED))?;
+        remove_if_present(&self.cache)?;
+        fs::rename(&temporary, &self.cache)?;
+        self.remove_older_files();
+        Ok(())
+    }
+
+    fn remove_older_files(&self) {
+        let Some(siblings) = self
+            .cache
+            .parent()
+            .and_then(|parent| fs::read_dir(parent).ok())
+        else {
+            return;
+        };
+        for sibling in siblings.flatten() {
+            let is_ours = sibling
+                .file_name()
+                .to_string_lossy()
+                .starts_with("tectonic");
+            if is_ours && sibling.path() != self.cache {
+                let _ = fs::remove_dir_all(sibling.path());
+            }
+        }
+    }
+
+    /// Les notes que LaTeX se laisse d'une compilation à l'autre lui évitent une seconde passe,
+    /// mais celles d'une compilation ratée feraient échouer la suivante.
+    fn forget_notes(&self) {
+        for extension in ["aux", "out", "toc"] {
+            let _ = fs::remove_file(self.pdf().with_extension(extension));
+        }
     }
 
     fn compile(
@@ -73,7 +131,13 @@ impl Compiler {
 
         let mut command = Command::new(program);
         command
-            .args(["-X", "compile", "--untrusted", "document.tex"])
+            .args([
+                "-X",
+                "compile",
+                "--untrusted",
+                "--keep-intermediates",
+                "document.tex",
+            ])
             .current_dir(self.work.path())
             .env("TECTONIC_CACHE_DIR", &self.cache)
             .stdin(Stdio::null())
@@ -112,6 +176,9 @@ impl Compiler {
             .expect("compilation en cours")
             .wait()
             .map_err(describe)?;
+        if !status.success() {
+            self.forget_notes();
+        }
         if self.cancelled.load(Ordering::SeqCst) {
             Err("La génération du PDF a été annulée.".into())
         } else if status.success() {
@@ -137,7 +204,14 @@ impl Compiler {
     }
 }
 
-/// Compile le document. `on_download` reçoit le nombre de fichiers LaTeX déjà téléchargés.
+fn remove_if_present(folder: &Path) -> io::Result<()> {
+    match fs::remove_dir_all(folder) {
+        Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
+        _ => Ok(()),
+    }
+}
+
+/// Compile le document. `on_download` reçoit le nombre de fichiers LaTeX téléchargés.
 #[tauri::command(async)]
 pub fn compile_pdf(
     compiler: State<'_, Compiler>,
@@ -264,11 +338,47 @@ mod tests {
         assert_eq!(missing_characters(&log), ["日", "\""]);
     }
 
+    fn write_archive(folder: &Path, version: &str) {
+        let file = File::create(folder.join("latex-files.tar.gz")).unwrap();
+        let encoder = flate2::write::GzEncoder::new(file, flate2::Compression::fast());
+        let mut archive = tar::Builder::new(encoder);
+        let mut header = tar::Header::new_gnu();
+        header.set_size(1);
+        header.set_mode(0o644);
+        archive
+            .append_data(&mut header, "bundles/a.sty", &b"a"[..])
+            .unwrap();
+        archive.into_inner().unwrap().finish().unwrap();
+        fs::write(folder.join("latex-files.id"), version).unwrap();
+    }
+
+    #[test]
+    fn installe_les_fichiers_latex_et_retire_les_anciens() {
+        let folder = tempfile::tempdir().unwrap();
+        let caches = folder.path().join("cache");
+        for version in ["1", "2"] {
+            write_archive(folder.path(), version);
+            let compiler = Compiler::new(folder.path(), &caches).unwrap();
+            // Reste d'un premier essai interrompu.
+            fs::create_dir_all(caches.join(format!("tectonic-{version}.new/x"))).unwrap();
+            compiler.install_files().unwrap();
+            compiler.install_files().unwrap();
+        }
+        let left: Vec<_> = fs::read_dir(&caches).unwrap().flatten().collect();
+        assert_eq!(left.len(), 1);
+        assert!(caches.join("tectonic-2/bundles/a.sty").exists());
+        assert!(!caches.join("tectonic-2/x").exists());
+    }
+
     /// Un faux moteur suffit pour vérifier le lancement, le suivi et l'annulation.
     #[cfg(unix)]
     mod avec_un_faux_moteur {
         use super::*;
         use std::{os::unix::fs::PermissionsExt, time::Duration};
+
+        fn compiler(folder: &Path) -> Compiler {
+            Compiler::new(folder, &folder.join("cache")).unwrap()
+        }
 
         fn engine(folder: &Path, script: &str) -> PathBuf {
             let path = folder.join("moteur");
@@ -280,7 +390,7 @@ mod tests {
         #[test]
         fn suit_les_telechargements_et_produit_le_pdf() {
             let folder = tempfile::tempdir().unwrap();
-            let compiler = Compiler::new(folder.path().join("cache")).unwrap();
+            let compiler = compiler(folder.path());
             let program = engine(
                 folder.path(),
                 "echo 'note: downloading a.sty'; echo 'note: downloading b.sty'; cp document.tex document.pdf",
@@ -295,7 +405,7 @@ mod tests {
         #[test]
         fn s_arrete_quand_on_annule() {
             let folder = tempfile::tempdir().unwrap();
-            let compiler = Compiler::new(folder.path().join("cache")).unwrap();
+            let compiler = compiler(folder.path());
             let program = engine(folder.path(), "exec sleep 20");
             thread::scope(|scope| {
                 let compiling = scope.spawn(|| compiler.compile(&program, "", |_| ()));
