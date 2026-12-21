@@ -11,6 +11,10 @@ const align = {
   },
 }
 
+function checkFont(value: unknown) {
+  if (!isFont(value)) throw new RangeError('Police inconnue')
+}
+
 function parseAlign(dom: HTMLElement): Align {
   const value = dom.dataset.align ?? dom.style.textAlign
   return value === 'left' || value === 'center' ? value : 'justify'
@@ -21,7 +25,7 @@ const nodes = {
   doc: {
     content: 'block+',
     attrs: {
-      font: { default: DEFAULT_FONT, validate: 'string' },
+      font: { default: DEFAULT_FONT, validate: checkFont },
       fontSize: { default: 12, validate: 'number' },
       lineSpacing: { default: 1.5, validate: 'number' },
     },
@@ -120,7 +124,7 @@ const marks = {
     toDOM: (): DOMOutputSpec => ['span', { class: 'small-caps' }, 0],
   },
   font_family: {
-    attrs: { font: { validate: 'string' } },
+    attrs: { font: { validate: checkFont } },
     parseDOM: [
       {
         tag: 'span[data-font]',

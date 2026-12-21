@@ -1,6 +1,7 @@
 import { untrack } from 'svelte'
 import { toggleMark } from 'prosemirror-commands'
 import { redo, undo } from 'prosemirror-history'
+import type { Node } from 'prosemirror-model'
 import { EditorState, TextSelection, type Command } from 'prosemirror-state'
 import { EditorView } from 'prosemirror-view'
 import { activeAlign, activeFont, activeFontSize, activeList, activeStyle, isMarkActive } from './commands'
@@ -23,6 +24,10 @@ class Editor {
   )
   #view: EditorView | null = null
   #doc = $derived(this.#state.doc)
+
+  /** Le document tel qu'il a été enregistré ou ouvert pour la dernière fois. */
+  #saved = $state.raw(sampleDocument)
+  readonly modified = $derived(!this.#doc.eq(this.#saved))
 
   readonly outline = $derived(getOutline(this.#doc))
   readonly words = $derived(countWords(this.#doc))
@@ -59,6 +64,26 @@ class Editor {
       view.destroy()
       this.#view = null
     }
+  }
+
+  get document() {
+    return this.#state.doc
+  }
+
+  /** Remplace le document. L'historique repart de zéro. */
+  load(doc: Node) {
+    this.#state = EditorState.create({ doc, plugins: this.#state.plugins })
+    this.#saved = doc
+    this.#view?.updateState(this.#state)
+    this.#view?.dom.closest('main')?.scrollTo(0, 0)
+  }
+
+  markSaved(doc: Node) {
+    this.#saved = doc
+  }
+
+  focus() {
+    this.#view?.focus()
   }
 
   run(command: Command) {
