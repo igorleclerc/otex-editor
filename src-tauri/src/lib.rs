@@ -10,16 +10,18 @@ pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .manage(documents::ChosenPaths::default())
+        .manage(startup::Startup::default())
         .setup(|app| {
             let paths = app.path();
             app.manage(pdf::Compiler::new(
                 &paths.resource_dir()?,
                 &paths.app_cache_dir()?,
             )?);
-            startup::show_main_window_if_stuck(app.handle().clone());
+            startup::begin(app.handle());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            startup::show_splash,
             startup::finish_startup,
             documents::open_document,
             documents::save_document,

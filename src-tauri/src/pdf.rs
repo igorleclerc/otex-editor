@@ -73,7 +73,8 @@ impl Compiler {
     }
 
     /// Installe les fichiers LaTeX livrés avec l'application, si ce n'est pas déjà fait.
-    pub fn install_files(&self) -> io::Result<()> {
+    /// `on_progress` reçoit la part de l'archive déjà lue, de 0 à 1.
+    pub fn install_files(&self, on_progress: impl FnMut(f32)) -> io::Result<()> {
         let _turn = self.turn.lock().unwrap();
         if self.cache.join(INSTALLED).exists() {
             return Ok(());
@@ -82,8 +83,15 @@ impl Compiler {
         let temporary = self.cache.with_extension("new");
         remove_if_present(&temporary)?;
         fs::create_dir_all(&temporary)?;
-        tar::Archive::new(GzDecoder::new(BufReader::new(File::open(&self.archive)?)))
-            .unpack(&temporary)?;
+        let archive = File::open(&self.archive)?;
+        let archive = Tracked {
+            total: archive.metadata()?.len(),
+            inner: archive,
+            read: 0,
+            on_progress,
+        };
+        let archive = BufReader::with_capacity(1 << 17, archive);
+        tar::Archive::new(GzDecoder::new(archive)).unpack(&temporary)?;
         File::create(temporary.join(INSTALLED))?;
         remove_if_present(&self.cache)?;
         fs::rename(&temporary, &self.cache)?;
@@ -201,6 +209,23 @@ impl Compiler {
     pub fn shut_down(&self) {
         self.cancel();
         let _ = fs::remove_dir_all(self.work.path());
+    }
+}
+
+/// Un fichier qui signale l'avancement de sa lecture.
+struct Tracked<F> {
+    inner: File,
+    read: u64,
+    total: u64,
+    on_progress: F,
+}
+
+impl<F: FnMut(f32)> Read for Tracked<F> {
+    fn read(&mut self, buffer: &mut [u8]) -> io::Result<usize> {
+        let count = self.inner.read(buffer)?;
+        self.read += count as u64;
+        (self.on_progress)(self.read as f32 / self.total as f32);
+        Ok(count)
     }
 }
 
@@ -361,8 +386,12 @@ mod tests {
             let compiler = Compiler::new(folder.path(), &caches).unwrap();
             // Reste d'un premier essai interrompu.
             fs::create_dir_all(caches.join(format!("tectonic-{version}.new/x"))).unwrap();
-            compiler.install_files().unwrap();
-            compiler.install_files().unwrap();
+            let mut progress = 0.0;
+            compiler.install_files(|value| progress = value).unwrap();
+            assert_eq!(progress, 1.0);
+            compiler
+                .install_files(|_| panic!("déjà installés"))
+                .unwrap();
         }
         let left: Vec<_> = fs::read_dir(&caches).unwrap().flatten().collect();
         assert_eq!(left.len(), 1);

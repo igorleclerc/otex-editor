@@ -30,6 +30,8 @@ async function trialDocuments() {
   }
 }
 
+let received = 0
+
 function compile(program, cwd) {
   return new Promise((resolve, reject) => {
     const env = { ...process.env, TECTONIC_CACHE_DIR: cache }
@@ -38,12 +40,16 @@ function compile(program, cwd) {
     const read = (chunk) => {
       log += chunk
       const count = log.split('note: downloading ').length - 1
-      if (count && process.stdout.isTTY) process.stdout.write(`\r${count} fichiers reçus `)
+      if (count && process.stdout.isTTY) process.stdout.write(`\rFichiers reçus : ${received + count}`)
     }
     child.stdout.on('data', read)
     child.stderr.on('data', read)
     child.on('error', reject)
-    child.on('close', (code) => (code === 0 ? resolve() : reject(new Error(log.trim().split('\n').slice(-5).join('\n')))))
+    child.on('close', (code) => {
+      received += log.split('note: downloading ').length - 1
+      if (code === 0) resolve()
+      else reject(new Error(log.trim().split('\n').slice(-5).join('\n')))
+    })
   })
 }
 
@@ -74,7 +80,7 @@ async function collect() {
   const { status, error, stderr } = spawnSync(tar, ['-czf', '../latex-files.tar.gz', '.'], { cwd: cache, encoding: 'utf8' })
   if (status !== 0) throw error ?? new Error(stderr)
   await writeFile(stamp, id)
-  console.log('Fichiers LaTeX prêts.')
+  console.log('\nFichiers LaTeX prêts.')
 }
 
 try {
