@@ -2,7 +2,20 @@ import { history, undo } from 'prosemirror-history'
 import type { Node } from 'prosemirror-model'
 import { AllSelection, EditorState, TextSelection, type Command } from 'prosemirror-state'
 import { describe, expect, it } from 'vitest'
-import { activeList, activeStyle, appendSection, setAlign, setStyle, toggleList, toggleQuote } from './commands'
+import {
+  activeFont,
+  activeList,
+  activeStyle,
+  appendSection,
+  deletePageBreakBefore,
+  insertPageBreak,
+  setAlign,
+  setDocumentAttr,
+  setFont,
+  setStyle,
+  toggleList,
+  toggleQuote,
+} from './commands'
 import { countWords, getOutline } from './outline'
 import { schema } from './schema'
 
@@ -123,5 +136,40 @@ describe('listes et paragraphes', () => {
     const state = run(stateAt(doc(p('un')), 'un'), appendSection)
     expect(state.doc.lastChild!.type.name).toBe('heading')
     expect(state.selection.$from.parent).toBe(state.doc.lastChild)
+  })
+})
+
+describe('sauts de page et polices', () => {
+  const pageBreak = schema.node('page_break')
+  const cursor = (root: Node, pos: number) =>
+    EditorState.create({ doc: root, selection: TextSelection.create(root, pos), plugins: [history()] })
+
+  it('coupe un paragraphe, puis retour arrière retire le saut', () => {
+    const split = run(cursor(doc(p('abcd')), 3), insertPageBreak)
+    expect(split.doc.eq(doc(p('ab'), pageBreak, p('cd')))).toBe(true)
+    expect(split.selection.$from.parent.textContent).toBe('cd')
+    expect(run(split, deletePageBreakBefore).doc.eq(doc(p('ab'), p('cd')))).toBe(true)
+  })
+
+  it('crée un paragraphe après un saut en fin de document', () => {
+    const state = run(cursor(doc(p('ab')), 3), insertPageBreak)
+    expect(state.doc.eq(doc(p('ab'), pageBreak, schema.node('paragraph')))).toBe(true)
+  })
+
+  it('ne coupe pas une citation', () => {
+    const quote = schema.node('blockquote', null, p('ab'))
+    expect(run(cursor(doc(quote, p('c')), 3), insertPageBreak).doc.eq(doc(quote, pageBreak, p('c')))).toBe(true)
+  })
+
+  it('change la police de la sélection et revient à celle du document', () => {
+    const times = run(stateAt(doc(p('un')), 'un'), setFont('tex-gyre-termes'))
+    expect(activeFont(times)).toBe('tex-gyre-termes')
+    expect(run(times, setFont('latin-modern-roman')).doc.eq(doc(p('un')))).toBe(true)
+  })
+
+  it('change la police du document, et cela s\'annule', () => {
+    const state = run(stateAt(doc(p('un')), 'un'), setDocumentAttr('font', 'tex-gyre-heros'))
+    expect(activeFont(state)).toBe('tex-gyre-heros')
+    expect(activeFont(run(state, undo))).toBe('latin-modern-roman')
   })
 })

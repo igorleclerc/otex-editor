@@ -1,8 +1,9 @@
-import { NodeRange, type Node, type NodeType } from 'prosemirror-model'
+import { NodeRange, type Attrs, type MarkType, type Node, type NodeType } from 'prosemirror-model'
 import { wrapRangeInList } from 'prosemirror-schema-list'
-import { TextSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state'
+import { Selection, TextSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state'
 import { findWrapping, liftTarget } from 'prosemirror-transform'
 import { schema, type Align, type MarkName } from './schema'
+import type { FontId } from './typography'
 
 const { nodes, marks } = schema
 
@@ -162,4 +163,89 @@ export const appendSection: Command = (state, dispatch) => {
   tr.setSelection(TextSelection.create(tr.doc, end + 1))
   dispatch?.(tr.scrollIntoView())
   return true
+}
+
+/**
+ * Insère un saut de page et place le curseur au début de la page suivante.
+ * Dans une liste ou une citation, le saut se place après elle : on ne la coupe pas.
+ */
+export const insertPageBreak: Command = (state, dispatch) => {
+  const tr = state.tr.deleteSelection()
+  const { $from } = tr.selection
+  let pos: number
+  if ($from.depth === 0) pos = $from.pos
+  else if ($from.depth > 1 || $from.parentOffset === $from.parent.content.size) pos = $from.after(1)
+  else if ($from.parentOffset === 0) pos = $from.before(1)
+  else {
+    tr.split($from.pos)
+    pos = $from.pos + 1
+  }
+  tr.insert(pos, nodes.page_break.create())
+  const after = pos + 1
+  if (!tr.doc.nodeAt(after)) tr.insert(after, nodes.paragraph.create())
+  tr.setSelection(Selection.near(tr.doc.resolve(after)))
+  dispatch?.(tr.scrollIntoView())
+  return true
+}
+
+/** Retour arrière au début d'une page : retire le saut de page qui précède. */
+export const deletePageBreakBefore: Command = (state, dispatch) => {
+  const { $from, empty } = state.selection
+  if (!empty || $from.depth !== 1 || $from.parentOffset > 0) return false
+  const before = $from.before()
+  if (state.doc.resolve(before).nodeBefore?.type !== nodes.page_break) return false
+  dispatch?.(state.tr.delete(before - 1, before).scrollIntoView())
+  return true
+}
+
+/** La marque de ce type au début de la sélection, ou celle du texte qu'on va taper. */
+function activeMark(state: EditorState, type: MarkType) {
+  const { empty, $from, from, to } = state.selection
+  if (empty) return type.isInSet(state.storedMarks ?? $from.marks())
+  let first: Node | null = null
+  state.doc.nodesBetween(from, to, (node) => {
+    if (node.isText) first ??= node
+    return !first
+  })
+  return first ? type.isInSet((first as Node).marks) : undefined
+}
+
+export const activeFont = (state: EditorState): FontId =>
+  activeMark(state, marks.font_family)?.attrs.font ?? state.doc.attrs.font
+
+export const activeFontSize = (state: EditorState): number =>
+  activeMark(state, marks.font_size)?.attrs.size ?? state.doc.attrs.fontSize
+
+/** Pose la marque sur la sélection ou sur le texte à venir ; `null` la retire. */
+function setMark(type: MarkType, attrs: Attrs | null): Command {
+  return (state, dispatch) => {
+    const { empty, from, to } = state.selection
+    const tr = state.tr
+    if (empty) {
+      if (attrs) tr.addStoredMark(type.create(attrs))
+      else tr.removeStoredMark(type)
+    } else if (attrs) tr.addMark(from, to, type.create(attrs))
+    else tr.removeMark(from, to, type)
+    dispatch?.(tr)
+    return true
+  }
+}
+
+// Revenir à la valeur du document retire la marque : le texte suivra ensuite le document.
+export const setFont =
+  (font: FontId): Command =>
+  (state, dispatch) =>
+    setMark(marks.font_family, font === state.doc.attrs.font ? null : { font })(state, dispatch)
+
+export const setFontSize =
+  (size: number): Command =>
+  (state, dispatch) =>
+    setMark(marks.font_size, size === state.doc.attrs.fontSize ? null : { size })(state, dispatch)
+
+/** Change un réglage de tout le document : police, taille ou interligne. */
+export function setDocumentAttr(name: 'font' | 'fontSize' | 'lineSpacing', value: string | number): Command {
+  return (state, dispatch) => {
+    dispatch?.(state.tr.setDocAttribute(name, value))
+    return true
+  }
 }

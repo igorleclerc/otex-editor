@@ -3,18 +3,24 @@ import { toggleMark } from 'prosemirror-commands'
 import { redo, undo } from 'prosemirror-history'
 import { EditorState, TextSelection, type Command } from 'prosemirror-state'
 import { EditorView } from 'prosemirror-view'
-import { activeAlign, activeList, activeStyle, isMarkActive } from './commands'
+import { activeAlign, activeFont, activeFontSize, activeList, activeStyle, isMarkActive } from './commands'
 import { countWords, getOutline } from './outline'
-import { plugins } from './plugins'
+import type { Layout } from './pagination'
+import { createPlugins } from './plugins'
 import { sampleDocument } from './sample'
 import { schema, type MarkName } from './schema'
+import type { FontId } from './typography'
 
 /**
  * Relie ProseMirror à l'interface. ProseMirror garde le document ; le ruban, le plan et
  * les panneaux lisent les valeurs dérivées et agissent par `run`.
  */
 class Editor {
-  #state = $state.raw(EditorState.create({ doc: sampleDocument, plugins }))
+  /** Nombre de pages à l'écran et page où se trouve le curseur. */
+  layout = $state.raw<Layout>({ pages: 1, page: 1 })
+  #state = $state.raw(
+    EditorState.create({ doc: sampleDocument, plugins: createPlugins((layout) => (this.layout = layout)) }),
+  )
   #view: EditorView | null = null
   #doc = $derived(this.#state.doc)
 
@@ -23,6 +29,10 @@ class Editor {
   readonly style = $derived(activeStyle(this.#state))
   readonly list = $derived(activeList(this.#state))
   readonly align = $derived(activeAlign(this.#state))
+  readonly font = $derived(activeFont(this.#state))
+  readonly fontSize = $derived(activeFontSize(this.#state))
+  /** Réglages de tout le document. */
+  readonly settings = $derived(this.#doc.attrs as { font: FontId; fontSize: number; lineSpacing: number })
   /** Le titre où se trouve le curseur : `null` hors d'un titre. */
   readonly heading = $derived.by(() => {
     const { parent } = this.#state.selection.$from

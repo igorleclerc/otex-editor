@@ -2,7 +2,7 @@
 
 Éditeur LaTeX moderne et simple : on écrit dans une interface visuelle, sans taper de commandes LaTeX.
 
-**État actuel :** la page est modifiable : styles, mise en forme, listes, titres numérotés et plan. L'enregistrement et la compilation en PDF ne sont pas encore branchés, donc certains boutons ne font rien.
+**État actuel :** la page est modifiable : styles, polices, listes, titres numérotés, plan et pages A4. L'enregistrement et la compilation en PDF ne sont pas encore branchés, donc certains boutons ne font rien.
 
 ## Lancer l'application
 
@@ -27,11 +27,11 @@ Autres commandes :
 ```
 src-tauri/          Le cœur en Rust : fenêtre, puis fichiers et compilation
 src/styles/         La charte en variables CSS (tokens.css), clair et sombre
-src/editor/         L'éditeur ProseMirror : schéma, commandes, plan
+src/editor/         L'éditeur ProseMirror : schéma, commandes, plan, pagination
 src/ui/             Menus, plan, page, panneau de droite, barre d'état
 src/ui/ribbon/      Le ruban : un fichier par onglet
 src/state/          L'état partagé de l'interface
-src/assets/fonts/   Latin Modern, la police des documents (licence GUST)
+src/assets/fonts/   Latin Modern et TeX Gyre, les polices des documents (licence GUST)
 ```
 
 ## Pile

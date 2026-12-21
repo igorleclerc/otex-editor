@@ -5,6 +5,7 @@
 </script>
 
 <footer>
+  <span>Page {editor.layout.page} sur {editor.layout.pages}</span>
   <span>{count.format(editor.words)} {editor.words > 1 ? 'mots' : 'mot'}</span>
   <span>Français</span>
   <span class="compile">PDF pas encore généré</span>

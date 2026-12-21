@@ -15,7 +15,8 @@ export const sampleDocument = schema.node('doc', null, [
   schema.node('bullet_list', null, [
     li('gras, italique, souligné, exposant, indice et petites capitales ;'),
     li('listes à puces ou numérotées, avec la touche Tab pour créer un sous-niveau ;'),
-    li('alignement des paragraphes.'),
+    li('alignement des paragraphes ;'),
+    li('police et taille du texte sélectionné.'),
   ]),
   h(2, 'Problématique'),
   p('Les styles Titre 1 et Titre 2 structurent le document. Le style Citation met un passage en retrait :'),
@@ -23,6 +24,7 @@ export const sampleDocument = schema.node('doc', null, [
   h(1, 'Méthodologie'),
   h(2, 'Démarche'),
   p('Ajoutez, déplacez ou supprimez des sections : la numérotation suit.'),
+  schema.node('page_break'),
   h(1, 'Conclusion', false),
   p("Un titre peut aussi ne pas être numéroté. Ce réglage se trouve dans le panneau Propriétés, à droite."),
 ])

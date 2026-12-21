@@ -1,10 +1,22 @@
 <script lang="ts">
   import 'prosemirror-view/style/prosemirror.css'
   import { editor } from '../editor/editor.svelte'
+  import { PAGE } from '../editor/pagination'
 </script>
 
 <main>
-  <div class="page" {@attach (element) => editor.mount(element)}></div>
+  <div
+    class="document"
+    style:--page-width="{PAGE.width}px"
+    style:--page-height="{PAGE.height}px"
+    style:--page-margin="{PAGE.margin}px"
+    style:height="{editor.layout.pages * (PAGE.height + PAGE.gap) - PAGE.gap}px"
+  >
+    {#each { length: editor.layout.pages }, i (i)}
+      <div class="sheet" style:top="{i * (PAGE.height + PAGE.gap)}px"></div>
+    {/each}
+    <div class="content" {@attach (element) => editor.mount(element)}></div>
+  </div>
 </main>
 
 <style>
@@ -16,31 +28,39 @@
     scroll-padding: var(--space-6);
     background: var(--bg-canvas);
   }
-  .page {
+  .document {
     /* La page reste blanche en thème sombre : ses couleurs sont donc celles du thème clair. */
+    --accent: #1a5bbe;
     --ink-muted: #5c5c5c;
+    --line-strong: #8a8a8a;
     color-scheme: light;
 
-    width: 640px;
-    max-width: 100%;
+    position: relative;
+    width: var(--page-width);
     margin: 0 auto;
+    color: var(--page-ink);
+  }
+  .sheet {
+    position: absolute;
+    width: 100%;
+    height: var(--page-height);
     background: var(--page);
     box-shadow: var(--shadow-page);
-    color: var(--page-ink);
-    font: var(--doc-body);
+  }
+  .content {
+    position: relative;
+    height: 100%;
   }
 
   /* Contenu créé par ProseMirror. */
-  .page :global {
+  .content :global {
     .ProseMirror {
-      /* Proportions d'une feuille A4. */
-      min-height: 905px;
-      padding: 64px 72px;
+      min-height: 100%;
+      padding: var(--page-margin);
       outline: none;
       cursor: text;
       /* `break-spaces`, posé par ProseMirror, décale les lignes justifiées. */
       white-space: pre-wrap;
-      hyphens: auto;
       overflow-wrap: break-word;
       user-select: text;
       -webkit-user-select: text;
@@ -60,13 +80,15 @@
     }
     h1 {
       margin: 40px 0 24px;
-      font: var(--doc-h1);
+      font-size: 1.467em;
+      line-height: 1.35;
     }
     h1[data-number]::before {
       display: block;
       margin-bottom: 4px;
       color: var(--ink-muted);
-      font: 400 14px/22px var(--doc);
+      font-size: 0.64em;
+      font-weight: 400;
       letter-spacing: 0.04em;
       text-transform: uppercase;
       content: attr(data-number);
@@ -74,11 +96,11 @@
     h2,
     h3 {
       margin: 20px 0 8px;
-      font: var(--doc-h2);
+      font-size: 1.133em;
+      line-height: 1.4;
     }
     h3 {
-      font-size: 15px;
-      line-height: 22px;
+      font-size: 1em;
     }
     h2[data-number]::before,
     h3[data-number]::before {
@@ -105,6 +127,31 @@
     sub {
       font-size: 0.7em;
       line-height: 0;
+    }
+    /* Vide laissé entre deux feuilles ; sa hauteur est calculée par la pagination. */
+    .page-spacer {
+      display: block;
+      user-select: none;
+      -webkit-user-select: none;
+      pointer-events: none;
+    }
+    .measuring .page-spacer {
+      display: none;
+    }
+    .page-break {
+      height: 16px;
+      margin: 0 0 12px;
+      border-radius: var(--radius-sm);
+      background: linear-gradient(var(--line-strong), var(--line-strong)) center / 100% 1px no-repeat;
+      color: transparent;
+      font: 400 11px/16px var(--sans);
+      text-align: center;
+      user-select: none;
+      -webkit-user-select: none;
+      cursor: default;
+    }
+    .page-break.ProseMirror-selectednode {
+      outline: 2px solid var(--accent);
     }
     .small-caps {
       font-variant-caps: small-caps;

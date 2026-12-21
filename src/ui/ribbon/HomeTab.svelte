@@ -17,9 +17,10 @@
   import Superscript from '@lucide/svelte/icons/superscript'
   import Table from '@lucide/svelte/icons/table'
   import BookMarked from '@lucide/svelte/icons/book-marked'
-  import { setAlign, setStyle, toggleList, toggleQuote, type BlockStyle } from '../../editor/commands'
+  import { setAlign, setFont, setFontSize, setStyle, toggleList, toggleQuote, type BlockStyle } from '../../editor/commands'
   import { editor } from '../../editor/editor.svelte'
   import type { Align, MarkName } from '../../editor/schema'
+  import { fontByLabel, fontLabels, FONTS } from '../../editor/typography'
   import IconButton from '../IconButton.svelte'
   import Select from '../Select.svelte'
   import RibbonButton from './RibbonButton.svelte'
@@ -32,6 +33,8 @@
     { id: 'heading2', label: 'Titre 2' },
     { id: 'quote', label: 'Citation' },
   ]
+
+  const sizes = ['8', '9', '10', '11', '12', '14', '16', '18', '20', '24']
 
   const mark = (name: MarkName) => ({ pressed: editor.hasMark(name), onclick: () => editor.toggleMark(name) })
   const align = (value: Align) => ({
@@ -52,8 +55,18 @@
 <RibbonGroup label="Police">
   <div class="col">
     <div class="row">
-      <Select label="Police" width="150px" options={['Latin Modern Roman', 'Times', 'Palatino']} />
-      <Select label="Taille" width="52px" value="12" options={['10', '11', '12']} />
+      <Select
+        label="Police du texte"
+        width="150px"
+        options={fontLabels}
+        bind:value={() => FONTS[editor.font].label, (label) => editor.run(setFont(fontByLabel(label)))}
+      />
+      <Select
+        label="Taille du texte"
+        width="52px"
+        options={sizes}
+        bind:value={() => String(editor.fontSize), (size) => editor.run(setFontSize(Number(size)))}
+      />
     </div>
     <div class="row">
       <IconButton label="Gras (Ctrl+B)" {...mark('strong')}><b>G</b></IconButton>

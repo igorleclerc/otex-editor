@@ -1,4 +1,4 @@
-/* Latin Modern Roman : la police des documents LaTeX (licence GUST, voir assets/fonts). */
+/* Polices des documents, celles de LaTeX (licence GUST, voir assets/fonts). */
 @font-face {
   font-family: 'Latin Modern Roman';
   src: url('../assets/fonts/LatinModernRoman-Regular.woff') format('woff');
@@ -18,6 +18,94 @@
 @font-face {
   font-family: 'Latin Modern Roman';
   src: url('../assets/fonts/LatinModernRoman-BoldItalic.woff') format('woff');
+  font-weight: 700;
+  font-style: italic;
+}
+@font-face {
+  font-family: 'Latin Modern Sans';
+  src: url('../assets/fonts/LatinModernSans-Regular.woff2') format('woff2');
+  font-weight: 400;
+}
+@font-face {
+  font-family: 'Latin Modern Sans';
+  src: url('../assets/fonts/LatinModernSans-Italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+}
+@font-face {
+  font-family: 'Latin Modern Sans';
+  src: url('../assets/fonts/LatinModernSans-Bold.woff2') format('woff2');
+  font-weight: 700;
+}
+@font-face {
+  font-family: 'Latin Modern Sans';
+  src: url('../assets/fonts/LatinModernSans-BoldItalic.woff2') format('woff2');
+  font-weight: 700;
+  font-style: italic;
+}
+@font-face {
+  font-family: 'TeX Gyre Termes';
+  src: url('../assets/fonts/TeXGyreTermes-Regular.woff2') format('woff2');
+  font-weight: 400;
+}
+@font-face {
+  font-family: 'TeX Gyre Termes';
+  src: url('../assets/fonts/TeXGyreTermes-Italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+}
+@font-face {
+  font-family: 'TeX Gyre Termes';
+  src: url('../assets/fonts/TeXGyreTermes-Bold.woff2') format('woff2');
+  font-weight: 700;
+}
+@font-face {
+  font-family: 'TeX Gyre Termes';
+  src: url('../assets/fonts/TeXGyreTermes-BoldItalic.woff2') format('woff2');
+  font-weight: 700;
+  font-style: italic;
+}
+@font-face {
+  font-family: 'TeX Gyre Pagella';
+  src: url('../assets/fonts/TeXGyrePagella-Regular.woff2') format('woff2');
+  font-weight: 400;
+}
+@font-face {
+  font-family: 'TeX Gyre Pagella';
+  src: url('../assets/fonts/TeXGyrePagella-Italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+}
+@font-face {
+  font-family: 'TeX Gyre Pagella';
+  src: url('../assets/fonts/TeXGyrePagella-Bold.woff2') format('woff2');
+  font-weight: 700;
+}
+@font-face {
+  font-family: 'TeX Gyre Pagella';
+  src: url('../assets/fonts/TeXGyrePagella-BoldItalic.woff2') format('woff2');
+  font-weight: 700;
+  font-style: italic;
+}
+@font-face {
+  font-family: 'TeX Gyre Heros';
+  src: url('../assets/fonts/TeXGyreHeros-Regular.woff2') format('woff2');
+  font-weight: 400;
+}
+@font-face {
+  font-family: 'TeX Gyre Heros';
+  src: url('../assets/fonts/TeXGyreHeros-Italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+}
+@font-face {
+  font-family: 'TeX Gyre Heros';
+  src: url('../assets/fonts/TeXGyreHeros-Bold.woff2') format('woff2');
+  font-weight: 700;
+}
+@font-face {
+  font-family: 'TeX Gyre Heros';
+  src: url('../assets/fonts/TeXGyreHeros-BoldItalic.woff2') format('woff2');
   font-weight: 700;
   font-style: italic;
 }

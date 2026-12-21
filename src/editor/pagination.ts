@@ -1,0 +1,214 @@
+import type { Node } from 'prosemirror-model'
+import { Plugin, PluginKey } from 'prosemirror-state'
+import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
+
+/** Feuille A4 à 100 %, en pixels, avec des marges de 2,5 cm. */
+export const PAGE = { width: 744, height: 1052, margin: 89, gap: 24 }
+
+const CONTENT_HEIGHT = PAGE.height - 2 * PAGE.margin
+/** Tolérance pour les arrondis de mesure. */
+const EPSILON = 1
+
+export interface Layout {
+  pages: number
+  page: number
+}
+
+interface Break {
+  pos: number
+  /** Vrai si la coupure tombe entre deux lignes d'un même paragraphe. */
+  inline: boolean
+}
+
+const key = new PluginKey<DecorationSet>('pagination')
+
+function createSpacer(inline: boolean) {
+  const spacer = document.createElement(inline ? 'span' : 'div')
+  spacer.className = 'page-spacer'
+  spacer.dataset.inline = String(inline)
+  return spacer
+}
+
+function spacersFor(doc: Node, breaks: Break[]) {
+  return DecorationSet.create(
+    doc,
+    breaks.map(({ pos, inline }, i) =>
+      Decoration.widget(pos, () => createSpacer(inline), { side: -1, key: `page-${i}-${inline}`, inline }),
+    ),
+  )
+}
+
+/** Remonte au bloc le plus haut qui commence à cette position, pour garder une puce avec son texte. */
+function outermostStart(doc: Node, pos: number) {
+  let $pos = doc.resolve(pos)
+  while ($pos.depth > 0 && $pos.parentOffset === 0) $pos = doc.resolve($pos.before())
+  return $pos.pos
+}
+
+/** Première position du bloc dont la ligne dépasse `limit`, ou `null`. */
+function firstOverflow(view: EditorView, node: Node, pos: number, limit: number) {
+  const overflows = (at: number) => view.coordsAtPos(at, 1).bottom > limit + EPSILON
+  let low = pos + 1
+  let high = pos + 1 + node.content.size
+  if (!overflows(high)) return null
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if (overflows(middle)) high = middle
+    else low = middle + 1
+  }
+  return low
+}
+
+/** Calcule où couper le document. À appeler quand les espaces entre pages sont masqués. */
+function findBreaks(view: EditorView): Break[] {
+  const { doc } = view.state
+  const breaks: Break[] = []
+  let pageTop = view.dom.getBoundingClientRect().top + PAGE.margin
+  let forced = false
+  /** Premier titre d'une suite de titres : il doit rester avec le texte qui suit. */
+  let titles: { pos: number; top: number } | null = null
+
+  const startPage = (pos: number, top: number, inline = false) => {
+    breaks.push({ pos: inline ? pos : outermostStart(doc, pos), inline })
+    pageTop = top
+  }
+
+  doc.descendants((node, pos) => {
+    if (node.type.name === 'page_break') {
+      forced = true
+      titles = null
+      return false
+    }
+    if (!node.isTextblock) return true
+    const dom = view.nodeDOM(pos)
+    if (!(dom instanceof HTMLElement)) return false
+    const { top, bottom } = dom.getBoundingClientRect()
+    const isTitle = node.type.name === 'heading'
+
+    if (forced) {
+      startPage(pos, top)
+      forced = false
+    }
+    while (bottom > pageTop + CONTENT_HEIGHT + EPSILON) {
+      const overflow = isTitle ? pos + 1 : firstOverflow(view, node, pos, pageTop + CONTENT_HEIGHT)
+      if (overflow === null) break
+      // Coupe au début du mot : c'est là que le navigateur passe à la ligne.
+      const before = node.textBetween(0, overflow - pos - 1, '\n', '\n')
+      const wordStart = pos + 1 + before.search(/[^\s-]*$/)
+      const isFirstLine = view.coordsAtPos(wordStart, 1).bottom <= view.coordsAtPos(pos + 1, 1).bottom + EPSILON
+
+      if (!isTitle && !isFirstLine) {
+        startPage(wordStart, view.coordsAtPos(overflow, 1).top, true)
+      } else if (titles && titles.top > pageTop + EPSILON) {
+        startPage(titles.pos, titles.top)
+      } else if (top > pageTop + EPSILON) {
+        startPage(pos, top)
+      } else {
+        break
+      }
+    }
+    titles = isTitle ? (titles ?? { pos, top }) : null
+    return false
+  })
+  return breaks
+}
+
+const sameBreaks = (set: DecorationSet, breaks: Break[]) => {
+  const current = set.find()
+  return (
+    current.length === breaks.length &&
+    breaks.every(({ pos, inline }) => current.some((deco) => deco.from === pos && deco.spec.inline === inline))
+  )
+}
+
+/** Donne à chaque espace la hauteur qui amène la suite en haut de la feuille suivante. */
+function sizeSpacers(view: EditorView) {
+  const origin = view.dom.getBoundingClientRect().top + PAGE.margin
+  const measures = [...view.dom.querySelectorAll<HTMLElement>('.page-spacer')].map((spacer) => {
+    const { bottom, height } = spacer.getBoundingClientRect()
+    const next = spacer.dataset.inline === 'true' ? null : spacer.nextElementSibling
+    return { spacer, height, top: next ? next.getBoundingClientRect().top : bottom }
+  })
+  let shift = 0
+  measures.forEach(({ spacer, height, top }, i) => {
+    const target = origin + (i + 1) * (PAGE.height + PAGE.gap)
+    const next = Math.max(0, height + target - top - shift)
+    shift += next - height
+    spacer.style.height = `${next}px`
+  })
+}
+
+/**
+ * Présente le document en feuilles, comme un traitement de texte. Les coupures automatiques
+ * sont une estimation : les coupures définitives seront celles du PDF.
+ */
+export function pagination(onLayout: (layout: Layout) => void) {
+  return new Plugin<DecorationSet>({
+    key,
+    state: {
+      init: () => DecorationSet.empty,
+      apply: (tr, set) => {
+        const breaks: Break[] | undefined = tr.getMeta(key)
+        return breaks ? spacersFor(tr.doc, breaks) : set.map(tr.mapping, tr.doc)
+      },
+    },
+    props: {
+      decorations: (state) => key.getState(state),
+    },
+    view: (view) => {
+      let frame = 0
+      let stale = true
+      let last: Layout = { pages: 1, page: 1 }
+
+      const paginate = () => {
+        const scroller = view.dom.closest('main')
+        const scrollTop = scroller?.scrollTop ?? 0
+        view.dom.parentElement?.classList.add('measuring')
+        const breaks = findBreaks(view)
+        view.dom.parentElement?.classList.remove('measuring')
+        if (!sameBreaks(key.getState(view.state)!, breaks)) {
+          view.dispatch(view.state.tr.setMeta(key, breaks).setMeta('addToHistory', false))
+        }
+        sizeSpacers(view)
+        if (scroller) scroller.scrollTop = scrollTop
+      }
+
+      const run = () => {
+        frame = 0
+        // Une touche morte (^, ¨) ou un IME est en cours : on attend la fin de la saisie.
+        if (view.composing) return
+        if (stale) {
+          stale = false
+          paginate()
+        }
+        const pages = key.getState(view.state)!.find().length + 1
+        const y = view.coordsAtPos(view.state.selection.head, 1).top - view.dom.getBoundingClientRect().top
+        const page = Math.min(pages, Math.max(1, Math.floor(y / (PAGE.height + PAGE.gap)) + 1))
+        if (pages !== last.pages || page !== last.page) onLayout((last = { pages, page }))
+      }
+      const schedule = () => {
+        frame ||= requestAnimationFrame(run)
+      }
+      const refresh = () => {
+        stale = true
+        schedule()
+      }
+
+      // Une police qui finit de se charger change la hauteur des lignes.
+      document.fonts.addEventListener('loadingdone', refresh)
+      view.dom.addEventListener('compositionend', refresh)
+      schedule()
+      return {
+        update: (_, previous) => {
+          if (previous.doc !== view.state.doc) stale = true
+          schedule()
+        },
+        destroy: () => {
+          cancelAnimationFrame(frame)
+          document.fonts.removeEventListener('loadingdone', refresh)
+          view.dom.removeEventListener('compositionend', refresh)
+        },
+      }
+    },
+  })
+}

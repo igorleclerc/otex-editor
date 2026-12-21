@@ -6,8 +6,11 @@ import type { Node } from 'prosemirror-model'
 import { liftListItem, sinkListItem, splitListItem } from 'prosemirror-schema-list'
 import { Plugin, type Command } from 'prosemirror-state'
 import { Decoration, DecorationSet } from 'prosemirror-view'
+import { deletePageBreakBefore, insertPageBreak } from './commands'
 import { getOutline } from './outline'
+import { pagination, type Layout } from './pagination'
 import { schema } from './schema'
+import { FONTS, isFont, PX_PER_PT } from './typography'
 
 const { nodes, marks } = schema
 
@@ -40,7 +43,20 @@ const headingNumbers: Plugin<DecorationSet> = new Plugin({
   },
 })
 
-export const plugins = [
+/** Applique la police, la taille et l'interligne du document à toute la page. */
+const documentStyle = new Plugin({
+  props: {
+    attributes: ({ doc }) => {
+      const { font, fontSize, lineSpacing } = doc.attrs
+      const family = FONTS[isFont(font) ? font : 'latin-modern-roman'].css
+      // L'interligne simple de LaTeX vaut 1,2 fois la taille du texte.
+      const lineHeight = lineSpacing === 1 ? 1.2 : lineSpacing
+      return { style: `font-family: ${family}; font-size: ${fontSize * PX_PER_PT}px; line-height: ${lineHeight}` }
+    },
+  },
+})
+
+export const createPlugins = (onLayout: (layout: Layout) => void) => [
   inputRules({
     rules: [
       // « - » ou « * » puis espace : liste à puces. « 1. » puis espace : liste numérotée.
@@ -55,7 +71,8 @@ export const plugins = [
     'Mod-b': toggleMark(marks.strong),
     'Mod-i': toggleMark(marks.em),
     'Mod-u': toggleMark(marks.underline),
-    Backspace: undoInputRule,
+    'Mod-Enter': insertPageBreak,
+    Backspace: chainCommands(undoInputRule, deletePageBreakBefore),
     Enter: splitListItem(nodes.list_item),
     'Shift-Enter': lineBreak,
     Tab: sinkListItem(nodes.list_item),
@@ -64,4 +81,6 @@ export const plugins = [
   keymap(baseKeymap),
   history(),
   headingNumbers,
+  documentStyle,
+  pagination(onLayout),
 ]
