@@ -2,10 +2,10 @@
   import { setAlign, setHeadingNumbered, setStyle, type BlockStyle } from '../editor/commands'
   import { editor } from '../editor/editor.svelte'
   import type { Align } from '../editor/schema'
+  import { ui } from '../state/ui.svelte'
+  import PdfPreview from './PdfPreview.svelte'
   import Select from './Select.svelte'
   import Tabs from './Tabs.svelte'
-
-  let active = $state<'properties' | 'preview'>('properties')
 
   const styles: Record<BlockStyle, string> = {
     normal: 'Normal',
@@ -20,7 +20,7 @@
     (Object.keys(labels) as K[]).find((key) => labels[key] === label)!
 </script>
 
-<aside aria-label="Panneau de droite">
+<aside class={ui.sideTab} aria-label="Panneau de droite">
   <div class="tabs">
     <Tabs
       label="Panneau de droite"
@@ -31,11 +31,11 @@
         { id: 'properties', label: 'Propriétés' },
         { id: 'preview', label: 'Aperçu PDF' },
       ]}
-      bind:active
+      bind:active={ui.sideTab}
     />
   </div>
-  <div class="panel" role="tabpanel" id="side-panel" aria-labelledby="side-tab-{active}">
-    {#if active === 'properties'}
+  <div class="panel" role="tabpanel" id="side-panel" aria-labelledby="side-tab-{ui.sideTab}">
+    {#if ui.sideTab === 'properties'}
       <h2>{editor.heading ? 'Titre' : 'Paragraphe'}</h2>
       <div class="field">
         Style
@@ -68,7 +68,7 @@
         <p>Un titre non numéroté reste dans le plan : c'est l'usage pour un résumé ou une conclusion.</p>
       {/if}
     {:else}
-      <p class="empty">L'aperçu PDF s'affichera ici après la première compilation.</p>
+      <PdfPreview />
     {/if}
   </div>
 </aside>
@@ -81,6 +81,14 @@
     width: 300px;
     border-left: 1px solid var(--line);
     background: var(--bg-panel);
+  }
+  .preview {
+    /* Le plan et la page gardent leur place ; l'aperçu prend le reste. */
+    width: clamp(340px, calc(100vw - 1050px), 600px);
+  }
+  .preview .panel {
+    padding: 0;
+    overflow: hidden;
   }
   .tabs {
     border-bottom: 1px solid var(--line);
@@ -117,9 +125,5 @@
     padding-top: var(--space-4);
     border-top: 1px solid var(--line);
     color: var(--ink-muted);
-  }
-  p.empty {
-    padding: 0;
-    border: 0;
   }
 </style>

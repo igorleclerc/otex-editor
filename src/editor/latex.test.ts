@@ -1,0 +1,80 @@
+import type { Mark, Node } from 'prosemirror-model'
+import { describe, expect, it } from 'vitest'
+import { escapeLatex, toLatex } from './latex'
+import { sampleDocument } from './sample'
+import { schema } from './schema'
+
+const { marks } = schema
+const text = (value: string, ...applied: Mark[]) => schema.text(value, applied)
+const paragraph = (...content: Node[]) => schema.node('paragraph', null, content)
+const heading = (attrs: object, ...content: Node[]) => schema.node('heading', attrs, content)
+const breakPage = () => schema.node('page_break')
+
+/** Le corps du document, sans le préambule. */
+function body(...content: Node[]) {
+  const latex = toLatex(schema.node('doc', null, content))
+  return latex.slice(latex.indexOf('\\begin{document}') + 17, latex.indexOf('\n\\end{document}'))
+}
+
+describe('texte', () => {
+  it('ne laisse passer aucune commande', () => {
+    expect(escapeLatex('\\input{x} 50 % & $a_1^2$ #~')).toBe(
+      '\\textbackslash{}input\\{x\\} 50 \\% \\& \\$a\\_1\\textasciicircum{}2\\$ \\#\\textasciitilde{}',
+    )
+  })
+
+  it('garde les signes que LaTeX fusionnerait', () => {
+    expect(escapeLatex("--- << ''")).toBe("-{}-{}- <{}< '{}'")
+  })
+
+  it('traduit les espaces insécables et retire les caractères de contrôle', () => {
+    expect(escapeLatex('a\u00a0:\u202f; b\u0007c\n')).toBe('a~:\\,; b c ')
+  })
+})
+
+describe('mise en forme', () => {
+  it('souligne au plus près du texte pour que la ligne puisse être coupée', () => {
+    const applied = [marks.strong.create(), marks.underline.create()]
+    expect(body(paragraph(text('a'), text('b', ...applied)))).toBe('{}a\\textbf{\\uline{b}}\\par')
+  })
+
+  it("règle l'interligne d'un paragraphe entièrement agrandi", () => {
+    const large = marks.font_size.create({ size: 20 })
+    expect(body(paragraph(text('a', large)))).toContain('{\\fontsize{20}{30}\\selectfont {}')
+  })
+
+  it('ne déclare que les polices utilisées', () => {
+    const heros = marks.font_family.create({ font: 'tex-gyre-heros' })
+    const latex = toLatex(schema.node('doc', null, paragraph(text('a', heros))))
+    expect(latex).toContain('\\newfontfamily\\otextexgyreheros{texgyreheros-regular.otf}')
+    expect(latex).toContain('{\\otextexgyreheros a}')
+    expect(latex).not.toContain('termes')
+  })
+})
+
+describe('blocs', () => {
+  it('distingue les titres numérotés des autres, qui restent dans la table des matières', () => {
+    expect(body(heading({ level: 1 }, text('A & B')))).toBe('\\chapter[{A \\& B}]{A \\& B}')
+    expect(body(heading({ level: 2, numbered: false }, text('Fin')))).toBe(
+      '\\section*{Fin}\n\\addcontentsline{toc}{section}{Fin}',
+    )
+  })
+
+  it('imbrique les listes', () => {
+    const item = (...content: Node[]) => schema.node('list_item', null, content)
+    const inner = schema.node('ordered_list', null, item(paragraph(text('b'))))
+    expect(body(schema.node('bullet_list', null, item(paragraph(text('a')), inner)))).toBe(
+      '\\begin{itemize}\n\\item{}{}a\\par\n\n\\begin{enumerate}\n\\item{}{}b\\par\n\\end{enumerate}\n\\end{itemize}',
+    )
+  })
+
+  it('garde une page vide entre deux sauts de page', () => {
+    expect(body(breakPage(), paragraph(text('a')), breakPage(), breakPage(), paragraph())).toBe(
+      '\\mbox{}\\newpage\n\n{}a\\par\n\n\\newpage\n\n\\mbox{}\\newpage\n\n\\mbox{}\\par',
+    )
+  })
+
+  it("traduit tout le document d'exemple", () => {
+    expect(() => toLatex(sampleDocument)).not.toThrow()
+  })
+})

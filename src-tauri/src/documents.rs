@@ -15,7 +15,18 @@ use serde::Serialize;
 use tauri::{State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
-const EXTENSION: &str = "otex";
+/// Un format de fichier, tel que le présentent les fenêtres du système.
+pub struct Format {
+    pub title: &'static str,
+    pub name: &'static str,
+    pub extension: &'static str,
+}
+
+const OTEX: Format = Format {
+    title: "Enregistrer le document",
+    name: "Document OTex",
+    extension: "otex",
+};
 
 #[derive(Default)]
 pub struct ChosenPaths(Mutex<HashSet<PathBuf>>);
@@ -47,7 +58,7 @@ pub async fn open_document(
         .file()
         .set_parent(&window)
         .set_title("Ouvrir un document")
-        .add_filter("Document OTex", &[EXTENSION])
+        .add_filter(OTEX.name, &[OTEX.extension])
         .blocking_pick_file();
     let Some(picked) = picked else {
         return Ok(None);
@@ -79,7 +90,7 @@ pub async fn save_document(
             }
             path
         }
-        None => match choose_destination(&window, &suggested_name)? {
+        None => match choose_destination(&window, &suggested_name, &OTEX)? {
             Some(path) => path,
             None => return Ok(None),
         },
@@ -90,23 +101,24 @@ pub async fn save_document(
     Ok(Some(text))
 }
 
-fn choose_destination(
+pub fn choose_destination(
     window: &WebviewWindow,
     suggested_name: &str,
+    format: &Format,
 ) -> Result<Option<PathBuf>, String> {
     let picked = window
         .dialog()
         .file()
         .set_parent(window)
-        .set_title("Enregistrer le document")
+        .set_title(format.title)
         .set_file_name(suggested_name)
-        .add_filter("Document OTex", &[EXTENSION])
+        .add_filter(format.name, &[format.extension])
         .blocking_save_file();
     let Some(picked) = picked else {
         return Ok(None);
     };
     let picked = picked.into_path().map_err(|error| error.to_string())?;
-    let path = with_extension(&picked);
+    let path = with_extension(&picked, format.extension);
 
     // Le système n'a demandé confirmation que pour le nom saisi, sans l'extension ajoutée ici.
     if path != picked && path.exists() {
@@ -131,22 +143,22 @@ fn choose_destination(
     Ok(Some(path))
 }
 
-/// Ajoute `.otex` si besoin, sans retirer un point du nom : « rapport v1.2 » reste entier.
-fn with_extension(path: &Path) -> PathBuf {
+/// Ajoute l'extension si besoin, sans retirer un point du nom : « rapport v1.2 » reste entier.
+fn with_extension(path: &Path, extension: &str) -> PathBuf {
     let already = path
         .extension()
-        .is_some_and(|extension| extension.eq_ignore_ascii_case(EXTENSION));
+        .is_some_and(|current| current.eq_ignore_ascii_case(extension));
     if already {
         return path.to_owned();
     }
     let mut name = path.as_os_str().to_owned();
     name.push(".");
-    name.push(EXTENSION);
+    name.push(extension);
     name.into()
 }
 
 /// Écrit dans un fichier voisin puis le renomme : si l'écriture échoue, l'ancien document reste intact.
-fn write_atomically(path: &Path, contents: &[u8]) -> io::Result<()> {
+pub fn write_atomically(path: &Path, contents: &[u8]) -> io::Result<()> {
     // Un lien symbolique doit continuer à pointer vers le fichier enregistré.
     let target = fs::canonicalize(path).unwrap_or_else(|_| path.to_owned());
     let mut temporary = target.as_os_str().to_owned();
@@ -171,7 +183,7 @@ fn to_text(path: &Path) -> Result<String, String> {
         .ok_or_else(|| "Le nom de ce fichier contient des caractères illisibles.".into())
 }
 
-fn describe(error: io::Error) -> String {
+pub fn describe(error: io::Error) -> String {
     match error.kind() {
         ErrorKind::NotFound => "Ce fichier ou son dossier n'existe plus.".into(),
         ErrorKind::PermissionDenied => {
@@ -190,11 +202,17 @@ mod tests {
     #[test]
     fn ajoute_l_extension_sans_couper_le_nom() {
         assert_eq!(
-            with_extension(Path::new("a/rapport v1.2")),
+            with_extension(Path::new("a/rapport v1.2"), "otex"),
             Path::new("a/rapport v1.2.otex")
         );
-        assert_eq!(with_extension(Path::new("a/b.otex")), Path::new("a/b.otex"));
-        assert_eq!(with_extension(Path::new("a/B.OTEX")), Path::new("a/B.OTEX"));
+        assert_eq!(
+            with_extension(Path::new("a/b.otex"), "otex"),
+            Path::new("a/b.otex")
+        );
+        assert_eq!(
+            with_extension(Path::new("a/B.OTEX"), "otex"),
+            Path::new("a/B.OTEX")
+        );
     }
 
     #[test]

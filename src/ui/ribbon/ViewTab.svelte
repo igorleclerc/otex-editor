@@ -18,8 +18,14 @@
 </script>
 
 <RibbonGroup label="Disposition">
-  <RibbonButton large label="Page seule" icon={File} />
-  <RibbonButton large label="Page + aperçu PDF" icon={Columns} />
+  <RibbonButton large label="Page seule" icon={File} pressed={!ui.sidePanelOpen} onclick={() => (ui.sidePanelOpen = false)} />
+  <RibbonButton
+    large
+    label="Page + aperçu PDF"
+    icon={Columns}
+    pressed={ui.sidePanelOpen && ui.sideTab === 'preview'}
+    onclick={() => ui.showSidePanel('preview')}
+  />
   <RibbonButton large label="Aperçu seul" icon={Eye} />
 </RibbonGroup>
 
@@ -34,8 +40,8 @@
     <RibbonButton
       label="Propriétés"
       icon={PanelRight}
-      pressed={ui.sidePanelOpen}
-      onclick={() => (ui.sidePanelOpen = !ui.sidePanelOpen)}
+      pressed={ui.sidePanelOpen && ui.sideTab === 'properties'}
+      onclick={() => ui.showSidePanel('properties')}
     />
     <RibbonButton
       label="Barre d'état"
