@@ -2,7 +2,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core'
 import { tick } from 'svelte'
 import { editor } from '../editor/editor.svelte'
 import { addSource, cite, deleteSources, setSources } from '../editor/citation'
-import { isBlank, mergeSources, suggestKey, type Source } from '../editor/sources'
+import { findSame, isBlank, mergeSources, suggestKey, type Source } from '../editor/sources'
 import { dialog } from './dialog.svelte'
 import { messageOf } from './error'
 
@@ -10,6 +10,8 @@ import { messageOf } from './error'
 class BibliographyState {
   isOpen = $state(false)
   selected = $state<string | null>(null)
+  /** La fenêtre s'ouvre pour chercher une source par son DOI ou son ISBN. */
+  startsWithLookup = false
 
   /** Ouvre la fenêtre, sur une source si on en donne une. */
   open = (key?: string) => {
@@ -28,6 +30,24 @@ class BibliographyState {
   openNew = () => {
     this.open()
     this.add()
+  }
+
+  openLookup = () => {
+    this.startsWithLookup = true
+    this.open()
+  }
+
+  /** Cherche une source sur Internet et l'ajoute. Une source déjà là est seulement sélectionnée. */
+  find = async (identifier: string): Promise<{ isKnown: boolean }> => {
+    if (!isTauri()) throw new Error("La recherche n'est possible que dans l'application.")
+    const found = await invoke<Source>('find_source', { identifier })
+    const known = findSame(editor.sources, found)
+    // La fenêtre a pu être fermée pendant la recherche.
+    if (!this.isOpen) return { isKnown: !!known }
+    const source = known ?? { ...found, key: suggestKey(found, editor.sources) }
+    if (!known) editor.runInGroup(addSource(source))
+    this.selected = source.key
+    return { isKnown: !!known }
   }
 
   /** Ajoute les sources d'un fichier `.bib`, comme ceux qu'exporte Zotero. */

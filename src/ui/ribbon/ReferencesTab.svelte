@@ -30,7 +30,7 @@
   <RibbonButton large label="Gérer les sources" icon={Library} onclick={() => bibliography.open()} />
   <div class="col">
     <RibbonButton label="Ajouter une source" icon={Plus} onclick={bibliography.openNew} />
-    <RibbonButton label="Ajouter par DOI ou ISBN" icon={ScanSearch} />
+    <RibbonButton label="Ajouter par DOI ou ISBN" icon={ScanSearch} onclick={bibliography.openLookup} />
     <RibbonButton label="Importer (.bib, Zotero)" icon={Import} onclick={bibliography.import} />
   </div>
 </RibbonGroup>

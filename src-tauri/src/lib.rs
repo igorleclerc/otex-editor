@@ -1,6 +1,7 @@
 mod bib_file;
 mod bibliography;
 mod documents;
+mod lookup;
 mod pdf;
 mod startup;
 
@@ -27,6 +28,7 @@ pub fn run() {
             startup::finish_startup,
             bib_file::import_sources,
             bibliography::format_references,
+            lookup::find_source,
             documents::open_document,
             documents::save_document,
             pdf::compile_pdf,
