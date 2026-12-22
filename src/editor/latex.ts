@@ -1,6 +1,6 @@
 import type { Mark, Node } from 'prosemirror-model'
 import { columnWidth, figureSize, IMAGE_SOURCE } from './image'
-import type { SideAlign } from './schema'
+import type { EquationAlign, SideAlign } from './schema'
 import { columnShares, isLongTable } from './table-layout'
 import { FONTS, lineHeightOf, PX_PER_PT, type FontId } from './typography'
 
@@ -107,10 +107,26 @@ class LatexWriter {
       else
         result += innermostFirst(child.marks).reduce(
           (text, mark) => MARKS[mark.type.name](text, mark, this.#lineHeight),
-          escapeLatex(child.text!),
+          child.isText ? escapeLatex(child.text!) : `$${child.attrs.latex}$`,
         )
     })
     return result
+  }
+
+  /** Le texte sans mise en forme, pour les listes automatiques. Les signets du PDF n'acceptent pas d'équation. */
+  #plain(node: Node): string {
+    return node.children
+      .map((child) => {
+        if (child.isText) return escapeLatex(child.text!)
+        const latex = child.attrs.latex
+        return latex ? `\\texorpdfstring{$${latex}$}{${escapeLatex(latex)}}` : ' '
+      })
+      .join('')
+  }
+
+  #equation({ attrs: { latex, align, numbered } }: Node): string {
+    const fill = { left: '0pt', center: '\\dimexpr\\otexroom\\relax plus 1fil minus \\dimexpr\\otexroom' }[align as EquationAlign]
+    return `\\otexequation{${fill}}{${numbered ? `\\hskip${px(12)}\\refstepcounter{equation}(\\theequation)` : ''}}{${latex}}`
   }
 
   #paragraph(node: Node): string {
@@ -135,7 +151,7 @@ class LatexWriter {
 
   #heading(node: Node): string {
     const command = ['chapter', 'section', 'subsection'][node.attrs.level - 1]
-    const plain = escapeLatex(node.textBetween(0, node.content.size, ' ', ' '))
+    const plain = this.#plain(node)
     const title = this.#inline(node, ' ')
     if (node.attrs.numbered) return `\\${command}[{${plain}}]{${title}}`
     return `\\${command}*{${title}}\n\\addcontentsline{toc}{${command}}{${plain}}`
@@ -146,7 +162,7 @@ class LatexWriter {
     const align = { left: 'raggedright', center: 'centering', right: 'raggedleft' }[node.attrs.align as SideAlign]
     const caption = node.firstChild!
     const text = this.#inline(caption, '\\leavevmode\\\\{}')
-    const plain = escapeLatex(caption.textBetween(0, caption.content.size, ' ', ' '))
+    const plain = this.#plain(caption)
     const lines = [`\\includegraphics[width=${px(figureSize(node, columns).width)}]{${this.#imageName(node.attrs.src)}}`]
     if (align !== 'centering') lines.push(`\\captionsetup{justification=${align}}`)
     if (node.attrs.numbered) {
@@ -187,13 +203,13 @@ class LatexWriter {
     const head = header ? `${rows.shift()}${borders === 'none' ? '' : `\\noalign{${rule(1)}}\n`}` : ''
 
     const text = this.#inline(caption, '\\leavevmode\\\\{}')
-    const plain = escapeLatex(caption.textBetween(0, caption.content.size, ' ', ' '))
+    const plain = this.#plain(caption)
     let title = ''
     if (numbered) title = `\\caption[{${plain}}]{${text}}\\tabularnewline\n`
     else if (text) title = `\\caption*{${text}}\\tabularnewline\n`
 
     return [
-      `{${numbered && !text ? '\\captionsetup{labelsep=none}' : ''}\\begin{longtable}{${side}${columns.join(side)}${side}}\n`,
+      `{\\renewcommand{\\arraystretch}{\\otexstretch}${numbered && !text ? '\\captionsetup{labelsep=none}' : ''}\\begin{longtable}{${side}${columns.join(side)}${side}}\n`,
       `${title}${outer}${head}\\endfirsthead\n`,
       `${outer}${head}\\endhead\n`,
       `${outer}\\endfoot\n`,
@@ -218,6 +234,9 @@ class LatexWriter {
           break
         case 'heading':
           blocks.push(this.#heading(node))
+          break
+        case 'equation':
+          blocks.push(this.#equation(node))
           break
         case 'figure':
           blocks.push(float(this.#figure(node)))
@@ -280,7 +299,9 @@ export function toLatex(doc: Node): LatexDocument {
   const body = writer.blocks(doc)
   const source = `\\documentclass[${classSize}pt,a4paper,openany]{report}
 \\usepackage[margin=25mm]{geometry}
-\\usepackage{fontspec}
+\\usepackage{lmodern}
+\\usepackage{amsmath,amssymb}
+\\usepackage[no-math]{fontspec}
 \\usepackage[french]{babel}
 \\frenchsetup{StandardLists=true,AutoSpacePunctuation=false,SmallCapsFigTabCaptions=false}
 \\usepackage{xcolor}
@@ -316,9 +337,27 @@ ${usedFonts(doc)
 \\setlist[enumerate]{label=\\arabic*.}
 \\newenvironment{otexquote}{\\list{}{\\leftmargin${px(32)}\\rightmargin\\leftmargin\\topsep0pt\\partopsep0pt\\parsep\\parskip\\listparindent0pt}\\item\\relax}{\\endlist}
 \\setlength{\\intextsep}{${px(8)}}
+\\newcommand{\\differentialD}{\\mathrm{d}}
+\\newcommand{\\exponentialE}{\\mathrm{e}}
+\\newcommand{\\imaginaryI}{\\mathrm{i}}
+\\newcommand{\\imaginaryJ}{\\mathrm{j}}
+\\newcommand{\\doubleprime}{\\prime\\prime}
+\\providecommand{\\lt}{<}
+\\providecommand{\\gt}{>}
+\\providecommand{\\degree}{{}^\\circ}
+\\newsavebox{\\otexformula}
+\\newsavebox{\\otexnumber}
+\\newlength{\\otexroom}
+% Une équation centrée sur la page, son numéro à droite. Trop large, elle est réduite.
+\\newcommand{\\otexequation}[3]{\\par\\vspace{${px(4)}}\\noindent
+  \\sbox{\\otexnumber}{#2}\\sbox{\\otexformula}{${fontSize(size, 1.2)}$\\displaystyle #3$}%
+  \\setlength{\\otexroom}{\\dimexpr\\linewidth-\\wd\\otexnumber\\relax}%
+  \\ifdim\\wd\\otexformula>\\otexroom\\sbox{\\otexformula}{\\resizebox{\\otexroom}{!}{\\usebox{\\otexformula}}}\\fi
+  \\setlength{\\otexroom}{\\wd\\otexnumber}%
+  \\hbox to\\linewidth{\\strut\\hskip #1\\relax\\usebox{\\otexformula}\\hfil\\usebox{\\otexnumber}}\\par\\vspace{${px(4)}}}
 \\setlength{\\tabcolsep}{${px(CELL_PADDING)}}
 \\setlength{\\arrayrulewidth}{${px(1)}}
-\\renewcommand{\\arraystretch}{${(1 + 8 / (size * lineHeight * PX_PER_PT)).toFixed(3)}}
+\\newcommand{\\otexstretch}{${(1 + 8 / (size * lineHeight * PX_PER_PT)).toFixed(3)}}
 % Un filet de la largeur du tableau, collé à la ligne qui suit.
 \\newcommand{\\otexrule}[2]{\\hbox to \\textwidth{\\hfil\\vrule height #2 width #1\\hfil}\\nobreak}
 \\setlength{\\LTpre}{${px(20)}}

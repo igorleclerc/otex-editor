@@ -4,6 +4,7 @@
   import { joinPreviousFigure, leaveRow } from '../editor/figure-row'
   import { editor } from '../editor/editor.svelte'
   import type { Align, SideAlign } from '../editor/schema'
+  import EquationPanel from './EquationPanel.svelte'
   import Select from './Select.svelte'
   import TablePanel from './TablePanel.svelte'
 
@@ -73,6 +74,8 @@
       {/if}
       <p>La largeur se mesure par rapport au texte. La légende s'écrit sous l'image, dans la page.</p>
       <p class="more">Pour mettre des images côte à côte, faites glisser l'une sur la moitié gauche ou droite de l'autre.</p>
+    {:else if editor.equation}
+      <EquationPanel equation={editor.equation} />
     {:else if editor.table}
       <TablePanel table={editor.table} />
     {:else}

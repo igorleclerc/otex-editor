@@ -87,7 +87,7 @@ function findBreaks(view: EditorView): Break[] {
       titles = null
       return false
     }
-    const isFigure = ['figure', 'figure_row', 'table_figure'].includes(node.type.name)
+    const isFigure = ['figure', 'figure_row', 'table_figure', 'equation'].includes(node.type.name)
     if (!node.isTextblock && !isFigure) return true
     const dom = view.nodeDOM(pos)
     if (!(dom instanceof HTMLElement)) return false

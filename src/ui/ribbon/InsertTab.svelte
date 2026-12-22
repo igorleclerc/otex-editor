@@ -30,7 +30,7 @@
 <RibbonGroup label="Éléments">
   <RibbonButton large label="Image" icon={Image} onclick={editor.insertImages} />
   <TableButton />
-  <RibbonButton large label="Équation" icon={Sigma} />
+  <RibbonButton large label="Équation" icon={Sigma} onclick={editor.insertEquation} />
   <RibbonButton large label="Code" icon={Code} />
 </RibbonGroup>
 

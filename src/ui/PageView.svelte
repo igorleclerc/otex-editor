@@ -215,6 +215,59 @@
       font-size: 0.7em;
       line-height: 0;
     }
+    .equation {
+      display: grid;
+      /* L'équation reste centrée sur la page, sauf si elle doit laisser la place à son numéro. */
+      grid-template-columns: minmax(0, 1fr) auto minmax(max-content, 1fr);
+      align-items: baseline;
+      margin: 16px 0;
+      cursor: default;
+    }
+    .equation[data-align='left'] {
+      grid-template-columns: 0 auto minmax(max-content, 1fr);
+    }
+    .equation .formula {
+      grid-column: 2;
+      white-space: nowrap;
+    }
+    .equation[data-number]::after {
+      grid-column: 3;
+      justify-self: end;
+      margin-left: 12px;
+      content: attr(data-number);
+    }
+    .equation.ProseMirror-selectednode {
+      position: relative;
+      border-radius: var(--radius-md);
+      outline: 2px solid var(--accent);
+      outline-offset: 6px;
+      background: #f7fafe;
+      box-shadow: 0 0 0 6px #f7fafe;
+    }
+    .equation.ProseMirror-selectednode::before {
+      position: absolute;
+      top: -17px;
+      left: 4px;
+      padding: 0 4px;
+      border-radius: var(--radius-sm);
+      background: var(--accent);
+      color: #fff;
+      font: 400 11px/18px var(--sans);
+      content: 'Équation';
+    }
+    .ML__text {
+      font-family: inherit;
+    }
+    /* Dans un titre aussi, LaTeX écrit les équations en maigre. */
+    .inline-equation {
+      font-weight: 400;
+      cursor: default;
+    }
+    .inline-equation.ProseMirror-selectednode {
+      border-radius: var(--radius-sm);
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
     /* Vide laissé entre deux feuilles ; sa hauteur est calculée par la pagination. */
     .table-figure {
       margin: 20px 0;

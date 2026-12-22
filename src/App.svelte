@@ -6,6 +6,7 @@
   import { session } from './state/document.svelte'
   import { ui } from './state/ui.svelte'
   import Dialog from './ui/Dialog.svelte'
+  import EquationEditor from './ui/EquationEditor.svelte'
   import MenuBar from './ui/MenuBar.svelte'
   import Outline from './ui/Outline.svelte'
   import PageView from './ui/PageView.svelte'
@@ -69,6 +70,7 @@
   {#if ui.statusBarOpen}<StatusBar />{/if}
 </div>
 <Dialog />
+<EquationEditor />
 
 <style>
   .app {

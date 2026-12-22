@@ -8,9 +8,11 @@ import { liftListItem, sinkListItem, splitListItem } from 'prosemirror-schema-li
 import { Plugin, type Command } from 'prosemirror-state'
 import { Decoration, DecorationSet } from 'prosemirror-view'
 import { deletePageBreakBefore, insertPageBreak } from './commands'
+import { equations } from './equation'
+import { equationView } from './equation-view'
 import { figures, leaveCaption, stopAtCaptionEnd, stopAtCaptionStart } from './figure'
 import { figureRows } from './figure-row'
-import { getFigureNumbers, getOutline } from './outline'
+import { getNumbers, getOutline } from './outline'
 import { pagination, type Layout } from './pagination'
 import { schema } from './schema'
 import { breakCellLine, enterTable, nextCell, previousCell, tables } from './table'
@@ -33,7 +35,7 @@ function numberDecorations(doc: Node) {
     )
   const numbers = new Map(
     (['figure', 'table_figure'] as const).flatMap((type) =>
-      [...getFigureNumbers(doc, type)].map(([pos, number]) => [pos, `${type === 'figure' ? 'Figure' : 'Tableau'} ${number}`]),
+      [...getNumbers(doc, type)].map(([pos, number]) => [pos, `${type === 'figure' ? 'Figure' : 'Tableau'} ${number}`]),
     ),
   )
   const captions: Decoration[] = []
@@ -49,10 +51,13 @@ function numberDecorations(doc: Node) {
     )
     return false
   })
-  return DecorationSet.create(doc, [...headings, ...captions])
+  const equations = [...getNumbers(doc, 'equation')].map(([pos, number]) =>
+    Decoration.node(pos, pos + 1, { 'data-number': `(${number})` }),
+  )
+  return DecorationSet.create(doc, [...headings, ...captions, ...equations])
 }
 
-/** Affiche les numéros des titres, des figures et des tableaux sans les écrire dans le texte. */
+/** Affiche les numéros des titres, des figures, des tableaux et des équations sans les écrire dans le texte. */
 const numbering: Plugin<DecorationSet> = new Plugin({
   state: {
     init: (_, state) => numberDecorations(state.doc),
@@ -63,11 +68,11 @@ const numbering: Plugin<DecorationSet> = new Plugin({
   },
 })
 
-/** Garde de quoi écrire après une image ou un tableau placé, collé ou déposé à la fin du document. */
+/** Garde de quoi écrire après une image, un tableau ou une équation à la fin du document. */
 const lastParagraph = new Plugin({
   appendTransaction: (transactions, _, { doc, tr }) => {
-    const { figure, figure_row, table_figure, paragraph } = nodes
-    const isStuck = [figure, figure_row, table_figure].some((type) => type === doc.lastChild!.type)
+    const { figure, figure_row, table_figure, equation, paragraph } = nodes
+    const isStuck = [figure, figure_row, table_figure, equation].some((type) => type === doc.lastChild!.type)
     return isStuck && transactions.some((change) => change.docChanged) ? tr.insert(doc.content.size, paragraph.create()) : null
   },
 })
@@ -84,7 +89,14 @@ const documentStyle = new Plugin({
   },
 })
 
-export const createPlugins = (onLayout: (layout: Layout) => void, onError: (message: string) => void) => [
+interface Handlers {
+  onLayout: (layout: Layout) => void
+  onError: (message: string) => void
+  /** L'utilisateur veut modifier l'équation sélectionnée. */
+  onEditEquation: () => void
+}
+
+export const createPlugins = ({ onLayout, onError, onEditEquation }: Handlers) => [
   inputRules({
     rules: [
       // « - » ou « * » puis espace : liste à puces. « 1. » puis espace : liste numérotée.
@@ -92,6 +104,8 @@ export const createPlugins = (onLayout: (layout: Layout) => void, onError: (mess
       wrappingInputRule(/^\s*1\.\s$/, nodes.ordered_list),
     ],
   }),
+  // Avant les raccourcis : Entrée ouvre l'équation sélectionnée.
+  equations(onEditEquation),
   keymap({
     'Mod-z': undo,
     'Mod-y': redo,
@@ -110,6 +124,7 @@ export const createPlugins = (onLayout: (layout: Layout) => void, onError: (mess
   keymap(baseKeymap),
   history(),
   numbering,
+  new Plugin({ props: { nodeViews: { equation: equationView, inline_equation: equationView } } }),
   figureRows(),
   figures(onError),
   dropCursor({ color: 'var(--accent)', width: 2, class: 'drop-line' }),

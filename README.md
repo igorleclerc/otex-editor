@@ -44,5 +44,6 @@ src/assets/fonts/   Latin Modern et TeX Gyre, les polices des documents (licence
 - [Svelte 5](https://svelte.dev) et TypeScript pour l'interface
 - [ProseMirror](https://prosemirror.net) pour l'édition
 - [Tectonic](https://tectonic-typesetting.github.io) (licence MIT) pour produire le PDF, [PDF.js](https://mozilla.github.io/pdf.js/) pour l'afficher
+- [MathLive](https://mathlive.io) (licence MIT) pour écrire et dessiner les équations
 
 L'icône actuelle est provisoire.

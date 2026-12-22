@@ -119,7 +119,7 @@
 </RibbonGroup>
 
 <RibbonGroup label="Insérer">
-  <RibbonButton large label="Équation" icon={Sigma} />
+  <RibbonButton large label="Équation" icon={Sigma} onclick={editor.insertEquation} />
   <RibbonButton large label="Image" icon={Image} onclick={editor.insertImages} />
   <TableButton />
   <RibbonButton large label="Citer" icon={BookMarked} />
