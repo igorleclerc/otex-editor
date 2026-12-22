@@ -59,7 +59,7 @@ async function collect() {
   const documents = await trialDocuments()
   const id = createHash('sha256')
     .update(readFileSync(join(folder, engine)))
-    .update(documents.join())
+    .update(JSON.stringify(documents))
     .digest('hex')
     .slice(0, 16)
   if (existsSync(archive) && existsSync(stamp) && readFileSync(stamp, 'utf8') === id) return
@@ -69,8 +69,9 @@ async function collect() {
   await mkdir(cache, { recursive: true })
   const temporary = await mkdtemp(join(folder, 'trial-'))
   try {
-    for (const latex of documents) {
-      await writeFile(join(temporary, 'document.tex'), latex)
+    for (const { source, images } of documents) {
+      await writeFile(join(temporary, 'document.tex'), source)
+      for (const { name, data } of images) await writeFile(join(temporary, name), data, 'base64')
       await compile(program, temporary)
     }
   } finally {

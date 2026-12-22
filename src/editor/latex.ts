@@ -1,4 +1,6 @@
 import type { Mark, Node } from 'prosemirror-model'
+import { columnWidth, figureSize, IMAGE_SOURCE } from './image'
+import type { FigureAlign } from './schema'
 import { FONTS, lineHeightOf, PX_PER_PT, type FontId } from './typography'
 
 const pt = (value: number) => `${Number(value.toFixed(2))}pt`
@@ -56,11 +58,42 @@ const innermostFirst = (marks: readonly Mark[]) => {
 const fontSize = (size: number, lineHeight: number) =>
   `\\fontsize{${Number(size.toFixed(2))}}{${Number((size * lineHeight).toFixed(2))}}\\selectfont`
 
+/** Un document prêt à compiler : le texte LaTeX et les images qu'il cite. */
+export interface LatexDocument {
+  source: string
+  images: LatexImage[]
+}
+
+export interface LatexImage {
+  name: string
+  /** Contenu du fichier, en base64. */
+  data: string
+}
+
+// LaTeX n'ajoute l'espace entre paragraphes qu'après une figure, pas avant.
+const float = (content: string) => `\\vspace{\\parskip}\n\\begin{figure}[H]\n${content}\n\\end{figure}`
+
 class LatexWriter {
   readonly #lineHeight: number
+  /** Une image employée plusieurs fois n'est écrite qu'une fois. */
+  readonly #images = new Map<string, LatexImage>()
 
   constructor(lineHeight: number) {
     this.#lineHeight = lineHeight
+  }
+
+  get images() {
+    return [...this.#images.values()]
+  }
+
+  #imageName(src: string): string {
+    let image = this.#images.get(src)
+    if (!image) {
+      const [, type, data] = IMAGE_SOURCE.exec(src)!
+      image = { name: `image-${this.#images.size + 1}.${type === 'png' ? 'png' : 'jpg'}`, data }
+      this.#images.set(src, image)
+    }
+    return image.name
   }
 
   #inline(node: Node, lineBreak: string): string {
@@ -104,6 +137,29 @@ class LatexWriter {
     return `\\${command}*{${title}}\n\\addcontentsline{toc}{${command}}{${plain}}`
   }
 
+  /** Le contenu d'une figure, quand `columns` images partagent la ligne. */
+  #figure(node: Node, columns = 1): string {
+    const align = { left: 'raggedright', center: 'centering', right: 'raggedleft' }[node.attrs.align as FigureAlign]
+    const caption = node.firstChild!
+    const text = this.#inline(caption, '\\leavevmode\\\\{}')
+    const plain = escapeLatex(caption.textBetween(0, caption.content.size, ' ', ' '))
+    const lines = [`\\includegraphics[width=${px(figureSize(node, columns).width)}]{${this.#imageName(node.attrs.src)}}`]
+    if (align !== 'centering') lines.push(`\\captionsetup{justification=${align}}`)
+    if (node.attrs.numbered) {
+      // Sans légende, il ne doit pas rester de tiret après le numéro.
+      if (!text) lines.push('\\captionsetup{labelsep=none}')
+      lines.push(`\\caption[{${plain}}]{${text}}`)
+    } else if (text) lines.push(`\\caption*{${text}}`)
+    return `\\${align}\n${lines.join('\n')}`
+  }
+
+  #row(node: Node): string {
+    const width = px(columnWidth(node.childCount))
+    return node.children
+      .map((figure) => `\\begin{minipage}[t]{${width}}\n${this.#figure(figure, node.childCount)}\n\\end{minipage}`)
+      .join('\\hfill\n')
+  }
+
   #list(node: Node, environment: string): string {
     const items: string[] = []
     node.forEach((item) => items.push(`\\item{}${this.blocks(item)}`))
@@ -120,6 +176,12 @@ class LatexWriter {
           break
         case 'heading':
           blocks.push(this.#heading(node))
+          break
+        case 'figure':
+          blocks.push(float(this.#figure(node)))
+          break
+        case 'figure_row':
+          blocks.push(float(this.#row(node)))
           break
         case 'blockquote':
           blocks.push(`\\begin{otexquote}\n${this.blocks(node)}\n\\end{otexquote}`)
@@ -163,21 +225,26 @@ function usedFonts(doc: Node): FontId[] {
 }
 
 /** Traduit le document en LaTeX. Les mesures reprennent celles de la page affichée. */
-export function toLatex(doc: Node): string {
+export function toLatex(doc: Node): LatexDocument {
   const { font, fontSize: size, lineSpacing } = doc.attrs as { font: FontId; fontSize: number; lineSpacing: number }
   const lineHeight = lineHeightOf(lineSpacing)
   const classSize = size <= 10 ? 10 : size >= 12 ? 12 : 11
   const title = (scale: number, height: number) => `\\bfseries\\raggedright${fontSize(size * scale, height)}`
 
-  return `\\documentclass[${classSize}pt,a4paper,openany]{report}
+  const writer = new LatexWriter(lineHeight)
+  const body = writer.blocks(doc)
+  const source = `\\documentclass[${classSize}pt,a4paper,openany]{report}
 \\usepackage[margin=25mm]{geometry}
 \\usepackage{fontspec}
 \\usepackage[french]{babel}
-\\frenchsetup{StandardLists=true,AutoSpacePunctuation=false}
+\\frenchsetup{StandardLists=true,AutoSpacePunctuation=false,SmallCapsFigTabCaptions=false}
 \\usepackage{xcolor}
 \\usepackage[normalem]{ulem}
 \\usepackage{enumitem}
 \\usepackage{titlesec}
+\\usepackage{graphicx}
+\\usepackage{float}
+\\usepackage{caption}
 \\setmainfont${fontOptions(font)}
 ${usedFonts(doc)
   .map((used) => `\\newfontfamily${fontCommand(used)}${fontOptions(used)}`)
@@ -202,9 +269,14 @@ ${usedFonts(doc)
 \\setlist[itemize]{label=\\textbullet}
 \\setlist[enumerate]{label=\\arabic*.}
 \\newenvironment{otexquote}{\\list{}{\\leftmargin${px(32)}\\rightmargin\\leftmargin\\topsep0pt\\partopsep0pt\\parsep\\parskip\\listparindent0pt}\\item\\relax}{\\endlist}
+\\setlength{\\intextsep}{${px(8)}}
+\\DeclareCaptionFont{otex}{${fontSize(size * 0.9, lineHeight)}}
+\\DeclareCaptionLabelSeparator{otex}{ — }
+\\captionsetup{font=otex,labelsep=otex,justification=centering,singlelinecheck=false,skip=${px(8)}}
 \\usepackage[hidelinks,unicode,bookmarksnumbered]{hyperref}
 \\begin{document}
-${new LatexWriter(lineHeight).blocks(doc)}
+${body}
 \\end{document}
 `
+  return { source, images: writer.images }
 }

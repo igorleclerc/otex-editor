@@ -17,6 +17,18 @@ const everyFace = (font: FontId) => {
 const list = (type: 'bullet_list' | 'ordered_list') =>
   schema.node(type, null, schema.node('list_item', null, paragraph()))
 
+const PIXEL = {
+  png: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAMAAAAoyzS7AAAAA1BMVEV+fn7/FHDDAAAACklEQVQI12NgAAAAAgAB4iG8MwAAAABJRU5ErkJggg==',
+  jpeg: '/9j/4AAQSkZJRgABAQAAAAAAAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1RV19iZ2hnPk1xeXBkeFxlZ2P/wAALCAABAAEBAREA/8QAFAABAAAAAAAAAAAAAAAAAAAAAf/EABQQAQAAAAAAAAAAAAAAAAAAAAD/2gAIAQEAAD8AH//Z',
+}
+
+const figure = (type: keyof typeof PIXEL, numbered: boolean, align = 'center') =>
+  schema.node(
+    'figure',
+    { src: `data:image/${type};base64,${PIXEL[type]}`, pixelWidth: 1, pixelHeight: 1, width: 10, align, numbered },
+    schema.node('caption', null, schema.text('Légende')),
+  )
+
 /**
  * Documents d'essai pour `scripts/collect-latex.mjs`. Ils doivent employer tout ce que le schéma
  * permet : un fichier LaTeX qu'ils n'utilisent pas ne serait pas livré avec l'application.
@@ -34,6 +46,11 @@ export const trialDocuments = [10, 11, 12].map((fontSize) =>
     paragraph(marks.font_size.create({ size: 24 })),
     schema.node('paragraph', { align: 'center' }, schema.node('hard_break')),
     schema.node('paragraph', { align: 'left' }),
+    figure('png', true),
+    figure('jpeg', false),
+    figure('png', true, 'left'),
+    figure('png', true, 'right'),
+    schema.node('figure_row', null, [figure('png', true), figure('jpeg', false, 'left')]),
     list('bullet_list'),
     list('ordered_list'),
     schema.node('blockquote', null, paragraph()),

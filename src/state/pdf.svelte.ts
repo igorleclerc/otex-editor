@@ -84,8 +84,10 @@ class PdfState {
     this.#exported = null
     try {
       if (!isTauri()) throw "Le PDF n'est disponible que dans l'application."
+      const { source, images } = toLatex(doc)
       const { missing } = await invoke<{ missing: string[] }>('compile_pdf', {
-        latex: toLatex(doc),
+        latex: source,
+        images,
         onDownload: new Channel<number>((count) => (this.downloads = count)),
       })
       this.data = new Uint8Array(await invoke<ArrayBuffer>('read_pdf'))

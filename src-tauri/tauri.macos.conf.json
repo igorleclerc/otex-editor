@@ -19,6 +19,7 @@
         "title": "OTex Editor",
         "width": 1440,
         "height": 900,
+        "dragDropEnabled": false,
         "minWidth": 1200,
         "minHeight": 640,
         "center": true,

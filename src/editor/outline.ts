@@ -30,6 +30,29 @@ export function getOutline(doc: Node): OutlineItem[] {
   return items
 }
 
+/**
+ * Numérote les figures comme LaTeX : « 2.1 » dans un chapitre, « 1 » avant le premier.
+ * Les clés sont les positions des figures.
+ */
+export function getFigureNumbers(doc: Node): Map<number, string> {
+  const numbers = new Map<number, string>()
+  let chapter = 0
+  let count = 0
+  doc.descendants((node, pos) => {
+    if (node.type.name === 'figure_row') return true
+    if (!node.attrs.numbered) return false
+    if (node.type.name === 'heading' && node.attrs.level === 1) {
+      chapter++
+      count = 0
+    } else if (node.type.name === 'figure') {
+      count++
+      numbers.set(pos, chapter ? `${chapter}.${count}` : `${count}`)
+    }
+    return false
+  })
+  return numbers
+}
+
 /** Compte les mots comme un traitement de texte : « l'équation » compte pour un seul mot. */
 export function countWords(doc: Node): number {
   const text = doc.textBetween(0, doc.content.size, ' ', ' ')

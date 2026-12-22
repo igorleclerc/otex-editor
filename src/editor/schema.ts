@@ -1,8 +1,10 @@
 import { Schema, type DOMOutputSpec, type MarkSpec, type NodeSpec } from 'prosemirror-model'
 
+import { figureSize, IMAGE_SOURCE } from './image'
 import { DEFAULT_FONT, FONTS, isFont, PX_PER_PT } from './typography'
 
 export type Align = 'justify' | 'left' | 'center'
+export type FigureAlign = 'left' | 'center' | 'right'
 
 const align = {
   default: 'justify',
@@ -11,8 +13,48 @@ const align = {
   },
 }
 
+const figureAlign = {
+  default: 'center',
+  validate: (value: unknown) => {
+    if (value !== 'left' && value !== 'center' && value !== 'right') throw new RangeError('Alignement inconnu')
+  },
+}
+
 function checkFont(value: unknown) {
   if (!isFont(value)) throw new RangeError('Police inconnue')
+}
+
+function checkImage(value: unknown) {
+  if (typeof value !== 'string' || !IMAGE_SOURCE.test(value)) throw new RangeError('Image illisible')
+}
+
+function checkPositive(value: unknown) {
+  if (typeof value !== 'number' || !(value > 0)) throw new RangeError('Dimension incorrecte')
+}
+
+function checkPercent(value: unknown) {
+  checkPositive(value)
+  if ((value as number) > 100) throw new RangeError('Largeur incorrecte')
+}
+
+/** Au-delà, les images deviennent trop petites pour être lisibles. */
+export const MAX_COLUMNS = 4
+
+/** Relit une figure copiée depuis l'éditeur ; les autres pages web n'ont pas ces attributs. */
+function parseFigure(dom: HTMLElement) {
+  const src = dom.querySelector('img')?.getAttribute('src') ?? ''
+  const [pixelWidth, pixelHeight] = (dom.dataset.pixels ?? '').split(' ').map(Number)
+  const width = Number(dom.dataset.width)
+  if (!IMAGE_SOURCE.test(src) || !(pixelWidth > 0 && pixelHeight > 0 && width > 0 && width <= 100)) return false
+  const { align, numbered } = dom.dataset
+  return {
+    src,
+    pixelWidth,
+    pixelHeight,
+    width,
+    align: align === 'left' || align === 'right' ? align : 'center',
+    numbered: numbered !== 'false',
+  }
 }
 
 function parseAlign(dom: HTMLElement): Align {
@@ -55,6 +97,51 @@ const nodes = {
     atom: true,
     parseDOM: [{ tag: 'div[data-page-break]' }],
     toDOM: (): DOMOutputSpec => ['div', { 'data-page-break': '', class: 'page-break' }, 'Saut de page'],
+  },
+  /** Une image et sa légende. L'image est dans le document : le fichier `.otex` se suffit à lui-même. */
+  figure: {
+    content: 'caption',
+    group: 'block',
+    isolating: true,
+    attrs: {
+      src: { validate: checkImage },
+      pixelWidth: { validate: checkPositive },
+      pixelHeight: { validate: checkPositive },
+      /** En pour cent de la largeur du texte. */
+      width: { default: 100, validate: checkPercent },
+      align: figureAlign,
+      numbered: { default: true, validate: 'boolean' },
+    },
+    parseDOM: [{ tag: 'figure', getAttrs: parseFigure }],
+    toDOM: (node): DOMOutputSpec => {
+      const { src, pixelWidth, pixelHeight, width, align, numbered } = node.attrs
+      const size = figureSize(node)
+      return [
+        'figure',
+        {
+          'data-width': width,
+          'data-align': align,
+          'data-numbered': String(numbered),
+          'data-pixels': `${pixelWidth} ${pixelHeight}`,
+        },
+        ['img', { src, alt: '', contenteditable: 'false', style: `width: ${size.width}px; aspect-ratio: ${pixelWidth} / ${pixelHeight}` }],
+        ['div', 0],
+      ]
+    },
+  },
+  /** Des figures côte à côte, en colonnes de même largeur. */
+  figure_row: {
+    // Une rangée vidée ou réduite à une image est défaite par `figureRows`.
+    content: `figure{0,${MAX_COLUMNS}}`,
+    group: 'block',
+    isolating: true,
+    parseDOM: [{ tag: 'div[data-figure-row]' }],
+    toDOM: (): DOMOutputSpec => ['div', { 'data-figure-row': '', class: 'figure-row' }, 0],
+  },
+  caption: {
+    content: 'inline*',
+    parseDOM: [{ tag: 'figcaption' }],
+    toDOM: (): DOMOutputSpec => ['figcaption', 0],
   },
   blockquote: {
     content: 'paragraph+',

@@ -18,6 +18,7 @@
     "@tauri-apps/api": "^2.13.0",
     "pdfjs-dist": "^6.5.438",
     "prosemirror-commands": "^1.7.2",
+    "prosemirror-dropcursor": "^1.8.4",
     "prosemirror-history": "^1.5.3",
     "prosemirror-inputrules": "^1.7.0",
     "prosemirror-keymap": "^1.2.3",

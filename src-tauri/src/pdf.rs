@@ -17,8 +17,9 @@ use std::{
     thread,
 };
 
+use base64::{prelude::BASE64_STANDARD, Engine};
 use flate2::read::GzDecoder;
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use tauri::{
     ipc::{Channel, Response},
     State, WebviewWindow,
@@ -46,6 +47,14 @@ pub struct Compiler {
     turn: Mutex<()>,
     running: Mutex<Option<Child>>,
     cancelled: AtomicBool,
+}
+
+/// Une image citée par le document.
+#[derive(Deserialize)]
+pub struct Image {
+    name: String,
+    /// Contenu du fichier, en base64.
+    data: String,
 }
 
 #[derive(Serialize)]
@@ -118,6 +127,19 @@ impl Compiler {
         }
     }
 
+    fn write_images(&self, images: &[Image]) -> Result<(), String> {
+        for image in images {
+            if !is_image_name(&image.name) {
+                return Err("Le nom d'une image est incorrect.".into());
+            }
+            let contents = BASE64_STANDARD
+                .decode(&image.data)
+                .map_err(|_| "Une image du document est abîmée.")?;
+            fs::write(self.work.path().join(&image.name), contents).map_err(describe)?;
+        }
+        Ok(())
+    }
+
     /// Les notes que LaTeX se laisse d'une compilation à l'autre lui évitent une seconde passe,
     /// mais celles d'une compilation ratée feraient échouer la suivante.
     fn forget_notes(&self) {
@@ -130,11 +152,13 @@ impl Compiler {
         &self,
         program: &Path,
         latex: &str,
+        images: &[Image],
         mut on_download: impl FnMut(u32),
     ) -> Result<Compiled, String> {
         let _turn = self.turn.lock().unwrap();
         self.cancelled.store(false, Ordering::SeqCst);
         fs::write(self.work.path().join("document.tex"), latex).map_err(describe)?;
+        self.write_images(images)?;
         fs::create_dir_all(&self.cache).map_err(describe)?;
 
         let mut command = Command::new(program);
@@ -229,6 +253,15 @@ impl<F: FnMut(f32)> Read for Tracked<F> {
     }
 }
 
+/// N'accepte que « image-1.png » : une image ne doit pas pouvoir s'écrire ailleurs.
+fn is_image_name(name: &str) -> bool {
+    name.strip_prefix("image-")
+        .and_then(|rest| rest.split_once('.'))
+        .is_some_and(|(number, extension)| {
+            number.parse::<u32>().is_ok() && matches!(extension, "png" | "jpg")
+        })
+}
+
 fn remove_if_present(folder: &Path) -> io::Result<()> {
     match fs::remove_dir_all(folder) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
@@ -241,9 +274,10 @@ fn remove_if_present(folder: &Path) -> io::Result<()> {
 pub fn compile_pdf(
     compiler: State<'_, Compiler>,
     latex: String,
+    images: Vec<Image>,
     on_download: Channel<u32>,
 ) -> Result<Compiled, String> {
-    compiler.compile(&tectonic().map_err(describe)?, &latex, |count| {
+    compiler.compile(&tectonic().map_err(describe)?, &latex, &images, |count| {
         let _ = on_download.send(count);
     })
 }
@@ -348,6 +382,19 @@ mod tests {
     }
 
     #[test]
+    fn refuse_une_image_hors_du_dossier() {
+        assert!(is_image_name("image-12.jpg"));
+        for name in [
+            "../image-1.png",
+            "image-1.tex",
+            "image-/a.png",
+            "image-1.png/..",
+        ] {
+            assert!(!is_image_name(name), "{name}");
+        }
+    }
+
+    #[test]
     fn donne_la_premiere_erreur_latex() {
         let log = "(ts1cmr.fd)\n! Undefined control sequence.\nl.1 \\foo\nerror: halted";
         assert_eq!(
@@ -424,11 +471,17 @@ mod tests {
                 folder.path(),
                 "echo 'note: downloading a.sty'; echo 'note: downloading b.sty'; cp document.tex document.pdf",
             );
+            let images = [Image {
+                name: "image-1.png".into(),
+                data: "UE5H".into(),
+            }];
             let mut counts = Vec::new();
-            let result = compiler.compile(&program, "contenu", |count| counts.push(count));
+            let result = compiler.compile(&program, "contenu", &images, |count| counts.push(count));
             assert!(result.unwrap().missing.is_empty());
             assert_eq!(counts, [1, 2]);
             assert_eq!(fs::read(compiler.pdf()).unwrap(), b"contenu");
+            let image = compiler.work.path().join("image-1.png");
+            assert_eq!(fs::read(image).unwrap(), b"PNG");
         }
 
         #[test]
@@ -437,7 +490,7 @@ mod tests {
             let compiler = compiler(folder.path());
             let program = engine(folder.path(), "exec sleep 20");
             thread::scope(|scope| {
-                let compiling = scope.spawn(|| compiler.compile(&program, "", |_| ()));
+                let compiling = scope.spawn(|| compiler.compile(&program, "", &[], |_| ()));
                 while compiler.running.lock().unwrap().is_none() {
                     thread::sleep(Duration::from_millis(5));
                 }

@@ -47,7 +47,12 @@
   }
 </script>
 
-<svelte:window {onkeydown} />
+<!-- Un fichier déposé hors de la page remplacerait toute l'interface. -->
+<svelte:window
+  {onkeydown}
+  ondragover={(event) => event.preventDefault()}
+  ondrop={(event) => event.preventDefault()}
+/>
 
 <div class="app">
   <TitleBar />

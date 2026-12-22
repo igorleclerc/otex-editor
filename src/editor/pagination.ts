@@ -79,7 +79,8 @@ function findBreaks(view: EditorView): Break[] {
       titles = null
       return false
     }
-    if (!node.isTextblock) return true
+    const isFigure = node.type.name === 'figure' || node.type.name === 'figure_row'
+    if (!node.isTextblock && !isFigure) return true
     const dom = view.nodeDOM(pos)
     if (!(dom instanceof HTMLElement)) return false
     const { top, bottom } = dom.getBoundingClientRect()
@@ -90,6 +91,13 @@ function findBreaks(view: EditorView): Break[] {
       forced = false
     }
     while (bottom > pageTop + CONTENT_HEIGHT + EPSILON) {
+      if (isFigure) {
+        // Une image ne se coupe pas : elle passe en entière à la page suivante, avec son titre.
+        const start = titles && titles.top > pageTop + EPSILON ? titles : { pos, top }
+        if (start.top <= pageTop + EPSILON) break
+        startPage(start.pos, start.top)
+        continue
+      }
       const overflow = isTitle ? pos + 1 : firstOverflow(view, node, pos, pageTop + CONTENT_HEIGHT)
       if (overflow === null) break
       // Coupe au début du mot : c'est là que le navigateur passe à la ligne.
@@ -143,11 +151,14 @@ function sizeSpacers(view: EditorView) {
  * sont une estimation : les coupures définitives seront celles du PDF.
  */
 export function pagination(onLayout: (layout: Layout) => void) {
+  /** Une modification a demandé à voir le curseur, que la pagination peut encore déplacer. */
+  let follow = false
   return new Plugin<DecorationSet>({
     key,
     state: {
       init: () => DecorationSet.empty,
       apply: (tr, set) => {
+        if (tr.docChanged && tr.scrolledIntoView) follow = true
         const breaks: Break[] | undefined = tr.getMeta(key)
         return breaks ? spacersFor(tr.doc, breaks) : set.map(tr.mapping, tr.doc)
       },
@@ -171,6 +182,8 @@ export function pagination(onLayout: (layout: Layout) => void) {
         }
         sizeSpacers(view)
         if (scroller) scroller.scrollTop = scrollTop
+        if (follow) view.dispatch(view.state.tr.scrollIntoView().setMeta('addToHistory', false))
+        follow = false
       }
 
       const run = () => {

@@ -107,6 +107,93 @@
       margin-right: 0.6em;
       content: attr(data-number);
     }
+    figure {
+      margin: 20px 0;
+      text-align: center;
+    }
+    figure img {
+      display: block;
+      max-width: 100%;
+      margin: 0 auto;
+      cursor: default;
+    }
+    figure[data-align='left'] {
+      text-align: left;
+    }
+    figure[data-align='left'] img {
+      margin-left: 0;
+    }
+    figure[data-align='right'] {
+      text-align: right;
+    }
+    figure[data-align='right'] img {
+      margin-right: 0;
+    }
+    .figure-row {
+      display: grid;
+      grid-template-rows: auto auto;
+      grid-auto-columns: minmax(0, 1fr);
+      grid-auto-flow: column;
+      column-gap: 20px;
+      margin: 20px 0;
+    }
+    /* Les légendes d'une rangée commencent à la même hauteur, comme dans le PDF. */
+    .figure-row > figure {
+      display: grid;
+      grid-row: span 2;
+      grid-template-rows: subgrid;
+      margin: 0;
+    }
+    .figure-row img {
+      align-self: end;
+    }
+    /* Le trait vertical remplace celui qui annonce un dépôt entre deux blocs. */
+    .side-drop ~ .drop-line {
+      display: none;
+    }
+    figure.drop-left,
+    figure.drop-right {
+      position: relative;
+    }
+    figure.drop-left::after,
+    figure.drop-right::after {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: var(--accent);
+      content: '';
+    }
+    figure.drop-left::after {
+      left: -11px;
+    }
+    figure.drop-right::after {
+      right: -11px;
+    }
+    figure.ProseMirror-selectednode {
+      outline: none;
+    }
+    figure.ProseMirror-selectednode img {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    figure.ProseMirror-selectednode ::selection {
+      background: transparent;
+    }
+    figcaption {
+      margin-top: 8px;
+      font-size: 0.9em;
+    }
+    figcaption[data-number]::before {
+      content: attr(data-number) ' — ';
+    }
+    figcaption.empty::before {
+      color: var(--ink-muted);
+      content: 'Ajouter une légende';
+    }
+    figcaption.empty[data-number]::before {
+      content: attr(data-number) ' — Ajouter une légende';
+    }
     blockquote {
       margin: 0 0 12px;
       padding: 0 32px;
