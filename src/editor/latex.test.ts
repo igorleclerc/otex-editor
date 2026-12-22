@@ -84,6 +84,30 @@ describe('figures', () => {
   })
 })
 
+describe('tableaux', () => {
+  const cell = (value: string, align = 'left') => schema.node('table_cell', { align }, value ? text(value) : [])
+  const row = (...cells: Node[]) => schema.node('table_row', null, cells)
+  const table = (attrs: object, caption: string, ...rows: Node[]) =>
+    schema.node('table_figure', attrs, [
+      schema.node('caption', null, caption ? text(caption) : []),
+      schema.node('table', null, rows),
+    ])
+
+  it("met la légende et l'en-tête en haut, et répète l'en-tête sur chaque page", () => {
+    const latex = body(table({}, 'A & B', row(cell('x'), cell('y', 'right')), row(cell('1 & 2'), cell('[3'))))
+    expect(latex).toContain('\\caption[{A \\& B}]{A \\& B}')
+    expect(latex.match(/bfseries{}x & .raggedleft.bfseries{}y/g)).toHaveLength(2)
+    expect(latex).toContain('{}1 \\& 2 & \\raggedright{}[3\\tabularnewline')
+  })
+
+  it('suit la largeur du tableau et complète une ligne trop courte', () => {
+    const latex = body(table({ width: 50, header: false, numbered: false }, '', row(cell('a'), cell('b')), row(cell('c'))))
+    expect(latex.match(/p{100.4pt}/g)).toHaveLength(2)
+    expect(latex).toContain('{}c & \\raggedright{}\\tabularnewline')
+    expect(latex).not.toContain('caption')
+  })
+})
+
 describe('blocs', () => {
   it('distingue les titres numérotés des autres, qui restent dans la table des matières', () => {
     expect(body(heading({ level: 1 }, text('A & B')))).toBe('\\chapter[{A \\& B}]{A \\& B}')

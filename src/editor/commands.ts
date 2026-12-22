@@ -1,8 +1,9 @@
 import { NodeRange, type Attrs, type MarkType, type Node, type NodeType, type ResolvedPos } from 'prosemirror-model'
 import { wrapRangeInList } from 'prosemirror-schema-list'
 import { NodeSelection, Selection, TextSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state'
+import { CellSelection } from 'prosemirror-tables'
 import { findWrapping, liftTarget } from 'prosemirror-transform'
-import { schema, type Align, type MarkName } from './schema'
+import { schema, type Align, type MarkName, type SideAlign } from './schema'
 import type { FontId } from './typography'
 
 const { nodes, marks } = schema
@@ -32,15 +33,15 @@ export function activeList(state: EditorState): ListKind | null {
   return depth > 0 ? (state.selection.$from.node(depth).type.name as ListKind) : null
 }
 
-export function activeAlign(state: EditorState): Align | null {
+export function activeAlign(state: EditorState): Align | SideAlign | null {
   const { parent } = state.selection.$from
-  return parent.type === nodes.paragraph ? parent.attrs.align : null
+  return parent.type === nodes.paragraph || parent.type === nodes.table_cell ? parent.attrs.align : null
 }
 
 export function isMarkActive(state: EditorState, name: MarkName): boolean {
-  const { empty, $from, from, to } = state.selection
+  const { empty, $from, ranges } = state.selection
   if (empty) return !!marks[name].isInSet(state.storedMarks ?? $from.marks())
-  return state.doc.rangeHasMark(from, to, marks[name])
+  return ranges.some((range) => state.doc.rangeHasMark(range.$from.pos, range.$to.pos, marks[name]))
 }
 
 /** Appelle `visit` pour chaque titre ou paragraphe touché par la sélection. */
@@ -132,16 +133,21 @@ export function toggleList(kind: ListKind): Command {
   }
 }
 
-export function setAlign(align: Align): Command {
+/** Aligne les paragraphes ou les cellules sélectionnés. Un paragraphe ne va pas à droite, une cellule ne se justifie pas. */
+export function setAlign(align: Align | SideAlign): Command {
   return (state, dispatch) => {
-    const { from, to } = state.selection
     const tr = state.tr
     let found = false
-    state.doc.nodesBetween(from, to, (node, pos) => {
-      if (node.type !== nodes.paragraph) return
-      found = true
-      tr.setNodeAttribute(pos, 'align', align)
-    })
+    // Une sélection de cellules a une plage par cellule.
+    for (const { $from, $to } of state.selection.ranges) {
+      state.doc.nodesBetween($from.pos, $to.pos, (node, pos) => {
+        const accepts =
+          (node.type === nodes.paragraph && align !== 'right') || (node.type === nodes.table_cell && align !== 'justify')
+        if (!accepts) return
+        found = true
+        tr.setNodeAttribute(pos, 'align', align)
+      })
+    }
     if (found) dispatch?.(tr)
     return found
   }
@@ -172,14 +178,26 @@ export function insertionPoint($pos: ResolvedPos): number {
   return isBefore ? $pos.before(1) : $pos.after(1)
 }
 
+/** Insère des blocs à `$at` sans couper de phrase, et renvoie leur position. Un paragraphe vide leur cède sa place. */
+export function insertBlocks(tr: Transaction, $at: ResolvedPos, blocks: Node[]): number {
+  const isEmptyParagraph = $at.depth === 1 && $at.parent.type === nodes.paragraph && $at.parent.childCount === 0
+  const start = isEmptyParagraph ? $at.before() : insertionPoint($at)
+  if (isEmptyParagraph) tr.delete(start, $at.after())
+  tr.insert(start, blocks)
+  // De quoi écrire après un bloc placé à la fin du document.
+  const end = start + blocks.reduce((size, block) => size + block.nodeSize, 0)
+  if (!tr.doc.nodeAt(end)) tr.insert(end, nodes.paragraph.create())
+  return start
+}
+
 /**
  * Insère un saut de page et place le curseur au début de la page suivante.
  * Dans une liste ou une citation, le saut se place après elle : on ne la coupe pas.
  */
 export const insertPageBreak: Command = (state, dispatch) => {
   const { tr } = state
-  // Une image sélectionnée reste en place : le saut vient après elle.
-  if (!(tr.selection instanceof NodeSelection)) tr.deleteSelection()
+  // Une image ou des cellules sélectionnées restent en place : le saut vient après elles.
+  if (!(tr.selection instanceof NodeSelection || tr.selection instanceof CellSelection)) tr.deleteSelection()
   const $from = tr.selection instanceof NodeSelection ? tr.selection.$to : tr.selection.$from
   let pos: number
   if ($from.depth === 0) pos = $from.pos
@@ -228,13 +246,17 @@ export const activeFontSize = (state: EditorState): number =>
 /** Pose la marque sur la sélection ou sur le texte à venir ; `null` la retire. */
 function setMark(type: MarkType, attrs: Attrs | null): Command {
   return (state, dispatch) => {
-    const { empty, from, to } = state.selection
+    const { empty, ranges } = state.selection
     const tr = state.tr
     if (empty) {
       if (attrs) tr.addStoredMark(type.create(attrs))
       else tr.removeStoredMark(type)
-    } else if (attrs) tr.addMark(from, to, type.create(attrs))
-    else tr.removeMark(from, to, type)
+    } else {
+      for (const { $from, $to } of ranges) {
+        if (attrs) tr.addMark($from.pos, $to.pos, type.create(attrs))
+        else tr.removeMark($from.pos, $to.pos, type)
+      }
+    }
     dispatch?.(tr)
     return true
   }

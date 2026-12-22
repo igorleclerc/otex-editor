@@ -1,5 +1,5 @@
 import type { Mark } from 'prosemirror-model'
-import { schema } from './schema'
+import { schema, type TableBorders } from './schema'
 import { FONTS, type FontId } from './typography'
 
 export { toLatex } from './latex'
@@ -29,6 +29,14 @@ const figure = (type: keyof typeof PIXEL, numbered: boolean, align = 'center') =
     schema.node('caption', null, schema.text('Légende')),
   )
 
+const table = (borders: TableBorders) => {
+  const row = () => schema.node('table_row', null, [schema.node('table_cell', null, schema.text('a')), schema.node('table_cell')])
+  return schema.node('table_figure', { borders, numbered: borders !== 'none' }, [
+    schema.node('caption', null, schema.text('Légende')),
+    schema.node('table', null, [row(), row()]),
+  ])
+}
+
 /**
  * Documents d'essai pour `scripts/collect-latex.mjs`. Ils doivent employer tout ce que le schéma
  * permet : un fichier LaTeX qu'ils n'utilisent pas ne serait pas livré avec l'application.
@@ -50,6 +58,7 @@ export const trialDocuments = [10, 11, 12].map((fontSize) =>
     figure('jpeg', false),
     figure('png', true, 'left'),
     figure('png', true, 'right'),
+    ...(['rules', 'grid', 'none'] as const).map((borders) => table(borders)),
     schema.node('figure_row', null, [figure('png', true), figure('jpeg', false, 'left')]),
     list('bullet_list'),
     list('ordered_list'),

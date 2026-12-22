@@ -10,13 +10,13 @@
   import Note from '@lucide/svelte/icons/panel-bottom'
   import PageBreak from '@lucide/svelte/icons/separator-horizontal'
   import Sigma from '@lucide/svelte/icons/sigma'
-  import Table from '@lucide/svelte/icons/table'
   import TableOfContents from '@lucide/svelte/icons/table-of-contents'
   import TableProperties from '@lucide/svelte/icons/table-properties'
   import { insertPageBreak } from '../../editor/commands'
   import { editor } from '../../editor/editor.svelte'
   import RibbonButton from './RibbonButton.svelte'
   import RibbonGroup from './RibbonGroup.svelte'
+  import TableButton from './TableButton.svelte'
 </script>
 
 <RibbonGroup label="Pages">
@@ -29,7 +29,7 @@
 
 <RibbonGroup label="Éléments">
   <RibbonButton large label="Image" icon={Image} onclick={editor.insertImages} />
-  <RibbonButton large label="Tableau" icon={Table} />
+  <TableButton />
   <RibbonButton large label="Équation" icon={Sigma} />
   <RibbonButton large label="Code" icon={Code} />
 </RibbonGroup>

@@ -1,10 +1,13 @@
-import { Schema, type DOMOutputSpec, type MarkSpec, type NodeSpec } from 'prosemirror-model'
+import { DOMParser, Fragment, Schema, type DOMOutputSpec, type MarkSpec, type NodeSpec } from 'prosemirror-model'
 
 import { figureSize, IMAGE_SOURCE } from './image'
 import { DEFAULT_FONT, FONTS, isFont, PX_PER_PT } from './typography'
 
 export type Align = 'justify' | 'left' | 'center'
-export type FigureAlign = 'left' | 'center' | 'right'
+/** Alignement d'une image ou d'une cellule. */
+export type SideAlign = 'left' | 'center' | 'right'
+/** Filets : seulement en haut, sous l'en-tête et en bas, l'usage dans les publications. */
+export type TableBorders = 'rules' | 'grid' | 'none'
 
 const align = {
   default: 'justify',
@@ -13,12 +16,12 @@ const align = {
   },
 }
 
-const figureAlign = {
-  default: 'center',
+const sideAlign = (initial: SideAlign) => ({
+  default: initial,
   validate: (value: unknown) => {
     if (value !== 'left' && value !== 'center' && value !== 'right') throw new RangeError('Alignement inconnu')
   },
-}
+})
 
 function checkFont(value: unknown) {
   if (!isFont(value)) throw new RangeError('Police inconnue')
@@ -60,6 +63,56 @@ function parseFigure(dom: HTMLElement) {
 function parseAlign(dom: HTMLElement): Align {
   const value = dom.dataset.align ?? dom.style.textAlign
   return value === 'left' || value === 'center' ? value : 'justify'
+}
+
+function checkBorders(value: unknown) {
+  if (value !== 'rules' && value !== 'grid' && value !== 'none') throw new RangeError('Bordures inconnues')
+}
+
+/** prosemirror-tables sait fusionner des cellules ; l'application ne le propose pas encore. */
+function checkSpan(value: unknown) {
+  if (value !== 1) throw new RangeError('Cellules fusionnées')
+}
+
+function checkColumnWidth(value: unknown) {
+  if (value === null) return
+  if (!Array.isArray(value) || value.length !== 1) throw new RangeError('Largeur de colonne incorrecte')
+  checkPositive(value[0])
+}
+
+/** Relit un tableau copié depuis l'éditeur. */
+function parseTableFigure({ dataset }: HTMLElement) {
+  const width = Number(dataset.width)
+  return {
+    width: width > 0 && width <= 100 ? width : 100,
+    borders: dataset.borders === 'grid' || dataset.borders === 'none' ? dataset.borders : 'rules',
+    header: dataset.header !== 'false',
+    numbered: dataset.numbered !== 'false',
+  }
+}
+
+/** Le contenu d'un tableau collé depuis une page web, Word ou Excel : une légende vide et des cellules. */
+function parseForeignTable(dom: globalThis.Node, schema: Schema): Fragment {
+  const parser = DOMParser.fromSchema(schema)
+  const { caption, table, table_row, table_cell } = schema.nodes
+  const rows = [...(dom as HTMLTableElement).rows].map((row) =>
+    [...row.cells].map((source) => {
+      const cell = source.cloneNode(true) as HTMLElement
+      // Une cellule ne contient que du texte : ses paragraphes deviennent des lignes.
+      for (const block of cell.querySelectorAll('p, div, li')) if (block.nextElementSibling) block.append(document.createElement('br'))
+      return parser.parse(cell, { topNode: table_cell.create({ align: parseSide(source) }) })
+    }),
+  )
+  const columns = Math.max(1, ...rows.map((row) => row.length))
+  const filled = (rows.length ? rows : [[]]).map((row) =>
+    table_row.create(null, [...row, ...Array.from({ length: columns - row.length }, () => table_cell.create())]),
+  )
+  return Fragment.from([caption.create(), table.create(null, filled)])
+}
+
+function parseSide(dom: HTMLElement): SideAlign {
+  const value = dom.dataset.align ?? (dom.style.textAlign || dom.getAttribute('align'))
+  return value === 'center' || value === 'right' ? value : 'left'
 }
 
 /** Ce qu'un document peut contenir. Le LaTeX sera produit à partir de cet arbre. */
@@ -109,7 +162,7 @@ const nodes = {
       pixelHeight: { validate: checkPositive },
       /** En pour cent de la largeur du texte. */
       width: { default: 100, validate: checkPercent },
-      align: figureAlign,
+      align: sideAlign('center'),
       numbered: { default: true, validate: 'boolean' },
     },
     parseDOM: [{ tag: 'figure', getAttrs: parseFigure }],
@@ -142,6 +195,79 @@ const nodes = {
     content: 'inline*',
     parseDOM: [{ tag: 'figcaption' }],
     toDOM: (): DOMOutputSpec => ['figcaption', 0],
+  },
+  /** Un tableau et sa légende, placée au-dessus selon l'usage. */
+  table_figure: {
+    content: 'caption table',
+    group: 'block',
+    isolating: true,
+    attrs: {
+      /** En pour cent de la largeur du texte. */
+      width: { default: 100, validate: checkPercent },
+      borders: { default: 'rules', validate: checkBorders },
+      /** La première ligne porte les titres des colonnes. */
+      header: { default: true, validate: 'boolean' },
+      numbered: { default: true, validate: 'boolean' },
+    },
+    parseDOM: [
+      { tag: 'div[data-table]', getAttrs: parseTableFigure },
+      { tag: 'table', getContent: parseForeignTable },
+    ],
+    toDOM: ({ attrs: { width, borders, header, numbered } }): DOMOutputSpec => [
+      'div',
+      {
+        'data-table': '',
+        'data-width': width,
+        'data-borders': borders,
+        'data-header': String(header),
+        'data-numbered': String(numbered),
+        class: 'table-figure',
+        style: `--table-width: ${width}%`,
+      },
+      0,
+    ],
+  },
+  table: {
+    content: 'table_row+',
+    tableRole: 'table',
+    isolating: true,
+    selectable: false,
+    parseDOM: [{ tag: 'table', context: 'table_figure/', priority: 60 }],
+    toDOM: (): DOMOutputSpec => ['table', ['tbody', 0]],
+  },
+  table_row: {
+    content: 'table_cell+',
+    tableRole: 'row',
+    selectable: false,
+    parseDOM: [{ tag: 'tr' }],
+    toDOM: (): DOMOutputSpec => ['tr', 0],
+  },
+  table_cell: {
+    content: 'inline*',
+    tableRole: 'cell',
+    isolating: true,
+    selectable: false,
+    attrs: {
+      colspan: { default: 1, validate: checkSpan },
+      rowspan: { default: 1, validate: checkSpan },
+      /** Largeur relative de la colonne, dans un tableau comme le veut prosemirror-tables. */
+      colwidth: { default: null, validate: checkColumnWidth },
+      align: sideAlign('left'),
+    },
+    parseDOM: [
+      {
+        tag: 'td, th',
+        getAttrs: (dom) => {
+          const width = Number(dom.dataset.colwidth)
+          return { align: parseSide(dom), colwidth: width > 0 ? [width] : null }
+        },
+      },
+    ],
+    toDOM: ({ attrs: { align, colwidth } }): DOMOutputSpec => [
+      'td',
+      { 'data-align': align, ...(colwidth && { 'data-colwidth': colwidth[0] }) },
+      0,
+    ],
   },
   blockquote: {
     content: 'paragraph+',

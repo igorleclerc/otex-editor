@@ -1,9 +1,9 @@
 import type { Node } from 'prosemirror-model'
 import { NodeSelection, Plugin, TextSelection, type Command, type EditorState } from 'prosemirror-state'
-import { insertionPoint } from './commands'
+import { insertBlocks } from './commands'
 import { placeBeside, sideAt } from './figure-row'
 import { naturalWidth, readImage, type Picture } from './image'
-import { schema, type FigureAlign } from './schema'
+import { schema, type SideAlign } from './schema'
 
 const { nodes } = schema
 
@@ -13,7 +13,7 @@ export function activeFigure({ selection }: EditorState): { node: Node; pos: num
     return { node: selection.node, pos: selection.from }
   }
   const { $from } = selection
-  return $from.parent.type === nodes.caption ? { node: $from.node(-1), pos: $from.before(-1) } : null
+  return $from.parent.type === nodes.caption && $from.node(-1).type === nodes.figure ? { node: $from.node(-1), pos: $from.before(-1) } : null
 }
 
 const createFigure = (image: Picture) =>
@@ -26,13 +26,7 @@ export function insertFigures(images: Picture[], pos?: number): Command {
     const { tr } = state
     const figures = images.map(createFigure)
     const $at = pos === undefined ? state.selection.$to : state.doc.resolve(pos)
-    const isEmptyParagraph = $at.depth === 1 && $at.parent.type === nodes.paragraph && $at.parent.childCount === 0
-    const start = isEmptyParagraph ? $at.before() : insertionPoint($at)
-    if (isEmptyParagraph) tr.delete(start, $at.after())
-    tr.insert(start, figures)
-    // De quoi écrire après une figure placée à la fin du document.
-    const end = start + figures.reduce((size, figure) => size + figure.nodeSize, 0)
-    if (!tr.doc.nodeAt(end)) tr.insert(end, nodes.paragraph.create())
+    const start = insertBlocks(tr, $at, figures)
     tr.setSelection(TextSelection.create(tr.doc, start + 2))
     dispatch?.(tr.scrollIntoView())
     return true
@@ -40,7 +34,7 @@ export function insertFigures(images: Picture[], pos?: number): Command {
 }
 
 /** Change la largeur, l'alignement, le numéro ou l'image de la figure active. */
-export function setFigure(attrs: Partial<Picture & { width: number; align: FigureAlign; numbered: boolean }>): Command {
+export function setFigure(attrs: Partial<Picture & { width: number; align: SideAlign; numbered: boolean }>): Command {
   return (state, dispatch) => {
     const figure = activeFigure(state)
     if (!figure) return false

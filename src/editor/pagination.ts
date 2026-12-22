@@ -1,6 +1,7 @@
 import type { Node } from 'prosemirror-model'
 import { Plugin, PluginKey } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
+import { isLongTable } from './table-layout'
 
 /** Feuille A4 à 100 %, en pixels, avec des marges de 2,5 cm. */
 export const PAGE = { width: 744, height: 1052, margin: 89, gap: 24 }
@@ -18,12 +19,15 @@ interface Break {
   pos: number
   /** Vrai si la coupure tombe entre deux lignes d'un même paragraphe. */
   inline: boolean
+  /** Nombre de colonnes, quand la coupure tombe entre deux lignes d'un tableau. */
+  columns?: number
 }
 
 const key = new PluginKey<DecorationSet>('pagination')
 
-function createSpacer(inline: boolean) {
-  const spacer = document.createElement(inline ? 'span' : 'div')
+function createSpacer({ inline, columns }: Break) {
+  const spacer = document.createElement(columns ? 'tr' : inline ? 'span' : 'div')
+  if (columns) spacer.append(Object.assign(document.createElement('td'), { colSpan: columns }))
   spacer.className = 'page-spacer'
   spacer.dataset.inline = String(inline)
   return spacer
@@ -32,8 +36,12 @@ function createSpacer(inline: boolean) {
 function spacersFor(doc: Node, breaks: Break[]) {
   return DecorationSet.create(
     doc,
-    breaks.map(({ pos, inline }, i) =>
-      Decoration.widget(pos, () => createSpacer(inline), { side: -1, key: `page-${i}-${inline}`, inline }),
+    breaks.map((at, i) =>
+      Decoration.widget(at.pos, () => createSpacer(at), {
+        side: -1,
+        key: `page-${i}-${at.inline}-${at.columns ?? 0}`,
+        inline: at.inline,
+      }),
     ),
   )
 }
@@ -79,7 +87,7 @@ function findBreaks(view: EditorView): Break[] {
       titles = null
       return false
     }
-    const isFigure = node.type.name === 'figure' || node.type.name === 'figure_row'
+    const isFigure = ['figure', 'figure_row', 'table_figure'].includes(node.type.name)
     if (!node.isTextblock && !isFigure) return true
     const dom = view.nodeDOM(pos)
     if (!(dom instanceof HTMLElement)) return false
@@ -94,6 +102,11 @@ function findBreaks(view: EditorView): Break[] {
       if (isFigure) {
         // Une image ne se coupe pas : elle passe en entière à la page suivante, avec son titre.
         const start = titles && titles.top > pageTop + EPSILON ? titles : { pos, top }
+        if (node.type.name === 'table_figure' && isLongTable(node.lastChild!)) {
+          // Il suffit que la légende, l'en-tête et une ligne tiennent sur la feuille.
+          const second = dom.querySelectorAll('tr')[1]
+          if (second.getBoundingClientRect().bottom <= pageTop + CONTENT_HEIGHT + EPSILON) break
+        }
         if (start.top <= pageTop + EPSILON) break
         startPage(start.pos, start.top)
         continue
@@ -114,6 +127,20 @@ function findBreaks(view: EditorView): Break[] {
       } else {
         break
       }
+    }
+    if (node.type.name === 'table_figure') {
+      // Un tableau qui dépasse encore de la feuille se coupe entre deux lignes.
+      const table = node.lastChild!
+      const start = pos + 1 + node.firstChild!.nodeSize
+      table.forEach((row, offset) => {
+        const at = start + 1 + offset
+        const line = view.nodeDOM(at)
+        if (!(line instanceof HTMLElement)) return
+        const rect = line.getBoundingClientRect()
+        if (rect.bottom <= pageTop + CONTENT_HEIGHT + EPSILON || rect.top <= pageTop + EPSILON || offset === 0) return
+        breaks.push({ pos: at, inline: false, columns: row.childCount })
+        pageTop = rect.top
+      })
     }
     titles = isTitle ? (titles ?? { pos, top }) : null
     return false
