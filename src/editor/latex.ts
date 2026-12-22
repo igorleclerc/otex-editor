@@ -1,6 +1,7 @@
 import type { Mark, Node } from 'prosemirror-model'
 import { columnWidth, figureSize, IMAGE_SOURCE } from './image'
-import type { FigureAlign } from './schema'
+import type { SideAlign } from './schema'
+import { columnShares, isLongTable } from './table-layout'
 import { FONTS, lineHeightOf, PX_PER_PT, type FontId } from './typography'
 
 const pt = (value: number) => `${Number(value.toFixed(2))}pt`
@@ -69,6 +70,9 @@ export interface LatexImage {
   /** Contenu du fichier, en base64. */
   data: string
 }
+
+/** Espace entre le texte d'une cellule et ses bords gauche et droit, en pixels de page. */
+const CELL_PADDING = 8
 
 // LaTeX n'ajoute l'espace entre paragraphes qu'après une figure, pas avant.
 const float = (content: string) => `\\vspace{\\parskip}\n\\begin{figure}[H]\n${content}\n\\end{figure}`
@@ -139,7 +143,7 @@ class LatexWriter {
 
   /** Le contenu d'une figure, quand `columns` images partagent la ligne. */
   #figure(node: Node, columns = 1): string {
-    const align = { left: 'raggedright', center: 'centering', right: 'raggedleft' }[node.attrs.align as FigureAlign]
+    const align = { left: 'raggedright', center: 'centering', right: 'raggedleft' }[node.attrs.align as SideAlign]
     const caption = node.firstChild!
     const text = this.#inline(caption, '\\leavevmode\\\\{}')
     const plain = escapeLatex(caption.textBetween(0, caption.content.size, ' ', ' '))
@@ -158,6 +162,44 @@ class LatexWriter {
     return node.children
       .map((figure) => `\\begin{minipage}[t]{${width}}\n${this.#figure(figure, node.childCount)}\n\\end{minipage}`)
       .join('\\hfill\n')
+  }
+
+  /** La pénalité garde un tableau court entier s'il tient sur une page. */
+  #table(node: Node): string {
+    const [caption, table] = node.children
+    const { width, borders, header, numbered } = node.attrs
+    const total = (columnWidth(1) * width) / 100
+    const columns = columnShares(table).map((share) => `p{${px(share * total - 2 * CELL_PADDING)}}`)
+    const side = borders === 'grid' ? '|' : ''
+    const rule = (size: number) => `\\otexrule{${px(total + (borders === 'grid' ? 1 : 0))}}{${px(size)}}`
+    const outer = borders === 'none' ? '' : `\\noalign{${rule(borders === 'grid' ? 1 : 1.5)}}\n`
+    const inner = `\\noalign{\\penalty${isLongTable(table) ? 0 : 500}${borders === 'grid' ? rule(1) : ''}}\n`
+
+    const rows = table.children.map((row, index) => {
+      const cells = columns.map((_, column) => {
+        const cell = row.maybeChild(column)
+        const align = { left: '\\raggedright', center: '\\centering', right: '\\raggedleft' }[(cell?.attrs.align ?? 'left') as SideAlign]
+        const bold = header && index === 0 ? '\\bfseries' : ''
+        return `${align}${bold}{}${cell ? this.#inline(cell, '\\leavevmode\\\\{}') : ''}`
+      })
+      return `${cells.join(' & ')}\\tabularnewline\n`
+    })
+    const head = header ? `${rows.shift()}${borders === 'none' ? '' : `\\noalign{${rule(1)}}\n`}` : ''
+
+    const text = this.#inline(caption, '\\leavevmode\\\\{}')
+    const plain = escapeLatex(caption.textBetween(0, caption.content.size, ' ', ' '))
+    let title = ''
+    if (numbered) title = `\\caption[{${plain}}]{${text}}\\tabularnewline\n`
+    else if (text) title = `\\caption*{${text}}\\tabularnewline\n`
+
+    return [
+      `{${numbered && !text ? '\\captionsetup{labelsep=none}' : ''}\\begin{longtable}{${side}${columns.join(side)}${side}}\n`,
+      `${title}${outer}${head}\\endfirsthead\n`,
+      `${outer}${head}\\endhead\n`,
+      `${outer}\\endfoot\n`,
+      rows.join(inner),
+      `\\end{longtable}${numbered ? '' : '\\addtocounter{table}{-1}'}}`,
+    ].join('')
   }
 
   #list(node: Node, environment: string): string {
@@ -182,6 +224,9 @@ class LatexWriter {
           break
         case 'figure_row':
           blocks.push(float(this.#row(node)))
+          break
+        case 'table_figure':
+          blocks.push(this.#table(node))
           break
         case 'blockquote':
           blocks.push(`\\begin{otexquote}\n${this.blocks(node)}\n\\end{otexquote}`)
@@ -245,6 +290,7 @@ export function toLatex(doc: Node): LatexDocument {
 \\usepackage{graphicx}
 \\usepackage{float}
 \\usepackage{caption}
+\\usepackage{longtable}
 \\setmainfont${fontOptions(font)}
 ${usedFonts(doc)
   .map((used) => `\\newfontfamily${fontCommand(used)}${fontOptions(used)}`)
@@ -270,6 +316,15 @@ ${usedFonts(doc)
 \\setlist[enumerate]{label=\\arabic*.}
 \\newenvironment{otexquote}{\\list{}{\\leftmargin${px(32)}\\rightmargin\\leftmargin\\topsep0pt\\partopsep0pt\\parsep\\parskip\\listparindent0pt}\\item\\relax}{\\endlist}
 \\setlength{\\intextsep}{${px(8)}}
+\\setlength{\\tabcolsep}{${px(CELL_PADDING)}}
+\\setlength{\\arrayrulewidth}{${px(1)}}
+\\renewcommand{\\arraystretch}{${(1 + 8 / (size * lineHeight * PX_PER_PT)).toFixed(3)}}
+% Un filet de la largeur du tableau, collé à la ligne qui suit.
+\\newcommand{\\otexrule}[2]{\\hbox to \\textwidth{\\hfil\\vrule height #2 width #1\\hfil}\\nobreak}
+\\setlength{\\LTpre}{${px(20)}}
+\\setlength{\\LTpost}{${px(2)}}
+\\setlength{\\LTcapwidth}{\\textwidth}
+\\addto\\captionsfrench{\\renewcommand{\\tablename}{Tableau}}
 \\DeclareCaptionFont{otex}{${fontSize(size * 0.9, lineHeight)}}
 \\DeclareCaptionLabelSeparator{otex}{ — }
 \\captionsetup{font=otex,labelsep=otex,justification=centering,singlelinecheck=false,skip=${px(8)}}

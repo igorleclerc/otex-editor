@@ -13,16 +13,26 @@ import { countWords, getOutline } from './outline'
 import type { Layout } from './pagination'
 import { createPlugins } from './plugins'
 import { sampleDocument } from './sample'
-import { schema, type FigureAlign, type MarkName } from './schema'
+import { schema, type SideAlign, type MarkName, type TableBorders } from './schema'
+import { activeCellAlign, activeTable } from './table'
 import { messageOf } from '../state/error'
 import type { FontId } from './typography'
 
 interface FigureState {
   width: number
-  align: FigureAlign
+  align: SideAlign
   numbered: boolean
   /** Nombre d'images sur la même ligne. */
   columns: number
+}
+
+interface TableState {
+  width: number
+  borders: TableBorders
+  header: boolean
+  numbered: boolean
+  /** `null` quand le curseur n'est pas dans une cellule. */
+  cellAlign: SideAlign | null
 }
 
 function pickImages(multiple: boolean): Promise<File[]> {
@@ -85,6 +95,12 @@ class Editor {
     if (!figure) return null
     const { width, align, numbered } = figure.node.attrs
     return { width, align, numbered, columns: columnsAt(this.#state, figure.pos) }
+  })
+  readonly table = $derived.by((): TableState | null => {
+    const table = activeTable(this.#state)
+    if (!table) return null
+    const { width, borders, header, numbered } = table.node.attrs
+    return { width, borders, header, numbered, cellAlign: activeCellAlign(this.#state) }
   })
   /** Position du titre de la section courante, pour le plan. */
   readonly currentSection = $derived.by(() => {

@@ -216,6 +216,70 @@
       line-height: 0;
     }
     /* Vide laissé entre deux feuilles ; sa hauteur est calculée par la pagination. */
+    .table-figure {
+      margin: 20px 0;
+    }
+    .table-figure.ProseMirror-selectednode {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+    .table-figure figcaption {
+      margin: 0 0 8px;
+      text-align: center;
+    }
+    table {
+      width: var(--table-width);
+      margin: 0 auto;
+      border-collapse: collapse;
+      table-layout: fixed;
+    }
+    td {
+      position: relative;
+      padding: 4px 8px;
+      vertical-align: top;
+    }
+    td[data-align='center'] {
+      text-align: center;
+    }
+    td[data-align='right'] {
+      text-align: right;
+    }
+    [data-header='true'] tr:first-child td {
+      font-weight: bold;
+    }
+    [data-borders='rules'] table {
+      border-top: 1.5px solid;
+      border-bottom: 1.5px solid;
+    }
+    [data-borders='rules'][data-header='true'] tr:first-child {
+      border-bottom: 1px solid;
+    }
+    [data-borders='grid'] tr:not(.page-spacer) td {
+      border: 1px solid;
+    }
+    /* Repère à l'écran seulement : sans bordures, on ne verrait pas les cellules. */
+    [data-borders='rules'] tr:not(.page-spacer) td,
+    [data-borders='none'] tr:not(.page-spacer) td {
+      box-shadow: inset 0 0 0 0.5px rgb(0 0 0 / 14%);
+    }
+    td.selectedCell::after {
+      position: absolute;
+      inset: 0;
+      background: var(--accent);
+      content: '';
+      opacity: 0.15;
+      pointer-events: none;
+    }
+    .on-column-border,
+    .on-column-border td {
+      cursor: col-resize;
+    }
+    tr.page-spacer {
+      display: table-row;
+    }
+    tr.page-spacer td {
+      padding: 0;
+    }
     .page-spacer {
       display: block;
       user-select: none;

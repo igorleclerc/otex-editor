@@ -3,8 +3,9 @@
   import { setFigure } from '../editor/figure'
   import { joinPreviousFigure, leaveRow } from '../editor/figure-row'
   import { editor } from '../editor/editor.svelte'
-  import type { Align, FigureAlign } from '../editor/schema'
+  import type { Align, SideAlign } from '../editor/schema'
   import Select from './Select.svelte'
+  import TablePanel from './TablePanel.svelte'
 
   const styles: Record<BlockStyle, string> = {
     normal: 'Normal',
@@ -14,7 +15,7 @@
     quote: 'Citation',
   }
   const aligns: Record<Align, string> = { justify: 'Justifié', left: 'À gauche', center: 'Centré' }
-  const figureAligns: Record<FigureAlign, string> = { left: 'À gauche', center: 'Centré', right: 'À droite' }
+  const figureAligns: Record<SideAlign, string> = { left: 'À gauche', center: 'Centré', right: 'À droite' }
 
   /** Des images côte à côte se partagent la largeur du texte. */
   const maxWidth = $derived(Math.ceil(20 / (editor.figure?.columns ?? 1)) * 5)
@@ -72,6 +73,8 @@
       {/if}
       <p>La largeur se mesure par rapport au texte. La légende s'écrit sous l'image, dans la page.</p>
       <p class="more">Pour mettre des images côte à côte, faites glisser l'une sur la moitié gauche ou droite de l'autre.</p>
+    {:else if editor.table}
+      <TablePanel table={editor.table} />
     {:else}
       <h2>{editor.heading ? 'Titre' : 'Paragraphe'}</h2>
       <div class="field">
@@ -90,7 +93,7 @@
             label="Alignement"
             large
             options={Object.values(aligns)}
-            bind:value={() => aligns[editor.align ?? 'justify'], (label) => editor.run(setAlign(keyOf(aligns, label)))}
+            bind:value={() => aligns[editor.align === 'right' || !editor.align ? 'justify' : editor.align], (label) => editor.run(setAlign(keyOf(aligns, label)))}
           />
         </div>
       {/if}
@@ -127,51 +130,54 @@
     overflow-y: auto;
     font: var(--ui-label);
   }
-  h2 {
-    margin: 0;
-    font: var(--ui-heading);
-  }
-  .field {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-  }
-  .check {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-  }
-  .value {
-    display: flex;
-    justify-content: space-between;
-  }
-  .field input {
-    width: 100%;
-    accent-color: var(--accent);
-  }
-  .action {
-    height: var(--size-control-lg);
-    border: 1px solid var(--line);
-    background: var(--bg-raised);
-  }
-  .action:disabled {
-    color: var(--ink-muted);
-    opacity: 0.6;
-  }
-  .action:hover:not(:disabled) {
-    background: var(--bg-hover);
-  }
-  .check input {
-    accent-color: var(--accent);
-  }
-  p {
-    margin: 0;
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--line);
-    color: var(--ink-muted);
-  }
-  .more {
-    padding-top: 0;
-    border-top: 0;
+  /* Partagé avec les panneaux des autres éléments. */
+  .panel :global {
+    h2 {
+      margin: 0;
+      font: var(--ui-heading);
+    }
+    .field {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-2);
+    }
+    .check {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+    }
+    .value {
+      display: flex;
+      justify-content: space-between;
+    }
+    .field input {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+    .action {
+      height: var(--size-control-lg);
+      border: 1px solid var(--line);
+      background: var(--bg-raised);
+    }
+    .action:disabled {
+      color: var(--ink-muted);
+      opacity: 0.6;
+    }
+    .action:hover:not(:disabled) {
+      background: var(--bg-hover);
+    }
+    .check input {
+      accent-color: var(--accent);
+    }
+    p {
+      margin: 0;
+      padding-top: var(--space-4);
+      border-top: 1px solid var(--line);
+      color: var(--ink-muted);
+    }
+    .more {
+      padding-top: 0;
+      border-top: 0;
+    }
   }
 </style>

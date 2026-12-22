@@ -15,7 +15,6 @@
   import SmallCaps from '@lucide/svelte/icons/a-large-small'
   import Subscript from '@lucide/svelte/icons/subscript'
   import Superscript from '@lucide/svelte/icons/superscript'
-  import Table from '@lucide/svelte/icons/table'
   import BookMarked from '@lucide/svelte/icons/book-marked'
   import { setAlign, setFont, setFontSize, setStyle, toggleList, toggleQuote, type BlockStyle } from '../../editor/commands'
   import { editor } from '../../editor/editor.svelte'
@@ -26,6 +25,7 @@
   import Select from '../Select.svelte'
   import RibbonButton from './RibbonButton.svelte'
   import RibbonGroup from './RibbonGroup.svelte'
+  import TableButton from './TableButton.svelte'
 
   const icon = { size: 16, strokeWidth: 1.5 }
   const styles: { id: BlockStyle; label: string }[] = [
@@ -40,8 +40,8 @@
   const mark = (name: MarkName) => ({ pressed: editor.hasMark(name), onclick: () => editor.toggleMark(name) })
   const align = (value: Align) => ({
     pressed: (editor.figure?.align ?? editor.align) === value,
-    // Une image ne se justifie pas.
-    disabled: editor.figure ? value === 'justify' : editor.align === null,
+    // Une image ou une cellule ne se justifie pas.
+    disabled: editor.figure || editor.table?.cellAlign ? value === 'justify' : editor.align === null,
     onclick: () => editor.run(editor.figure && value !== 'justify' ? setFigure({ align: value }) : setAlign(value)),
   })
 </script>
@@ -121,7 +121,7 @@
 <RibbonGroup label="Insérer">
   <RibbonButton large label="Équation" icon={Sigma} />
   <RibbonButton large label="Image" icon={Image} onclick={editor.insertImages} />
-  <RibbonButton large label="Tableau" icon={Table} />
+  <TableButton />
   <RibbonButton large label="Citer" icon={BookMarked} />
 </RibbonGroup>
 

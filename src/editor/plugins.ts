@@ -13,6 +13,7 @@ import { figureRows } from './figure-row'
 import { getFigureNumbers, getOutline } from './outline'
 import { pagination, type Layout } from './pagination'
 import { schema } from './schema'
+import { breakCellLine, enterTable, nextCell, previousCell, tables } from './table'
 import { FONTS, isFont, lineHeightOf, PX_PER_PT } from './typography'
 
 const { nodes, marks } = schema
@@ -30,15 +31,19 @@ function numberDecorations(doc: Node) {
         'data-number': item.level === 1 ? `Chapitre ${item.number}` : item.number,
       }),
     )
-  const numbers = getFigureNumbers(doc)
+  const numbers = new Map(
+    (['figure', 'table_figure'] as const).flatMap((type) =>
+      [...getFigureNumbers(doc, type)].map(([pos, number]) => [pos, `${type === 'figure' ? 'Figure' : 'Tableau'} ${number}`]),
+    ),
+  )
   const captions: Decoration[] = []
   doc.descendants((node, pos) => {
-    if (node.type !== nodes.figure) return node.type === nodes.figure_row
+    if (node.type !== nodes.figure && node.type !== nodes.table_figure) return node.type === nodes.figure_row
     const caption = node.firstChild!
     const number = numbers.get(pos)
     captions.push(
       Decoration.node(pos + 1, pos + 1 + caption.nodeSize, {
-        ...(number && { 'data-number': `Figure ${number}` }),
+        ...(number && { 'data-number': number }),
         ...(!caption.childCount && { class: 'empty' }),
       }),
     )
@@ -47,7 +52,7 @@ function numberDecorations(doc: Node) {
   return DecorationSet.create(doc, [...headings, ...captions])
 }
 
-/** Affiche les numéros des titres et des figures sans les écrire dans le texte. */
+/** Affiche les numéros des titres, des figures et des tableaux sans les écrire dans le texte. */
 const numbering: Plugin<DecorationSet> = new Plugin({
   state: {
     init: (_, state) => numberDecorations(state.doc),
@@ -55,6 +60,15 @@ const numbering: Plugin<DecorationSet> = new Plugin({
   },
   props: {
     decorations: (state) => numbering.getState(state),
+  },
+})
+
+/** Garde de quoi écrire après une image ou un tableau placé, collé ou déposé à la fin du document. */
+const lastParagraph = new Plugin({
+  appendTransaction: (transactions, _, { doc, tr }) => {
+    const { figure, figure_row, table_figure, paragraph } = nodes
+    const isStuck = [figure, figure_row, table_figure].some((type) => type === doc.lastChild!.type)
+    return isStuck && transactions.some((change) => change.docChanged) ? tr.insert(doc.content.size, paragraph.create()) : null
   },
 })
 
@@ -88,10 +102,10 @@ export const createPlugins = (onLayout: (layout: Layout) => void, onError: (mess
     'Mod-Enter': insertPageBreak,
     Backspace: chainCommands(undoInputRule, deletePageBreakBefore, selectFigureFromCaption),
     Delete: stopAtCaptionEnd,
-    Enter: chainCommands(leaveCaption, splitListItem(nodes.list_item)),
+    Enter: chainCommands(enterTable, leaveCaption, breakCellLine, splitListItem(nodes.list_item)),
     'Shift-Enter': lineBreak,
-    Tab: sinkListItem(nodes.list_item),
-    'Shift-Tab': liftListItem(nodes.list_item),
+    Tab: chainCommands(nextCell, sinkListItem(nodes.list_item)),
+    'Shift-Tab': chainCommands(previousCell, liftListItem(nodes.list_item)),
   }),
   keymap(baseKeymap),
   history(),
@@ -99,6 +113,8 @@ export const createPlugins = (onLayout: (layout: Layout) => void, onError: (mess
   figureRows(),
   figures(onError),
   dropCursor({ color: 'var(--accent)', width: 2, class: 'drop-line' }),
+  tables(),
+  lastParagraph,
   documentStyle,
   pagination(onLayout),
-]
+].flat()

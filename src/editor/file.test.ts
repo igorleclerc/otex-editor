@@ -21,7 +21,7 @@ describe('fichiers .otex', () => {
     const file = (value: object) => JSON.stringify({ format: 'otex', version: 1, ...value })
     expect(() => parseDocument('\\documentclass{article}')).toThrow("n'est pas un document OTex")
     expect(() => parseDocument('null')).toThrow("n'est pas un document OTex")
-    expect(() => parseDocument(file({ version: 3 }))).toThrow('plus récente')
+    expect(() => parseDocument(file({ version: 4 }))).toThrow('plus récente')
     expect(() => parseDocument(file({}))).toThrow('abîmé')
     expect(() => parseDocument(file({ document: { type: 'paragraph' } }))).toThrow('abîmé')
     expect(() => parseDocument(file({ document: { type: 'doc', content: [] } }))).toThrow('abîmé')

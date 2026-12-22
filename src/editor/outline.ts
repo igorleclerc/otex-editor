@@ -32,9 +32,9 @@ export function getOutline(doc: Node): OutlineItem[] {
 
 /**
  * Numérote les figures comme LaTeX : « 2.1 » dans un chapitre, « 1 » avant le premier.
- * Les clés sont les positions des figures.
+ * Les clés sont les positions des figures. Les tableaux ont leur propre compteur.
  */
-export function getFigureNumbers(doc: Node): Map<number, string> {
+export function getFigureNumbers(doc: Node, type: 'figure' | 'table_figure' = 'figure'): Map<number, string> {
   const numbers = new Map<number, string>()
   let chapter = 0
   let count = 0
@@ -44,7 +44,7 @@ export function getFigureNumbers(doc: Node): Map<number, string> {
     if (node.type.name === 'heading' && node.attrs.level === 1) {
       chapter++
       count = 0
-    } else if (node.type.name === 'figure') {
+    } else if (node.type.name === type) {
       count++
       numbers.set(pos, chapter ? `${chapter}.${count}` : `${count}`)
     }
