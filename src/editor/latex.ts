@@ -5,7 +5,7 @@ import { isContentsTitle, type ListKind } from './outline'
 import { citationId, labelWidth, MISSING, NO_REFERENCES, URL_BREAKS, type References, type Span } from './references'
 import type { EquationAlign, SideAlign } from './schema'
 import { columnShares, isLongTable } from './table-layout'
-import { composeTitlePage, isCentered, LINE_HEIGHT, type Item, type TitlePage } from './title-page'
+import { composeTitlePage, isCentered, LABEL_WIDTH, LINE_HEIGHT, type Item, type TitlePage } from './title-page'
 import { FONTS, lineHeightOf, NOTE_SCALE, PX_PER_PT, type FontId } from './typography'
 
 const pt = (value: number) => `${Number(value.toFixed(2))}pt`
@@ -143,14 +143,28 @@ class LatexWriter {
   titlePage(page: TitlePage): string {
     const centered = isCentered(page)
     const side = (content: string) => `\\hbox to\\textwidth{${centered ? '\\hfil' : ''}${content}\\hfil}`
+    const accent = `\\color[HTML]{${page.color}}`
+    const drawAll = (items: Item[]): string => items.map((item) => `\\nointerlineskip${draw(item)}`).join('\n')
     const draw = (item: Item): string => {
       switch (item.type) {
+        case 'band': {
+          const box = '\\otexformula'
+          const background = `\\rlap{\\hskip-25mm${accent}\\vrule width\\paperwidth height\\ht${box} depth\\dp${box}}`
+          return `\\vskip-25mm\\setbox${box}\\vbox{${drawAll(item.items)}}\\hbox{${background}\\box${box}}`
+        }
+        case 'strip':
+          return `\\hbox{\\smash{\\rlap{\\hskip-25mm${accent}\\vrule width${px(item.width)} height25mm depth\\dimexpr\\paperheight-25mm\\relax}}}`
+        case 'row': {
+          const cell = (width: number, text: string) =>
+            `\\vtop{\\hsize${px((columnWidth(1) * width) / 100)}\\raggedright${fontSize(item.size, LINE_HEIGHT)}{}\\strut ${text}\\strut\\par}`
+          return `\\hbox{${cell(LABEL_WIDTH, `\\textbf{${escapeLatex(item.label)}}`)}${cell(100 - LABEL_WIDTH, escapeLatex(item.value))}}`
+        }
         case 'space':
           return `\\vskip${px(item.height)}`
         case 'fill':
           return `\\vskip0pt plus${item.share}fil`
         case 'rule':
-          return side(`\\vrule width${px((columnWidth(1) * item.width) / 100)} height${px(item.thickness)}`)
+          return side(`{${accent}\\vrule width${px((columnWidth(1) * item.width) / 100)} height${px(item.thickness)}}`)
         case 'logos': {
           const logos = item.logos.map(
             ({ src, width, height }) =>
@@ -162,13 +176,13 @@ class LatexWriter {
         }
         case 'text': {
           const style = `${item.bold ? '\\bfseries' : ''}${item.italic ? '\\itshape' : ''}`
-          const align = centered ? '\\centering' : '\\raggedright'
-          return `{${align}${fontSize(item.size, LINE_HEIGHT)}${style}{}\\strut ${escapeLatex(item.text)}\\strut\\par}`
+          const align = item.justify ? '' : centered ? '\\centering' : '\\raggedright'
+          const ink = item.ink ? `\\leavevmode${item.ink === 'white' ? '\\color{white}' : accent}` : ''
+          return `{${align}${fontSize(item.size, LINE_HEIGHT)}${style}{}${ink}\\strut ${escapeLatex(item.text)}\\strut\\par}`
         }
       }
     }
-    const items = composeTitlePage(page).map((item) => `\\nointerlineskip${draw(item)}`)
-    return `\\thispagestyle{empty}\\vbox to\\textheight{\\parskip0pt\\hyphenpenalty10000\n${items.join('\n')}}\\newpage`
+    return `\\thispagestyle{empty}\\vbox to\\textheight{\\parskip0pt\\hyphenpenalty10000\n${drawAll(composeTitlePage(page))}}\\newpage`
   }
 
   #citation({ attrs: { items } }: Node): Span[] {

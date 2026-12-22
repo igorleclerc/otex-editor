@@ -2,12 +2,15 @@ import { describe, expect, it } from 'vitest'
 import { parseDocument, serializeDocument } from './file'
 import { toLatex } from './latex'
 import { schema } from './schema'
-import { cleanTitlePage, composeTitlePage, KINDS, LAYOUTS, newTitlePage, type TitlePage, type TitlePageLayout } from './title-page'
+import { cleanTitlePage, composeTitlePage, KIND_GROUPS, KINDS, LAYOUTS, newTitlePage, type Item, type TitlePage, type TitlePageLayout } from './title-page'
 
 const logo = { src: 'data:image/png;base64,iVBORw0KGgo=', pixelWidth: 400, pixelHeight: 100 }
 const page = (changes: Partial<TitlePage> = {}): TitlePage => ({ ...newTitlePage(new Date(2027, 0, 5)), ...changes })
-const texts = (value: TitlePage, samples = false) =>
-  composeTitlePage(value, samples).flatMap((item) => (item.type === 'text' ? [item.text] : []))
+const textsOf = (items: Item[]): string[] =>
+  items.flatMap((item) =>
+    item.type === 'text' ? [item.text] : item.type === 'row' ? [item.label, item.value] : item.type === 'band' ? textsOf(item.items) : [],
+  )
+const texts = (value: TitlePage, samples = false) => textsOf(composeTitlePage(value, samples))
 const documentWith = (titlePage: TitlePage | null) => schema.node('doc', { titlePage }, schema.node('paragraph', null, schema.text('Texte')))
 
 describe('page de garde', () => {
@@ -20,7 +23,7 @@ describe('page de garde', () => {
     expect(texts(page({ kind: 'thesis', fields: { title: 'T', supervisor: ' ' } }))).toEqual(['T'])
     expect(texts(page({ kind: 'thesis', fields: { title: 'T', author: 'A', supervisor: 'S' } }))).toEqual([
       'T',
-      'Mémoire présenté par',
+      'Présenté par',
       'A',
       'Sous la direction de S',
     ])
@@ -33,6 +36,10 @@ describe('page de garde', () => {
         for (const { example } of KINDS[kind].fields) expect(shown).toContain(`[${example}]`)
       }
     }
+  })
+
+  it('range chaque type dans un groupe', () => {
+    expect(new Set(KIND_GROUPS.flatMap(([, kinds]) => kinds))).toEqual(new Set(Object.keys(KINDS)))
   })
 
   it('ne garde que les champs du type choisi', () => {
@@ -49,6 +56,7 @@ describe('page de garde', () => {
       ['"title": "T"', '"title": 3'],
       ['"title": "T"', '"autre": "T"'],
       ['data:image/png', 'https://exemple.fr/png'],
+      ['"color": "1F3A5F"', '"color": "red}"'],
       ['"logoHeight": 70', '"logoHeight": 9000'],
     ]) {
       expect(json).toContain(from)

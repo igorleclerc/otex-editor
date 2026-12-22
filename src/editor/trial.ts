@@ -63,7 +63,8 @@ const table = (borders: TableBorders) => {
 
 const titlePage: TitlePage = {
   kind: 'thesis',
-  layout: 'classic',
+  layout: 'banner',
+  color: '1F3A5F',
   fields: { title: 'Titre', subtitle: 'Sous-titre', author: 'Nom', institution: 'École' },
   logos: (['png', 'jpeg'] as const).map((type) => ({
     src: `data:image/${type};base64,${PIXEL[type]}`,

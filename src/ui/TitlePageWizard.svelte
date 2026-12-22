@@ -8,9 +8,12 @@
   import { editor } from '../editor/editor.svelte'
   import { pickImages, readImage } from '../editor/image'
   import {
+    COLORS,
+    KIND_GROUPS,
     KINDS,
     LAYOUTS,
     LOGO_HEIGHTS,
+    LONGEST,
     MAX_LOGOS,
     type FieldName,
     type TitlePageLayout,
@@ -109,15 +112,37 @@
           {#if wizard.step === 0}
             <fieldset>
               <legend>Type de document</legend>
-              <div class="kinds">
-                {#each Object.entries(KINDS) as [kind, { label, description }] (kind)}
-                  <label class="choice">
-                    <input type="radio" name="kind" value={kind} bind:group={draft.kind} />
-                    <span>
-                      <strong>{label}</strong>
-                      <small>{description}</small>
-                    </span>
-                  </label>
+              {#each KIND_GROUPS as [group, kinds] (group)}
+                <div class="group" role="group" aria-label={group}>
+                  <span>{group}</span>
+                  {#each kinds as kind (kind)}
+                    <label class="choice">
+                      <input
+                        type="radio"
+                        name="kind"
+                        value={kind}
+                        bind:group={draft.kind}
+                        onchange={() => (draft.layout = KINDS[kind].layout)}
+                      />
+                      {KINDS[kind].label}
+                    </label>
+                  {/each}
+                </div>
+              {/each}
+            </fieldset>
+            <fieldset>
+              <legend>Couleur</legend>
+              <div class="colors">
+                {#each Object.entries(COLORS) as [color, label] (color)}
+                  <input
+                    type="radio"
+                    name="color"
+                    value={color}
+                    aria-label={label}
+                    title={label}
+                    style:--swatch="#{color}"
+                    bind:group={draft.color}
+                  />
                 {/each}
               </div>
             </fieldset>
@@ -127,7 +152,7 @@
                 {#each Object.entries(LAYOUTS) as [layout, label] (layout)}
                   <label class="choice layout">
                     <span class="thumbnail" aria-hidden="true">
-                      <TitlePageView page={{ ...draft, layout: layout as TitlePageLayout }} {font} samples width={112} />
+                      <TitlePageView page={{ ...draft, layout: layout as TitlePageLayout }} {font} samples width={70} />
                     </span>
                     <span class="name">
                       <input type="radio" name="layout" value={layout} bind:group={draft.layout} />
@@ -139,18 +164,29 @@
             </fieldset>
           {:else if wizard.step === 1}
             <div class="fields">
-              {#each fields as { name, label, example, half } (name)}
+              {#each fields as { name, label, example, half, long } (name)}
                 <label class={{ half }}>
                   {label}
-                  <input
-                    type="text"
-                    {name}
-                    placeholder={example}
-                    maxlength="500"
-                    autocomplete="off"
-                    spellcheck="false"
-                    bind:value={() => draft.fields[name] ?? '', (value) => (draft.fields[name] = value)}
-                  />
+                  {#if long}
+                    <textarea
+                      {name}
+                      placeholder={example}
+                      maxlength={LONGEST}
+                      rows="5"
+                      spellcheck="false"
+                      bind:value={() => draft.fields[name] ?? '', (value) => (draft.fields[name] = value)}
+                    ></textarea>
+                  {:else}
+                    <input
+                      type="text"
+                      {name}
+                      placeholder={example}
+                      maxlength="300"
+                      autocomplete="off"
+                      spellcheck="false"
+                      bind:value={() => draft.fields[name] ?? '', (value) => (draft.fields[name] = value)}
+                    />
+                  {/if}
                 </label>
               {/each}
             </div>
@@ -232,9 +268,9 @@
 
 <style>
   dialog {
-    width: 960px;
+    width: 1000px;
     max-width: calc(100vw - 32px);
-    height: 560px;
+    height: 720px;
     max-height: calc(100vh - 32px);
     padding: 0;
     overflow: hidden;
@@ -334,16 +370,42 @@
   input[type='radio'] {
     accent-color: var(--accent);
   }
-  .kinds {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+  .group {
+    display: flex;
     gap: var(--space-3);
+    align-items: center;
+    margin-bottom: var(--space-3);
+  }
+  .group > span {
+    flex: none;
+    width: 64px;
+    color: var(--ink-muted);
+  }
+  .colors {
+    display: flex;
+    gap: var(--space-4);
+    padding: 2px;
+  }
+  .colors input {
+    width: 22px;
+    height: 22px;
+    appearance: none;
+    border: 2px solid var(--bg-raised);
+    border-radius: 50%;
+    background: var(--swatch);
+    box-shadow: 0 0 0 1px var(--line-strong);
+  }
+  .colors input:checked {
+    box-shadow: 0 0 0 2px var(--accent);
+  }
+  .colors input:focus-visible {
+    outline-offset: 3px;
   }
   .choice {
     display: flex;
     gap: var(--space-3);
-    align-items: flex-start;
-    padding: var(--space-3) 10px;
+    align-items: center;
+    padding: 6px 8px;
     border: 1px solid var(--line);
     border-radius: var(--radius-md);
   }
@@ -354,23 +416,14 @@
     border-color: var(--accent);
     background: var(--accent-soft);
   }
-  .choice strong,
-  .choice small {
-    display: block;
-    font-weight: 600;
-  }
-  .choice small {
-    margin-top: 2px;
-    color: var(--ink-muted);
-    font-size: 11px;
-    font-weight: 400;
-  }
   .layouts {
-    display: flex;
-    gap: var(--space-4);
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--space-3);
   }
   .layout {
     flex-direction: column;
+    padding: var(--space-3);
   }
   .thumbnail {
     border: 1px solid var(--line);
@@ -396,12 +449,20 @@
   }
   .fields input {
     height: var(--size-control-lg);
+  }
+  .fields :is(input, textarea) {
     padding: 0 var(--space-3);
     border: 1px solid var(--line-strong);
     border-radius: var(--radius-md);
     background: var(--bg-raised);
     user-select: text;
     -webkit-user-select: text;
+  }
+  .fields textarea {
+    padding: var(--space-3);
+    color: inherit;
+    font: inherit;
+    resize: none;
   }
   .hint {
     margin: 0;
