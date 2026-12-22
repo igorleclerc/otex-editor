@@ -6,7 +6,7 @@
   import { ui } from '../state/ui.svelte'
   import { findCommands } from './find-commands'
   import { commands } from './menus'
-  import { keys } from './platform'
+  import Shortcut from './Shortcut.svelte'
 
   let text = $state('')
   let isOpen = $state(false)
@@ -60,7 +60,7 @@
       onblur={leave}
       {onkeydown}
     />
-    <span aria-hidden="true">{keys('Ctrl+K')}</span>
+    <span aria-hidden="true"><Shortcut keys="Ctrl+K" /></span>
   </label>
   {#if isListOpen}
     <!-- L'appui ne doit pas prendre le clavier au champ, qui fermerait la liste avant le clic. -->
@@ -80,7 +80,7 @@
         >
           {command.label}
           <span>{command.menu}</span>
-          <kbd>{keys(command.shortcut ?? '')}</kbd>
+          {#if command.shortcut}<i><Shortcut keys={command.shortcut} /></i>{/if}
         </button>
       {:else}
         <p>Aucune commande ne porte ce nom.</p>
@@ -155,10 +155,9 @@
   button span {
     color: var(--ink-muted);
   }
-  kbd {
+  i {
     margin-left: auto;
-    color: var(--ink-muted);
-    font: inherit;
+    font-style: normal;
   }
   p {
     margin: 0;

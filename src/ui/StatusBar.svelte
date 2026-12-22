@@ -5,7 +5,7 @@
   import Plus from '@lucide/svelte/icons/plus'
   import { zoom } from '../state/zoom.svelte'
   import IconButton from './IconButton.svelte'
-  import { keys } from './platform'
+  import { withKeys } from './platform'
   import PdfStatus from './PdfStatus.svelte'
 
   const icon = { size: 14, strokeWidth: 1.5 }
@@ -21,7 +21,7 @@
   </div>
   <div class="zoom" role="group" aria-label="Zoom">
     <IconButton label="Zoom arrière (Ctrl+-)" disabled={!zoom.canZoomOut} onclick={zoom.out}><Minus {...icon} /></IconButton>
-    <button type="button" title={keys('Revenir à 100 % (Ctrl+0)')} onclick={zoom.reset}>{zoom.value} %</button>
+    <button type="button" title={withKeys('Revenir à 100 % (Ctrl+0)')} onclick={zoom.reset}>{zoom.value} %</button>
     <IconButton label="Zoom avant (Ctrl++)" disabled={!zoom.canZoomIn} onclick={zoom.in}><Plus {...icon} /></IconButton>
   </div>
 </footer>

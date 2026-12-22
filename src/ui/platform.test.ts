@@ -1,15 +1,23 @@
 import { expect, test } from 'vitest'
-import { keys } from './platform'
+import { keysOf, withKeys } from './platform'
 
-test('écrit les raccourcis comme sur Mac', () => {
-  expect(keys('Ctrl+Maj+S', true)).toBe('⇧⌘S')
-  expect(keys('Ctrl+Alt+F', true)).toBe('⌥⌘F')
-  expect(keys('Zoom avant (Ctrl++)', true)).toBe('Zoom avant (⌘+)')
-  expect(keys('Maj+F3', true)).toBe('⇧F3')
-  expect(keys('Ctrl+H', true)).toBe('⇧⌘H')
-  expect(keys('Rétablir (Ctrl+Y)', true)).toBe('Rétablir (⇧⌘Z)')
+test('sépare les touches', () => {
+  expect(keysOf('Ctrl+Maj+S', false)).toEqual(['Ctrl', 'Maj', 'S'])
+  expect(keysOf('Ctrl++', false)).toEqual(['Ctrl', '+'])
+  expect(keysOf('Ctrl+-', false)).toEqual(['Ctrl', '-'])
+  expect(keysOf('F3', false)).toEqual(['F3'])
 })
 
-test('ne change rien ailleurs', () => {
-  expect(keys('Ctrl+Maj+S', false)).toBe('Ctrl+Maj+S')
+test('emploie les touches du Mac, dans son ordre', () => {
+  expect(keysOf('Ctrl+Maj+S', true)).toEqual(['⇧', '⌘', 'S'])
+  expect(keysOf('Ctrl+Alt+F', true)).toEqual(['⌥', '⌘', 'F'])
+  expect(keysOf('Ctrl+Entrée', true)).toEqual(['⌘', '↩'])
+  expect(keysOf('Ctrl+H', true)).toEqual(['⇧', '⌘', 'H'])
+  expect(keysOf('F3', true)).toEqual(['F3'])
+})
+
+test('réécrit les raccourcis dans un texte', () => {
+  expect(withKeys('Zoom avant (Ctrl++)', true)).toBe('Zoom avant (⌘+)')
+  expect(withKeys('Rétablir (Ctrl+Y)', true)).toBe('Rétablir (⇧⌘Z)')
+  expect(withKeys('Gras (Ctrl+B)', false)).toBe('Gras (Ctrl+B)')
 })

@@ -2,6 +2,7 @@
   import X from '@lucide/svelte/icons/x'
   import { dialog } from '../state/dialog.svelte'
   import IconButton from './IconButton.svelte'
+  import Shortcut from './Shortcut.svelte'
 
   const question = $derived(dialog.current)
 </script>
@@ -29,7 +30,7 @@
     {#if question.rows}
       <dl>
         {#each question.rows as [name, value] (name)}
-          <div><dt>{name}</dt><dd>{value}</dd></div>
+          <div><dt>{name}</dt><dd>{#if question.areShortcuts}<Shortcut keys={value} />{:else}{value}{/if}</dd></div>
         {/each}
       </dl>
     {/if}
