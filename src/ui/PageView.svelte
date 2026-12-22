@@ -203,6 +203,10 @@
       margin: 0 0 12px;
       padding-left: 28px;
     }
+    /* ProseMirror en fait un repère de placement ; les notes doivent se placer par rapport à la page. */
+    li {
+      position: static;
+    }
     li > p {
       margin-bottom: 4px;
     }
@@ -267,6 +271,59 @@
       border-radius: var(--radius-sm);
       outline: 2px solid var(--accent);
       outline-offset: 1px;
+    }
+    .ProseMirror {
+      counter-reset: footnote;
+    }
+    .footnote {
+      counter-increment: footnote;
+    }
+    .footnote-mark {
+      cursor: pointer;
+    }
+    .footnote-mark::before {
+      font-weight: 400;
+      font-size: 0.7em;
+      line-height: 0;
+      vertical-align: super;
+      content: counter(footnote);
+    }
+    .footnote.ProseMirror-selectednode {
+      outline: none;
+    }
+    .footnote.ProseMirror-selectednode .footnote-mark {
+      border-radius: var(--radius-sm);
+      outline: 2px solid var(--accent);
+    }
+    /* La pagination règle la hauteur où se place la note, en bas de la feuille. */
+    .footnote-body {
+      position: absolute;
+      left: var(--page-margin);
+      width: calc(var(--page-width) - 2 * var(--page-margin));
+      padding-left: 22px;
+      font-weight: 400;
+      font-style: normal;
+      font-variant-caps: normal;
+      font-size: var(--note-size);
+      line-height: 1.3;
+      text-align: justify;
+      cursor: text;
+    }
+    .footnote-body::before {
+      position: absolute;
+      left: 0;
+      content: counter(footnote) '.';
+    }
+    .footnote-body.first::after {
+      position: absolute;
+      top: -7px;
+      left: 0;
+      width: 40%;
+      border-top: 1px solid;
+      content: '';
+    }
+    .footnote-body.empty {
+      min-height: 1.3em;
     }
     /* Vide laissé entre deux feuilles ; sa hauteur est calculée par la pagination. */
     .table-figure {

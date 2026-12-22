@@ -53,18 +53,76 @@ function outermostStart(doc: Node, pos: number) {
   return $pos.pos
 }
 
-/** Première position du bloc dont la ligne dépasse `limit`, ou `null`. */
-function firstOverflow(view: EditorView, node: Node, pos: number, limit: number) {
-  const overflows = (at: number) => view.coordsAtPos(at, 1).bottom > limit + EPSILON
-  let low = pos + 1
-  let high = pos + 1 + node.content.size
-  if (!overflows(high)) return null
-  while (low < high) {
-    const middle = (low + high) >> 1
-    if (overflows(middle)) high = middle
-    else low = middle + 1
+/** Le texte du bloc, avec un signe pour chaque position : les éléments qui n'en sont pas comptent aussi. */
+const flatText = (node: Node) =>
+  node.children
+    .map((child) => child.text ?? (child.type.name === 'footnote' ? '\ufffc'.repeat(child.nodeSize) : '\n'))
+    .join('')
+
+/** Coordonnées d'une position dans la phrase. Le texte d'une note, lui, est en bas de la feuille : on prend son appel. */
+function lineAt(view: EditorView, pos: number) {
+  const { parent, depth } = view.state.doc.resolve(pos)
+  return view.coordsAtPos(parent.type.name === 'footnote' ? view.state.doc.resolve(pos).before(depth) : pos, 1)
+}
+
+/** Première position de la ligne qui dépasse la limite, ou `null`. `limitAt` donne la limite selon les notes déjà appelées. */
+function firstOverflow(view: EditorView, node: Node, pos: number, limitAt: (pos: number) => number) {
+  const first = (matches: (at: number) => boolean) => {
+    let low = pos + 1
+    let high = pos + 1 + node.content.size
+    if (!matches(high)) return null
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (matches(middle)) high = middle
+      else low = middle + 1
+    }
+    return low
   }
-  return low
+  const overflow = first((at) => lineAt(view, at).bottom > limitAt(at) + EPSILON)
+  if (overflow === null) return null
+  // Une note appelée au milieu d'une ligne fait passer toute la ligne.
+  const { bottom } = lineAt(view, overflow)
+  return first((at) => lineAt(view, at).bottom > bottom - EPSILON)
+}
+
+interface Note {
+  pos: number
+  body: HTMLElement
+  height: number
+}
+
+/** Place occupée au-dessus des notes d'une page, avec leur filet. */
+const NOTES_GAP = 16
+/** Espace entre deux notes. */
+const NOTE_SPACING = 3
+
+function findNotes(view: EditorView): Note[] {
+  const notes: Note[] = []
+  view.state.doc.descendants((node, pos) => {
+    if (node.type.name !== 'footnote') return
+    const body = (view.nodeDOM(pos) as HTMLElement).querySelector<HTMLElement>('.footnote-body')!
+    notes.push({ pos, body, height: body.offsetHeight })
+    return false
+  })
+  return notes
+}
+
+const heightOf = (notes: Note[]) =>
+  notes.length ? NOTES_GAP + notes.reduce((sum, note) => sum + note.height + NOTE_SPACING, 0) : 0
+
+/** Empile les notes en bas de la feuille où se trouve leur appel. */
+function placeNotes(view: EditorView) {
+  const starts = key.getState(view.state)!.find().map((spacer) => spacer.from)
+  const pages: Note[][] = []
+  for (const note of findNotes(view)) (pages[starts.filter((start) => start <= note.pos).length] ??= []).push(note)
+  pages.forEach((notes, page) => {
+    let top = page * (PAGE.height + PAGE.gap) + PAGE.height - PAGE.margin - heightOf(notes) + NOTES_GAP
+    notes.forEach(({ body, height }, i) => {
+      body.style.top = `${top}px`
+      body.classList.toggle('first', i === 0)
+      top += height + NOTE_SPACING
+    })
+  })
 }
 
 /** Calcule où couper le document. À appeler quand les espaces entre pages sont masqués. */
@@ -72,12 +130,18 @@ function findBreaks(view: EditorView): Break[] {
   const { doc } = view.state
   const breaks: Break[] = []
   let pageTop = view.dom.getBoundingClientRect().top + PAGE.margin
+  let pageStart = 0
+  const notes = findNotes(view)
+  /** Bas de la zone de texte, si la page va de son début jusqu'à cette position. */
+  const limitAt = (pos: number) =>
+    pageTop + CONTENT_HEIGHT - heightOf(notes.filter((note) => note.pos >= pageStart && note.pos < pos))
   let forced = false
   /** Premier titre d'une suite de titres : il doit rester avec le texte qui suit. */
   let titles: { pos: number; top: number } | null = null
 
   const startPage = (pos: number, top: number, inline = false) => {
-    breaks.push({ pos: inline ? pos : outermostStart(doc, pos), inline })
+    pageStart = inline ? pos : outermostStart(doc, pos)
+    breaks.push({ pos: pageStart, inline })
     pageTop = top
   }
 
@@ -98,28 +162,31 @@ function findBreaks(view: EditorView): Break[] {
       startPage(pos, top)
       forced = false
     }
-    while (bottom > pageTop + CONTENT_HEIGHT + EPSILON) {
+    const end = pos + node.nodeSize
+    while (bottom > limitAt(end) + EPSILON) {
       if (isFigure) {
         // Une image ne se coupe pas : elle passe en entière à la page suivante, avec son titre.
         const start = titles && titles.top > pageTop + EPSILON ? titles : { pos, top }
         if (node.type.name === 'table_figure' && isLongTable(node.lastChild!)) {
           // Il suffit que la légende, l'en-tête et une ligne tiennent sur la feuille.
           const second = dom.querySelectorAll('tr')[1]
-          if (second.getBoundingClientRect().bottom <= pageTop + CONTENT_HEIGHT + EPSILON) break
+          if (second.getBoundingClientRect().bottom <= limitAt(pos) + EPSILON) break
         }
         if (start.top <= pageTop + EPSILON) break
         startPage(start.pos, start.top)
         continue
       }
-      const overflow = isTitle ? pos + 1 : firstOverflow(view, node, pos, pageTop + CONTENT_HEIGHT)
+      const overflow = isTitle ? pos + 1 : firstOverflow(view, node, pos, limitAt)
       if (overflow === null) break
       // Coupe au début du mot : c'est là que le navigateur passe à la ligne.
-      const before = node.textBetween(0, overflow - pos - 1, '\n', '\n')
+      const before = flatText(node).slice(0, overflow - pos - 1)
       const wordStart = pos + 1 + before.search(/[^\s-]*$/)
-      const isFirstLine = view.coordsAtPos(wordStart, 1).bottom <= view.coordsAtPos(pos + 1, 1).bottom + EPSILON
+      const isFirstLine = lineAt(view, wordStart).bottom <= lineAt(view, pos + 1).bottom + EPSILON
+      // Une note plus haute que la place restante ne tiendra pas mieux sur la page suivante.
+      if (wordStart <= pageStart) break
 
       if (!isTitle && !isFirstLine) {
-        startPage(wordStart, view.coordsAtPos(overflow, 1).top, true)
+        startPage(wordStart, lineAt(view, overflow).top, true)
       } else if (titles && titles.top > pageTop + EPSILON) {
         startPage(titles.pos, titles.top)
       } else if (top > pageTop + EPSILON) {
@@ -137,9 +204,10 @@ function findBreaks(view: EditorView): Break[] {
         const line = view.nodeDOM(at)
         if (!(line instanceof HTMLElement)) return
         const rect = line.getBoundingClientRect()
-        if (rect.bottom <= pageTop + CONTENT_HEIGHT + EPSILON || rect.top <= pageTop + EPSILON || offset === 0) return
+        if (rect.bottom <= limitAt(at) + EPSILON || rect.top <= pageTop + EPSILON || offset === 0) return
         breaks.push({ pos: at, inline: false, columns: row.childCount })
         pageTop = rect.top
+        pageStart = at
       })
     }
     titles = isTitle ? (titles ?? { pos, top }) : null
@@ -208,6 +276,7 @@ export function pagination(onLayout: (layout: Layout) => void) {
           view.dispatch(view.state.tr.setMeta(key, breaks).setMeta('addToHistory', false))
         }
         sizeSpacers(view)
+        placeNotes(view)
         if (scroller) scroller.scrollTop = scrollTop
         if (follow) view.dispatch(view.state.tr.scrollIntoView().setMeta('addToHistory', false))
         follow = false

@@ -11,6 +11,8 @@
   import RefreshCw from '@lucide/svelte/icons/refresh-cw'
   import ScanSearch from '@lucide/svelte/icons/scan-search'
   import Table from '@lucide/svelte/icons/table'
+  import { editor } from '../../editor/editor.svelte'
+  import { insertFootnote, nextFootnote } from '../../editor/footnote'
   import Select from '../Select.svelte'
   import RibbonButton from './RibbonButton.svelte'
   import RibbonGroup from './RibbonGroup.svelte'
@@ -46,9 +48,9 @@
 </RibbonGroup>
 
 <RibbonGroup label="Notes">
-  <RibbonButton large label="Note de bas de page" icon={Note} />
+  <RibbonButton large label="Note de bas de page" icon={Note} onclick={() => editor.run(insertFootnote)} />
   <div class="col">
     <RibbonButton label="Note de fin" icon={NotebookText} />
-    <RibbonButton label="Note suivante" icon={ArrowDown} />
+    <RibbonButton label="Note suivante" icon={ArrowDown} onclick={() => editor.run(nextFootnote)} />
   </div>
 </RibbonGroup>

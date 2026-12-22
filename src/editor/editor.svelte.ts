@@ -9,6 +9,7 @@ import { equationEditor } from '../state/equation.svelte'
 import { activeAlign, activeFont, activeFontSize, activeList, activeStyle, isMarkActive } from './commands'
 import { activeEquation, placeEquation, type EquationDraft } from './equation'
 import { activeFigure, insertImageFiles, setFigure } from './figure'
+import { activeFootnote, findClicksInNotes } from './footnote'
 import { columnsAt } from './figure-row'
 import { readImage } from './image'
 import { countWords, getNumbers, getOutline } from './outline'
@@ -124,6 +125,8 @@ class Editor {
     const { align, numbered } = equation.node.attrs
     return { display: equation.node.type.name === 'equation', align, numbered }
   })
+  /** Le curseur est dans une note de bas de page. */
+  readonly inFootnote = $derived(!!activeFootnote(this.#state))
   /** Position du titre de la section courante, pour le plan. */
   readonly currentSection = $derived.by(() => {
     const { from } = this.#state.selection
@@ -140,6 +143,7 @@ class Editor {
         view.updateState(this.#state)
       },
     })
+    findClicksInNotes(view)
     this.#view = view
     return () => {
       view.destroy()

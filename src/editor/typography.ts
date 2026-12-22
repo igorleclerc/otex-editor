@@ -49,3 +49,6 @@ export const fontByLabel = (label: string): FontId =>
 
 /** Rapport entre la hauteur de ligne et la taille du texte. L'interligne simple de LaTeX vaut 1,2. */
 export const lineHeightOf = (lineSpacing: number) => (lineSpacing === 1 ? 1.2 : lineSpacing)
+
+/** Taille des notes de bas de page par rapport au texte. */
+export const NOTE_SCALE = 0.85

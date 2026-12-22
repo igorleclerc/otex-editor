@@ -9,6 +9,10 @@ export interface OutlineItem {
   number: string
 }
 
+/** Le texte d'un titre ou d'un paragraphe, sans celui de ses notes de bas de page. */
+const textWithoutNotes = (node: Node) =>
+  node.children.map((child) => (child.type.name === 'footnote' ? '' : child.textContent)).join('')
+
 /**
  * Liste les titres et calcule leurs numéros comme le fera LaTeX : un titre non numéroté
  * n'avance pas le compteur et ne remet pas à zéro celui de ses sous-titres.
@@ -25,7 +29,7 @@ export function getOutline(doc: Node): OutlineItem[] {
       counters.fill(0, level)
       number = counters.slice(0, level).join('.')
     }
-    items.push({ pos, level, title: node.textContent, number })
+    items.push({ pos, level, title: textWithoutNotes(node), number })
   })
   return items
 }
@@ -55,6 +59,12 @@ export function getNumbers(doc: Node, type: 'figure' | 'table_figure' | 'equatio
 
 /** Compte les mots comme un traitement de texte : « l'équation » compte pour un seul mot. */
 export function countWords(doc: Node): number {
-  const text = doc.textBetween(0, doc.content.size, ' ', ' ')
-  return text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length
+  let words = 0
+  doc.descendants((node) => {
+    if (!node.inlineContent) return
+    // Une note se compte à part : son appel touche le mot qui le précède.
+    const text = node.children.map((child) => child.text ?? (child.type.name === 'footnote' ? '' : ' ')).join('')
+    words += text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length
+  })
+  return words
 }

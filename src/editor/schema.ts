@@ -141,7 +141,7 @@ const nodes = {
     },
   },
   paragraph: {
-    content: 'inline*',
+    content: '(inline | footnote)*',
     group: 'block',
     attrs: { align },
     parseDOM: [{ tag: 'p', getAttrs: (dom) => ({ align: parseAlign(dom) }) }],
@@ -149,7 +149,7 @@ const nodes = {
   },
   /** Titre 1 = chapitre, Titre 2 = section, Titre 3 = sous-section. */
   heading: {
-    content: 'inline*',
+    content: '(inline | footnote)*',
     group: 'block',
     defining: true,
     attrs: { level: { default: 1, validate: 'number' }, numbered: { default: true, validate: 'boolean' } },
@@ -196,6 +196,17 @@ const nodes = {
     leafText: (node) => node.attrs.latex,
     parseDOM: [{ tag: 'span[data-latex]', getAttrs: parseEquation }],
     toDOM: ({ attrs: { latex } }): DOMOutputSpec => ['span', { 'data-latex': latex }, latex],
+  },
+  /**
+   * Une note de bas de page, placée dans la phrase à l'endroit de son appel. Elle n'est pas du groupe
+   * `inline` : LaTeX n'accepte pas de note dans une légende, un tableau ou une autre note.
+   */
+  footnote: {
+    inline: true,
+    content: 'inline*',
+    isolating: true,
+    parseDOM: [{ tag: 'span[data-footnote]' }],
+    toDOM: (): DOMOutputSpec => ['span', { 'data-footnote': '' }, 0],
   },
   /** Une image et sa légende. L'image est dans le document : le fichier `.otex` se suffit à lui-même. */
   figure: {

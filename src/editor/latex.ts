@@ -2,7 +2,7 @@ import type { Mark, Node } from 'prosemirror-model'
 import { columnWidth, figureSize, IMAGE_SOURCE } from './image'
 import type { EquationAlign, SideAlign } from './schema'
 import { columnShares, isLongTable } from './table-layout'
-import { FONTS, lineHeightOf, PX_PER_PT, type FontId } from './typography'
+import { FONTS, lineHeightOf, NOTE_SCALE, PX_PER_PT, type FontId } from './typography'
 
 const pt = (value: number) => `${Number(value.toFixed(2))}pt`
 const px = (value: number) => pt(value / PX_PER_PT)
@@ -104,6 +104,8 @@ class LatexWriter {
     let result = ''
     node.forEach((child) => {
       if (child.type.name === 'hard_break') result += lineBreak
+      // La mise en forme de la phrase s'arrête à l'appel : une note a la sienne.
+      else if (child.type.name === 'footnote') result += `\\footnote{${this.#inline(child, '\\leavevmode\\\\{}')}}`
       else
         result += innermostFirst(child.marks).reduce(
           (text, mark) => MARKS[mark.type.name](text, mark, this.#lineHeight),
@@ -118,6 +120,7 @@ class LatexWriter {
     return node.children
       .map((child) => {
         if (child.isText) return escapeLatex(child.text!)
+        if (child.type.name === 'footnote') return ''
         const latex = child.attrs.latex
         return latex ? `\\texorpdfstring{$${latex}$}{${escapeLatex(latex)}}` : ' '
       })
@@ -303,7 +306,7 @@ export function toLatex(doc: Node): LatexDocument {
 \\usepackage{amsmath,amssymb}
 \\usepackage[no-math]{fontspec}
 \\usepackage[french]{babel}
-\\frenchsetup{StandardLists=true,AutoSpacePunctuation=false,SmallCapsFigTabCaptions=false}
+\\frenchsetup{StandardLists=true,AutoSpacePunctuation=false,SmallCapsFigTabCaptions=false,FrenchFootnotes=false,AutoSpaceFootnotes=false}
 \\usepackage{xcolor}
 \\usepackage[normalem]{ulem}
 \\usepackage{enumitem}
@@ -312,6 +315,7 @@ export function toLatex(doc: Node): LatexDocument {
 \\usepackage{float}
 \\usepackage{caption}
 \\usepackage{longtable}
+\\usepackage[bottom]{footmisc}
 \\setmainfont${fontOptions(font)}
 ${usedFonts(doc)
   .map((used) => `\\newfontfamily${fontCommand(used)}${fontOptions(used)}`)
@@ -355,6 +359,14 @@ ${usedFonts(doc)
   \\ifdim\\wd\\otexformula>\\otexroom\\sbox{\\otexformula}{\\resizebox{\\otexroom}{!}{\\usebox{\\otexformula}}}\\fi
   \\setlength{\\otexroom}{\\wd\\otexnumber}%
   \\hbox to\\linewidth{\\strut\\hskip #1\\relax\\usebox{\\otexformula}\\hfil\\usebox{\\otexnumber}}\\par\\vspace{${px(4)}}}
+\\counterwithout*{footnote}{chapter}
+\\renewcommand{\\footnotesize}{${fontSize(size * NOTE_SCALE, 1.3)}}
+\\setlength{\\footnotesep}{${pt(size * NOTE_SCALE * 1.3 * 0.7 + 3 / PX_PER_PT)}}
+\\setlength{\\skip\\footins}{${px(16)}}
+\\makeatletter
+\\AtBeginDocument{\\renewcommand{\\@makefntext}[1]{\\setlength{\\parindent}{0pt}\\hangindent${px(22)}\\noindent\\hb@xt@${px(22)}{\\@arabic\\c@footnote.\\hfil}#1}}
+\\renewcommand{\\footnoterule}{\\kern-${px(7)}\\hrule width 0.4\\columnwidth height ${px(1)}\\kern${px(6)}}
+\\makeatother
 \\setlength{\\tabcolsep}{${px(CELL_PADDING)}}
 \\setlength{\\arrayrulewidth}{${px(1)}}
 \\newcommand{\\otexstretch}{${(1 + 8 / (size * lineHeight * PX_PER_PT)).toFixed(3)}}
