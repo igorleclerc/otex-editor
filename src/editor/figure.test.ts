@@ -5,7 +5,7 @@ import { insertPageBreak, setStyle, toggleList } from './commands'
 import { activeFigure, insertFigures, leaveCaption, setFigure, stopAtCaptionStart } from './figure'
 import { joinPreviousFigure, leaveRow, placeBeside, figureRows } from './figure-row'
 import { jpegOrientation, naturalWidth } from './image'
-import { getFigureNumbers } from './outline'
+import { getNumbers } from './outline'
 import { schema } from './schema'
 
 const image = { src: 'data:image/png;base64,iVBORw0KGgo=', pixelWidth: 200, pixelHeight: 100 }
@@ -144,14 +144,14 @@ describe('images côte à côte', () => {
   })
 
   it('numérote de gauche à droite', () => {
-    expect([...getFigureNumbers(doc(figure('a'), row('b', 'c'), figure('d'))).values()]).toEqual(['1', '2', '3', '4'])
+    expect([...getNumbers(doc(figure('a'), row('b', 'c'), figure('d')), 'figure').values()]).toEqual(['1', '2', '3', '4'])
   })
 })
 
 describe('numéros et dimensions', () => {
   it('numérote comme LaTeX', () => {
     const root = doc(figure(), h(), figure(), figure('', { numbered: false }), figure(), h(false), figure(), h(), figure())
-    expect([...getFigureNumbers(root).values()]).toEqual(['1', '1.1', '1.2', '1.3', '2.1'])
+    expect([...getNumbers(root, 'figure').values()]).toEqual(['1', '1.1', '1.2', '1.3', '2.1'])
   })
 
   it('part de la taille naturelle sans déborder', () => {

@@ -1,11 +1,13 @@
 import { DOMParser, Fragment, Schema, type DOMOutputSpec, type MarkSpec, type NodeSpec } from 'prosemirror-model'
 
 import { figureSize, IMAGE_SOURCE } from './image'
+import { mathError } from './math'
 import { DEFAULT_FONT, FONTS, isFont, PX_PER_PT } from './typography'
 
 export type Align = 'justify' | 'left' | 'center'
 /** Alignement d'une image ou d'une cellule. */
 export type SideAlign = 'left' | 'center' | 'right'
+export type EquationAlign = 'left' | 'center'
 /** Filets : seulement en haut, sous l'en-tête et en bas, l'usage dans les publications. */
 export type TableBorders = 'rules' | 'grid' | 'none'
 
@@ -29,6 +31,19 @@ function checkFont(value: unknown) {
 
 function checkImage(value: unknown) {
   if (typeof value !== 'string' || !IMAGE_SOURCE.test(value)) throw new RangeError('Image illisible')
+}
+
+function checkMath(value: unknown) {
+  if (typeof value !== 'string' || !value.trim() || mathError(value)) throw new RangeError('Équation incorrecte')
+}
+
+const math = { validate: checkMath }
+
+/** Relit une équation copiée depuis l'éditeur. */
+function parseEquation({ dataset }: HTMLElement) {
+  const latex = dataset.latex ?? ''
+  if (!latex.trim() || mathError(latex)) return false
+  return { latex, align: dataset.align === 'left' ? 'left' : 'center', numbered: dataset.numbered !== 'false' }
 }
 
 function checkPositive(value: unknown) {
@@ -150,6 +165,37 @@ const nodes = {
     atom: true,
     parseDOM: [{ tag: 'div[data-page-break]' }],
     toDOM: (): DOMOutputSpec => ['div', { 'data-page-break': '', class: 'page-break' }, 'Saut de page'],
+  },
+  /** Une équation sur sa propre ligne, écrite en LaTeX par l'éditeur d'équation. */
+  equation: {
+    group: 'block',
+    atom: true,
+    attrs: {
+      latex: math,
+      align: {
+        default: 'center',
+        validate: (value: unknown) => {
+          if (value !== 'left' && value !== 'center') throw new RangeError('Alignement inconnu')
+        },
+      },
+      numbered: { default: true, validate: 'boolean' },
+    },
+    parseDOM: [{ tag: 'div[data-latex]', getAttrs: parseEquation }],
+    toDOM: ({ attrs: { latex, align, numbered } }): DOMOutputSpec => [
+      'div',
+      { 'data-latex': latex, 'data-align': align, 'data-numbered': String(numbered) },
+      latex,
+    ],
+  },
+  /** Une équation dans une phrase. */
+  inline_equation: {
+    inline: true,
+    group: 'inline',
+    atom: true,
+    attrs: { latex: math },
+    leafText: (node) => node.attrs.latex,
+    parseDOM: [{ tag: 'span[data-latex]', getAttrs: parseEquation }],
+    toDOM: ({ attrs: { latex } }): DOMOutputSpec => ['span', { 'data-latex': latex }, latex],
   },
   /** Une image et sa légende. L'image est dans le document : le fichier `.otex` se suffit à lui-même. */
   figure: {

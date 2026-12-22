@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest'
 import { insertPageBreak, setAlign, setFont, setStyle, toggleList } from './commands'
 import { activeFigure, stopAtCaptionStart } from './figure'
 import { parseDocument, serializeDocument } from './file'
-import { getFigureNumbers } from './outline'
+import { getNumbers } from './outline'
 import { schema } from './schema'
 import { columnShares } from './table-layout'
 import {
@@ -140,8 +140,8 @@ describe('tableau', () => {
 
   it('a son propre compteur', () => {
     const root = doc(schema.node('heading', { level: 1 }), table('a'), table('b'))
-    expect([...getFigureNumbers(root, 'table_figure').values()]).toEqual(['1.1', '1.2'])
-    expect(getFigureNumbers(root).size).toBe(0)
+    expect([...getNumbers(root, 'table_figure').values()]).toEqual(['1.1', '1.2'])
+    expect(getNumbers(root, 'figure').size).toBe(0)
   })
 
   it('donne la largeur moyenne aux colonnes sans réglage', () => {

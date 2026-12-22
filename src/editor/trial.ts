@@ -1,4 +1,5 @@
 import type { Mark } from 'prosemirror-model'
+import { trialMath } from './math'
 import { schema, type TableBorders } from './schema'
 import { FONTS, type FontId } from './typography'
 
@@ -13,6 +14,8 @@ const everyFace = (font: FontId) => {
   const [strong, em, caps] = [marks.strong.create(), marks.em.create(), marks.small_caps.create()]
   return [[], [strong], [em], [strong, em], [caps], [strong, caps], [em, caps]].map((face) => paragraph(family, ...face))
 }
+
+const SIZES = String.raw`\sum x^{x^{x}}\mathbb{R}\nsubseteq\mathbf{x}\mathfrak{g}\in\mathrm{x1}`
 
 const list = (type: 'bullet_list' | 'ordered_list') =>
   schema.node(type, null, schema.node('list_item', null, paragraph()))
@@ -54,6 +57,11 @@ export const trialDocuments = [10, 11, 12].map((fontSize) =>
     paragraph(marks.font_size.create({ size: 24 })),
     schema.node('paragraph', { align: 'center' }, schema.node('hard_break')),
     schema.node('paragraph', { align: 'left' }),
+    ...trialMath().map((latex, i) => schema.node('equation', { latex, numbered: i > 0, align: i ? 'center' : 'left' })),
+    // LaTeX a un dessin de ses symboles pour chaque petite taille.
+    ...[6, 7, 8, 9, 14, 20].map((size) =>
+      schema.node('paragraph', null, schema.node('inline_equation', { latex: SIZES }, undefined, [marks.font_size.create({ size })])),
+    ),
     figure('png', true),
     figure('jpeg', false),
     figure('png', true, 'left'),

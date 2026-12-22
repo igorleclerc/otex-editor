@@ -5,15 +5,17 @@ import type { Node } from 'prosemirror-model'
 import { EditorState, TextSelection, type Command } from 'prosemirror-state'
 import { EditorView } from 'prosemirror-view'
 import { dialog } from '../state/dialog.svelte'
+import { equationEditor } from '../state/equation.svelte'
 import { activeAlign, activeFont, activeFontSize, activeList, activeStyle, isMarkActive } from './commands'
+import { activeEquation, placeEquation, type EquationDraft } from './equation'
 import { activeFigure, insertImageFiles, setFigure } from './figure'
 import { columnsAt } from './figure-row'
 import { readImage } from './image'
-import { countWords, getOutline } from './outline'
+import { countWords, getNumbers, getOutline } from './outline'
 import type { Layout } from './pagination'
 import { createPlugins } from './plugins'
 import { sampleDocument } from './sample'
-import { schema, type SideAlign, type MarkName, type TableBorders } from './schema'
+import { schema, type EquationAlign, type SideAlign, type MarkName, type TableBorders } from './schema'
 import { activeCellAlign, activeTable } from './table'
 import { messageOf } from '../state/error'
 import type { FontId } from './typography'
@@ -33,6 +35,13 @@ interface TableState {
   numbered: boolean
   /** `null` quand le curseur n'est pas dans une cellule. */
   cellAlign: SideAlign | null
+}
+
+interface EquationState {
+  /** Sur sa propre ligne, et non dans une phrase. */
+  display: boolean
+  align: EquationAlign
+  numbered: boolean
 }
 
 function pickImages(multiple: boolean): Promise<File[]> {
@@ -67,7 +76,14 @@ class Editor {
   /** Nombre de pages à l'écran et page où se trouve le curseur. */
   layout = $state.raw<Layout>({ pages: 1, page: 1 })
   #state = $state.raw(
-    EditorState.create({ doc: sampleDocument, plugins: createPlugins((layout) => (this.layout = layout), showImageError) }),
+    EditorState.create({
+      doc: sampleDocument,
+      plugins: createPlugins({
+        onLayout: (layout) => (this.layout = layout),
+        onError: showImageError,
+        onEditEquation: () => this.editEquation(),
+      }),
+    }),
   )
   #view: EditorView | null = null
   #doc = $derived(this.#state.doc)
@@ -101,6 +117,12 @@ class Editor {
     if (!table) return null
     const { width, borders, header, numbered } = table.node.attrs
     return { width, borders, header, numbered, cellAlign: activeCellAlign(this.#state) }
+  })
+  readonly equation = $derived.by((): EquationState | null => {
+    const equation = activeEquation(this.#state)
+    if (!equation) return null
+    const { align, numbered } = equation.node.attrs
+    return { display: equation.node.type.name === 'equation', align, numbered }
   })
   /** Position du titre de la section courante, pour le plan. */
   readonly currentSection = $derived.by(() => {
@@ -168,6 +190,35 @@ class Editor {
     } catch (error) {
       showImageError(messageOf(error))
     }
+  }
+
+  /** Demande une équation et l'insère au curseur. */
+  insertEquation = () => {
+    const { parent } = this.#state.selection.$from
+    // Une cellule ou une légende ne contient que des phrases.
+    const isSmall = parent.type.name === 'table_cell' || parent.type.name === 'caption'
+    return this.#askEquation({ latex: '', display: !isSmall, numbered: true }, true)
+  }
+
+  /** Ouvre l'équation sélectionnée dans son éditeur. */
+  editEquation = async () => {
+    const { node } = activeEquation(this.#state) ?? {}
+    if (!node) return
+    const display = node.type.name === 'equation'
+    await this.#askEquation({ latex: node.attrs.latex, display, numbered: display ? node.attrs.numbered : true }, false)
+  }
+
+  async #askEquation(draft: EquationDraft, isNew: boolean) {
+    if (equationEditor.current) return
+    // Le numéro que LaTeX donnerait à cette équation, sur sa propre ligne.
+    let number = ''
+    placeEquation({ latex: 'x', display: true, numbered: true }, isNew)(this.#state, ({ doc, selection }) => {
+      const numbers = [...getNumbers(doc, 'equation')]
+      number = numbers.findLast(([pos]) => pos <= selection.from)?.[1] ?? ''
+    })
+    const answer = await equationEditor.edit({ draft, isNew, number })
+    if (answer) this.run(placeEquation(answer, isNew))
+    else this.focus()
   }
 
   can(command: Command) {
