@@ -68,6 +68,9 @@ export const trialDocuments = [10, 11, 12].map((fontSize) =>
     figure('png', true, 'right'),
     ...(['rules', 'grid', 'none'] as const).map((borders) => table(borders)),
     schema.node('figure_row', null, [figure('png', true), figure('jpeg', false, 'left')]),
+    schema.node('paragraph', null, [
+      schema.node('footnote', null, [schema.text('Essai'), schema.node('inline_equation', { latex: SIZES })]),
+    ]),
     list('bullet_list'),
     list('ordered_list'),
     schema.node('blockquote', null, paragraph()),

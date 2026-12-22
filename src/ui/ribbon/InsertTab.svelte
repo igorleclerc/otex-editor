@@ -14,6 +14,7 @@
   import TableProperties from '@lucide/svelte/icons/table-properties'
   import { insertPageBreak } from '../../editor/commands'
   import { editor } from '../../editor/editor.svelte'
+  import { insertFootnote } from '../../editor/footnote'
   import RibbonButton from './RibbonButton.svelte'
   import RibbonGroup from './RibbonGroup.svelte'
   import TableButton from './TableButton.svelte'
@@ -38,7 +39,7 @@
   <div class="col">
     <RibbonButton label="Lien" icon={Link} />
     <RibbonButton label="Renvoi" icon={ArrowRightToLine} />
-    <RibbonButton label="Note de bas de page" icon={Note} />
+    <RibbonButton label="Note de bas de page" icon={Note} onclick={() => editor.run(insertFootnote)} />
   </div>
 </RibbonGroup>
 

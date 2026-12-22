@@ -12,11 +12,19 @@ import { equations } from './equation'
 import { equationView } from './equation-view'
 import { figures, leaveCaption, stopAtCaptionEnd, stopAtCaptionStart } from './figure'
 import { figureRows } from './figure-row'
+import {
+  backspaceFootnote,
+  deleteBeforeFootnote,
+  footnotes,
+  insertFootnote,
+  leaveFootnote,
+  skipFootnote,
+} from './footnote'
 import { getNumbers, getOutline } from './outline'
 import { pagination, type Layout } from './pagination'
 import { schema } from './schema'
 import { breakCellLine, enterTable, nextCell, previousCell, tables } from './table'
-import { FONTS, isFont, lineHeightOf, PX_PER_PT } from './typography'
+import { FONTS, isFont, lineHeightOf, NOTE_SCALE, PX_PER_PT } from './typography'
 
 const { nodes, marks } = schema
 
@@ -84,7 +92,7 @@ const documentStyle = new Plugin({
       const { font, fontSize, lineSpacing } = doc.attrs
       const family = FONTS[isFont(font) ? font : 'latin-modern-roman'].css
       const size = fontSize * PX_PER_PT
-      return { style: `font-family: ${family}; font-size: ${size}px; line-height: ${lineHeightOf(lineSpacing)}` }
+      return { style: `font-family: ${family}; font-size: ${size}px; line-height: ${lineHeightOf(lineSpacing)}; --note-size: ${size * NOTE_SCALE}px` }
     },
   },
 })
@@ -114,9 +122,13 @@ export const createPlugins = ({ onLayout, onError, onEditEquation }: Handlers) =
     'Mod-i': toggleMark(marks.em),
     'Mod-u': toggleMark(marks.underline),
     'Mod-Enter': insertPageBreak,
-    Backspace: chainCommands(undoInputRule, deletePageBreakBefore, stopAtCaptionStart),
-    Delete: stopAtCaptionEnd,
-    Enter: chainCommands(enterTable, leaveCaption, breakCellLine, splitListItem(nodes.list_item)),
+    Backspace: chainCommands(undoInputRule, backspaceFootnote, deletePageBreakBefore, stopAtCaptionStart),
+    Delete: chainCommands(deleteBeforeFootnote, stopAtCaptionEnd),
+    ArrowLeft: skipFootnote(-1),
+    ArrowRight: skipFootnote(1),
+    Escape: leaveFootnote,
+    'Mod-Alt-f': insertFootnote,
+    Enter: chainCommands(leaveFootnote, enterTable, leaveCaption, breakCellLine, splitListItem(nodes.list_item)),
     'Shift-Enter': lineBreak,
     Tab: chainCommands(nextCell, sinkListItem(nodes.list_item)),
     'Shift-Tab': chainCommands(previousCell, liftListItem(nodes.list_item)),
@@ -125,6 +137,7 @@ export const createPlugins = ({ onLayout, onError, onEditEquation }: Handlers) =
   history(),
   numbering,
   new Plugin({ props: { nodeViews: { equation: equationView, inline_equation: equationView } } }),
+  footnotes(),
   figureRows(),
   figures(onError),
   dropCursor({ color: 'var(--accent)', width: 2, class: 'drop-line' }),
