@@ -6,6 +6,7 @@ import { mathError } from './math'
 import type { ListKind } from './outline'
 import type { CitedItem } from './references'
 import { checkCitationStyle, checkSources } from './sources'
+import { checkTitlePage } from './title-page'
 import { DEFAULT_FONT, FONTS, isFont, PX_PER_PT } from './typography'
 
 export type Align = 'justify' | 'left' | 'center'
@@ -204,6 +205,8 @@ const nodes = {
       citationStyle: { default: 'apa', validate: checkCitationStyle },
       /** Le numéro de chaque page, en bas au centre. */
       pageNumbers: { default: true, validate: 'boolean' },
+      /** La page de garde, avant le texte. Elle se modifie dans son assistant. */
+      titlePage: { default: null, validate: checkTitlePage },
     },
   },
   paragraph: {

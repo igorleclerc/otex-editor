@@ -16,13 +16,14 @@ import { activeEquation, placeEquation, type EquationDraft } from './equation'
 import { activeFigure, insertImageFiles, setFigure } from './figure'
 import { activeFootnote, findClicksInNotes } from './footnote'
 import { columnsAt } from './figure-row'
-import { readImage } from './image'
+import { pickImages, readImage } from './image'
 import { countWords, getNumbers, getOutline } from './outline'
 import { pageAt, type Layout } from './pagination'
 import { createPlugins } from './plugins'
 import { sampleDocument } from './sample'
 import { schema, type EquationAlign, type SideAlign, type MarkName, type TableBorders } from './schema'
 import type { CitationStyle, Source } from './sources'
+import type { TitlePage } from './title-page'
 import { activeCellAlign, activeTable } from './table'
 import { messageOf } from '../state/error'
 import type { FontId } from './typography'
@@ -49,25 +50,6 @@ interface EquationState {
   display: boolean
   align: EquationAlign
   numbered: boolean
-}
-
-function pickImages(multiple: boolean): Promise<File[]> {
-  return new Promise((resolve) => {
-    const input = document.createElement('input')
-    input.type = 'file'
-    input.accept = 'image/*'
-    input.multiple = multiple
-    input.hidden = true
-    const finish = () => {
-      input.remove()
-      resolve([...input.files!])
-    }
-    input.onchange = finish
-    input.oncancel = finish
-    // Hors de la page, WebKit peut libérer le champ avant que l'utilisateur ait choisi.
-    document.body.append(input)
-    input.click()
-  })
 }
 
 async function showImageError(message: string) {
@@ -102,7 +84,11 @@ class Editor {
   #saved = $state.raw(sampleDocument)
   readonly modified = $derived(!this.#doc.eq(this.#saved))
 
+  /** `null` si le document n'a pas de page de garde. */
+  readonly titlePage = $derived(this.#doc.attrs.titlePage as TitlePage | null)
   readonly outline = $derived(getOutline(this.#doc))
+  /** Le titre du document : celui de sa page de garde, ou son premier titre. */
+  readonly title = $derived(this.titlePage?.fields.title ?? this.outline.find((item) => item.title)?.title)
   readonly words = $derived(countWords(this.#doc))
   readonly style = $derived(activeStyle(this.#state))
   readonly list = $derived(activeList(this.#state))
@@ -270,6 +256,8 @@ class Editor {
   redo = () => this.run(redo)
   canUndo = $derived(undo(this.#state))
   canRedo = $derived(redo(this.#state))
+
+  showTop = () => this.#view?.dom.closest('main')?.scrollTo(0, 0)
 
   /** La page où se trouve un élément, à l'écran. */
   pageOf = (pos: number) => pageAt(this.#state, pos)

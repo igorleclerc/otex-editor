@@ -17,13 +17,14 @@
   import { editor } from '../../editor/editor.svelte'
   import { insertFootnote } from '../../editor/footnote'
   import { crossReference } from '../../state/cross-reference.svelte'
+  import { titlePageWizard } from '../../state/title-page.svelte'
   import RibbonButton from './RibbonButton.svelte'
   import RibbonGroup from './RibbonGroup.svelte'
   import TableButton from './TableButton.svelte'
 </script>
 
 <RibbonGroup label="Pages">
-  <RibbonButton large label="Page de garde" icon={FileText} />
+  <RibbonButton large label="Page de garde" icon={FileText} onclick={titlePageWizard.open} />
   <div class="col">
     <RibbonButton label="Page blanche" icon={File} />
     <RibbonButton label="Saut de page" icon={PageBreak} onclick={() => editor.run(insertPageBreak)} />

@@ -15,6 +15,7 @@
     </IconButton>
   </div>
   <nav aria-label="Sections">
+    {#if editor.titlePage}<button type="button" onclick={editor.showTop}>Page de garde</button>{/if}
     {#each editor.outline as item (item.pos)}
       <button
         type="button"

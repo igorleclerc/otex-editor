@@ -1,0 +1,556 @@
+<script lang="ts">
+  import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right'
+  import Check from '@lucide/svelte/icons/check'
+  import ImagePlus from '@lucide/svelte/icons/image-plus'
+  import Trash from '@lucide/svelte/icons/trash-2'
+  import X from '@lucide/svelte/icons/x'
+  import { tick } from 'svelte'
+  import { editor } from '../editor/editor.svelte'
+  import { pickImages, readImage } from '../editor/image'
+  import {
+    KINDS,
+    LAYOUTS,
+    LOGO_HEIGHTS,
+    MAX_LOGOS,
+    type FieldName,
+    type TitlePageLayout,
+  } from '../editor/title-page'
+  import { messageOf } from '../state/error'
+  import { titlePageWizard as wizard } from '../state/title-page.svelte'
+  import IconButton from './IconButton.svelte'
+  import TitlePageView from './TitlePageView.svelte'
+
+  const STEPS = ['Modèle', 'Informations', 'Logos', 'Vérification']
+  const heights = [
+    ['Petite', LOGO_HEIGHTS.small],
+    ['Moyenne', LOGO_HEIGHTS.medium],
+    ['Grande', LOGO_HEIGHTS.large],
+  ] as const
+
+  let form = $state<HTMLFormElement>()
+  let logoError = $state('')
+
+  const draft = $derived(wizard.draft)
+  const font = $derived(editor.settings.font)
+  const fields = $derived(draft ? KINDS[draft.kind].fields : [])
+  const valueOf = (name: FieldName) => draft?.fields[name]?.trim() ?? ''
+  const isLast = $derived(wizard.step === STEPS.length - 1)
+
+  function openWindow(element: HTMLDialogElement) {
+    logoError = ''
+    element.showModal()
+    void focusStep()
+  }
+
+  async function focusStep(field?: FieldName) {
+    await tick()
+    const target = field ? `[name="${field}"]` : 'input:checked, input[type=text], .add, .primary'
+    form?.querySelector<HTMLElement>(`.work :is(${target})`)?.focus()
+  }
+
+  function goToStep(step: number, field?: FieldName) {
+    wizard.step = step
+    void focusStep(field)
+  }
+
+  function next() {
+    if (!isLast) goToStep(wizard.step + 1)
+    else if (valueOf('title')) wizard.save()
+  }
+
+  async function addLogo() {
+    const [file] = await pickImages(false)
+    if (!file) return
+    logoError = ''
+    try {
+      const logo = await readImage(file)
+      if (wizard.draft && wizard.draft.logos.length < MAX_LOGOS) wizard.draft.logos.push(logo)
+    } catch (error) {
+      logoError = messageOf(error)
+    }
+  }
+</script>
+
+{#if draft}
+  <dialog
+    aria-labelledby="title-page-wizard-title"
+    {@attach openWindow}
+    oncancel={(event) => {
+      // Fermer le choix d'un fichier envoie aussi cet événement.
+      if (event.target !== event.currentTarget) return
+      event.preventDefault()
+      wizard.close()
+    }}
+  >
+    <form
+      bind:this={form}
+      onsubmit={(event) => {
+        event.preventDefault()
+        next()
+      }}
+    >
+      <header>
+        <h2 id="title-page-wizard-title">Assistant de page de garde</h2>
+        <IconButton label="Fermer" onclick={wizard.close}><X size={14} strokeWidth={1.5} /></IconButton>
+      </header>
+      <div class="body">
+        <nav aria-label="Étapes">
+          {#each STEPS as step, i (step)}
+            <button type="button" aria-current={i === wizard.step ? 'step' : undefined} onclick={() => goToStep(i)}>
+              <span class={['mark', { reached: i <= wizard.step }]}>
+                {#if i < wizard.step}<Check size={12} strokeWidth={2} aria-label="Étape vue" />{:else}{i + 1}{/if}
+              </span>
+              {step}
+            </button>
+          {/each}
+        </nav>
+
+        <div class="work">
+          {#if wizard.step === 0}
+            <fieldset>
+              <legend>Type de document</legend>
+              <div class="kinds">
+                {#each Object.entries(KINDS) as [kind, { label, description }] (kind)}
+                  <label class="choice">
+                    <input type="radio" name="kind" value={kind} bind:group={draft.kind} />
+                    <span>
+                      <strong>{label}</strong>
+                      <small>{description}</small>
+                    </span>
+                  </label>
+                {/each}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend>Présentation</legend>
+              <div class="layouts">
+                {#each Object.entries(LAYOUTS) as [layout, label] (layout)}
+                  <label class="choice layout">
+                    <span class="thumbnail" aria-hidden="true">
+                      <TitlePageView page={{ ...draft, layout: layout as TitlePageLayout }} {font} samples width={112} />
+                    </span>
+                    <span class="name">
+                      <input type="radio" name="layout" value={layout} bind:group={draft.layout} />
+                      {label}
+                    </span>
+                  </label>
+                {/each}
+              </div>
+            </fieldset>
+          {:else if wizard.step === 1}
+            <div class="fields">
+              {#each fields as { name, label, example, half } (name)}
+                <label class={{ half }}>
+                  {label}
+                  <input
+                    type="text"
+                    {name}
+                    placeholder={example}
+                    maxlength="500"
+                    autocomplete="off"
+                    spellcheck="false"
+                    bind:value={() => draft.fields[name] ?? '', (value) => (draft.fields[name] = value)}
+                  />
+                </label>
+              {/each}
+            </div>
+            <p class="hint">Un champ vide n'apparaît pas sur la page.</p>
+          {:else if wizard.step === 2}
+            <div class="logos">
+              {#each draft.logos as logo, i (i)}
+                <div class="logo">
+                  <img src={logo.src} alt="Logo {i + 1}" />
+                  <button type="button" class="action" onclick={() => draft.logos.splice(i, 1)}>
+                    <Trash size={14} strokeWidth={1.5} aria-hidden="true" />Retirer
+                  </button>
+                </div>
+              {/each}
+              {#if draft.logos.length < MAX_LOGOS}
+                <button type="button" class="logo add" onclick={addLogo}>
+                  <ImagePlus size={24} strokeWidth={1.3} aria-hidden="true" />
+                  {draft.logos.length ? 'Ajouter un second logo' : 'Ajouter un logo'}
+                </button>
+              {/if}
+            </div>
+            {#if logoError}<p class="error" role="alert">{logoError}</p>{/if}
+            {#if draft.logos.length === MAX_LOGOS}
+              <button type="button" class="action" onclick={() => draft.logos.reverse()}>
+                <ArrowLeftRight size={14} strokeWidth={1.5} aria-hidden="true" />Échanger les deux logos
+              </button>
+            {/if}
+            {#if draft.logos.length}
+              <fieldset>
+                <legend>Taille</legend>
+                <div class="sizes">
+                  {#each heights as [label, height] (height)}
+                    <label><input type="radio" name="logo-height" value={height} bind:group={draft.logoHeight} />{label}</label>
+                  {/each}
+                </div>
+              </fieldset>
+            {/if}
+            <p class="hint">Les logos se placent en haut de la page. Vous pouvez aussi continuer sans logo.</p>
+          {:else}
+            <dl>
+              <dt>Modèle</dt>
+              <dd>{KINDS[draft.kind].label}, présentation {LAYOUTS[draft.layout].toLowerCase()}</dd>
+              <button type="button" onclick={() => goToStep(0)} aria-label="Modifier le modèle">Modifier</button>
+              {#each fields as { name, label } (name)}
+                {const value = $derived(valueOf(name))}
+                <dt>{label}</dt>
+                <dd class={{ missing: !value, error: !value && name === 'title' }}>
+                  {value || (name === 'title' ? 'Il faut un titre' : 'Non rempli')}
+                </dd>
+                <button type="button" onclick={() => goToStep(1, name)} aria-label="Modifier : {label}">Modifier</button>
+              {/each}
+              <dt>Logos</dt>
+              <dd class={{ missing: !draft.logos.length }}>{['Aucun', '1 logo', '2 logos'][draft.logos.length]}</dd>
+              <button type="button" onclick={() => goToStep(2)} aria-label="Modifier les logos">Modifier</button>
+            </dl>
+          {/if}
+        </div>
+
+        <div class="preview">
+          Aperçu en direct
+          <div class="sheet"><TitlePageView page={draft} {font} samples={!isLast} width={250} /></div>
+        </div>
+      </div>
+      <footer>
+        <span>Étape {wizard.step + 1} sur {STEPS.length}</span>
+        {#if !wizard.isNew}
+          <button type="button" class="remove" onclick={wizard.remove}>Supprimer la page de garde</button>
+        {/if}
+        <span class="gap"></span>
+        <button type="button" onclick={wizard.close}>Annuler</button>
+        <button type="button" disabled={wizard.step === 0} onclick={() => goToStep(wizard.step - 1)}>Précédent</button>
+        <button type="submit" class="primary" disabled={isLast && !valueOf('title')}>
+          {!isLast ? 'Suivant' : wizard.isNew ? 'Insérer' : 'Mettre à jour'}
+        </button>
+      </footer>
+    </form>
+  </dialog>
+{/if}
+
+<style>
+  dialog {
+    width: 960px;
+    max-width: calc(100vw - 32px);
+    height: 560px;
+    max-height: calc(100vh - 32px);
+    padding: 0;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    background: var(--bg-raised);
+    box-shadow: var(--shadow-popover);
+    color: var(--ink);
+    font: var(--ui-label);
+  }
+  dialog::backdrop {
+    background: rgba(0, 0, 0, 0.32);
+  }
+  form {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  header {
+    display: flex;
+    flex: none;
+    align-items: center;
+    justify-content: space-between;
+    height: 44px;
+    padding: 0 var(--space-3) 0 var(--space-5);
+    border-bottom: 1px solid var(--line);
+  }
+  h2 {
+    margin: 0;
+    font: var(--ui-title);
+  }
+  .body {
+    display: flex;
+    flex: 1;
+    min-height: 0;
+  }
+  nav {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: 2px;
+    width: 180px;
+    padding: 14px 10px;
+    border-right: 1px solid var(--line);
+    background: var(--bg-panel);
+  }
+  nav button {
+    display: flex;
+    gap: 10px;
+    align-items: center;
+    padding: 8px 10px;
+    text-align: left;
+  }
+  nav button:hover {
+    background: var(--bg-hover);
+  }
+  nav button[aria-current] {
+    background: var(--accent-soft);
+    font-weight: 600;
+  }
+  .mark {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 20px;
+    height: 20px;
+    border: 1px solid var(--line-strong);
+    border-radius: 10px;
+    color: var(--ink-muted);
+    font-size: 11px;
+  }
+  .mark.reached {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+  }
+  .work {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-5);
+    min-width: 0;
+    padding: var(--space-5);
+    overflow-y: auto;
+  }
+  fieldset {
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    border: 0;
+  }
+  legend {
+    margin-bottom: var(--space-3);
+    padding: 0;
+    font-weight: 600;
+  }
+  input[type='radio'] {
+    accent-color: var(--accent);
+  }
+  .kinds {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-3);
+  }
+  .choice {
+    display: flex;
+    gap: var(--space-3);
+    align-items: flex-start;
+    padding: var(--space-3) 10px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+  }
+  .choice:hover {
+    background: var(--bg-hover);
+  }
+  .choice:has(:checked) {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+  }
+  .choice strong,
+  .choice small {
+    display: block;
+    font-weight: 600;
+  }
+  .choice small {
+    margin-top: 2px;
+    color: var(--ink-muted);
+    font-size: 11px;
+    font-weight: 400;
+  }
+  .layouts {
+    display: flex;
+    gap: var(--space-4);
+  }
+  .layout {
+    flex-direction: column;
+  }
+  .thumbnail {
+    border: 1px solid var(--line);
+  }
+  .name {
+    display: flex;
+    gap: var(--space-3);
+    align-items: center;
+  }
+  .fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+  .fields label {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    grid-column: span 2;
+  }
+  .fields label.half {
+    grid-column: span 1;
+  }
+  .fields input {
+    height: var(--size-control-lg);
+    padding: 0 var(--space-3);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-md);
+    background: var(--bg-raised);
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .hint {
+    margin: 0;
+    color: var(--ink-muted);
+  }
+  .error {
+    margin: 0;
+    color: var(--danger-text);
+  }
+  .logos {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--space-4);
+  }
+  .logo {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    align-items: center;
+    justify-content: space-between;
+    height: 140px;
+    padding: var(--space-4);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+  }
+  /* Un logo sombre reste visible en thème sombre. */
+  .logo img {
+    flex: 1;
+    min-height: 0;
+    max-width: 100%;
+    padding: var(--space-2);
+    background: #fff;
+    object-fit: contain;
+  }
+  .add {
+    justify-content: center;
+    border: 1px dashed var(--line-strong);
+    color: var(--ink-muted);
+  }
+  .add:hover {
+    background: var(--bg-hover);
+  }
+  .action {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+    align-self: center;
+    height: var(--size-control);
+    padding: 0 var(--space-3);
+  }
+  .work > .action {
+    align-self: flex-start;
+  }
+  .action:hover {
+    background: var(--bg-hover);
+  }
+  .sizes {
+    display: flex;
+    gap: var(--space-5);
+  }
+  .sizes label {
+    display: flex;
+    gap: var(--space-2);
+    align-items: center;
+  }
+  dl {
+    display: grid;
+    grid-template-columns: 180px minmax(0, 1fr) auto;
+    margin: 0;
+  }
+  dl > * {
+    padding: 6px var(--space-4) 6px 0;
+    border-bottom: 1px solid var(--line);
+  }
+  dt {
+    color: var(--ink-muted);
+  }
+  dd {
+    margin: 0;
+    overflow-wrap: break-word;
+  }
+  dd.missing {
+    color: var(--ink-muted);
+  }
+  dd.missing.error {
+    color: var(--danger-text);
+  }
+  dl button {
+    padding-right: 0;
+    border-radius: 0;
+    color: var(--accent);
+  }
+  dl button:hover {
+    text-decoration: underline;
+  }
+  .preview {
+    display: flex;
+    flex: none;
+    flex-direction: column;
+    gap: var(--space-3);
+    align-items: center;
+    width: 290px;
+    padding-top: 14px;
+    background: var(--bg-canvas);
+    color: var(--ink-muted);
+    font-size: 11px;
+  }
+  .sheet {
+    box-shadow: var(--shadow-page);
+  }
+  footer {
+    display: flex;
+    flex: none;
+    gap: var(--space-3);
+    align-items: center;
+    height: 52px;
+    padding: 0 var(--space-5);
+    border-top: 1px solid var(--line);
+    background: var(--bg-panel);
+  }
+  footer span {
+    color: var(--ink-muted);
+  }
+  .gap {
+    flex: 1;
+  }
+  footer button {
+    height: var(--size-control-lg);
+    padding: 0 14px;
+    border: 1px solid var(--line-strong);
+    background: var(--bg-raised);
+  }
+  footer button:hover {
+    background: var(--bg-hover);
+  }
+  footer button:disabled {
+    opacity: 0.5;
+  }
+  footer .remove {
+    margin-left: var(--space-3);
+    border-color: transparent;
+    background: none;
+    color: var(--danger-text);
+  }
+  footer .primary,
+  footer .primary:hover {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
+    font-weight: 600;
+  }
+</style>

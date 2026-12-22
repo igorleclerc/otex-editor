@@ -2,6 +2,8 @@
   import 'prosemirror-view/style/prosemirror.css'
   import { editor } from '../editor/editor.svelte'
   import { PAGE } from '../editor/pagination'
+  import { titlePageWizard } from '../state/title-page.svelte'
+  import TitlePageView from './TitlePageView.svelte'
   import { FONTS, PX_PER_PT } from '../editor/typography'
 </script>
 
@@ -15,7 +17,7 @@
   >
     {#each { length: editor.layout.pages }, i (i)}
       <div class="sheet" style:top="{i * (PAGE.height + PAGE.gap)}px">
-        {#if editor.settings.pageNumbers}
+        {#if editor.settings.pageNumbers && !(i === 0 && editor.titlePage)}
           <span
             class="page-number"
             style:font-family={FONTS[editor.settings.font].css}
@@ -24,6 +26,11 @@
         {/if}
       </div>
     {/each}
+    {#if editor.titlePage}
+      <button type="button" class="title-page" aria-label="Modifier la page de garde" onclick={titlePageWizard.open}>
+        <TitlePageView page={editor.titlePage} font={editor.settings.font} />
+      </button>
+    {/if}
     <div class="content" {@attach (element) => editor.mount(element)}></div>
   </div>
 </main>
@@ -57,6 +64,30 @@
     height: var(--page-height);
     background: var(--page);
     box-shadow: var(--shadow-page);
+  }
+  .title-page {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 1;
+    border-radius: 0;
+  }
+  .title-page:hover,
+  .title-page:focus-visible {
+    outline: 2px solid var(--accent);
+  }
+  .title-page:hover::after,
+  .title-page:focus-visible::after {
+    position: absolute;
+    top: var(--space-4);
+    left: 50%;
+    padding: 0 var(--space-3);
+    border-radius: var(--radius-sm);
+    background: var(--accent);
+    color: #fff;
+    font: 400 11px/20px var(--sans);
+    transform: translateX(-50%);
+    content: 'Cliquez pour modifier la page de garde';
   }
   /* La même place que dans le PDF : la base du chiffre est à 30 pt sous le texte. */
   .page-number {

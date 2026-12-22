@@ -5,6 +5,7 @@ import { isContentsTitle, type ListKind } from './outline'
 import { citationId, labelWidth, MISSING, NO_REFERENCES, URL_BREAKS, type References, type Span } from './references'
 import type { EquationAlign, SideAlign } from './schema'
 import { columnShares, isLongTable } from './table-layout'
+import { composeTitlePage, isCentered, LINE_HEIGHT, type Item, type TitlePage } from './title-page'
 import { FONTS, lineHeightOf, NOTE_SCALE, PX_PER_PT, type FontId } from './typography'
 
 const pt = (value: number) => `${Number(value.toFixed(2))}pt`
@@ -136,6 +137,38 @@ class LatexWriter {
       this.#images.set(src, image)
     }
     return image.name
+  }
+
+  /** Une page entière, sans numéro. Chaque ligne a la hauteur qu'elle a à l'écran. */
+  titlePage(page: TitlePage): string {
+    const centered = isCentered(page)
+    const side = (content: string) => `\\hbox to\\textwidth{${centered ? '\\hfil' : ''}${content}\\hfil}`
+    const draw = (item: Item): string => {
+      switch (item.type) {
+        case 'space':
+          return `\\vskip${px(item.height)}`
+        case 'fill':
+          return `\\vskip0pt plus${item.share}fil`
+        case 'rule':
+          return side(`\\vrule width${px((columnWidth(1) * item.width) / 100)} height${px(item.thickness)}`)
+        case 'logos': {
+          const logos = item.logos.map(
+            ({ src, width, height }) =>
+              `\\raisebox{-0.5\\height}{\\includegraphics[width=${px(width)},height=${px(height)}]{${this.#imageName(src)}}}`,
+          )
+          const half = px(item.height / 2)
+          const strut = `\\vrule width0pt height${half} depth${half}`
+          return logos.length > 1 ? `\\hbox to\\textwidth{${strut}${logos.join('\\hfil')}}` : side(`${strut}${logos[0]}`)
+        }
+        case 'text': {
+          const style = `${item.bold ? '\\bfseries' : ''}${item.italic ? '\\itshape' : ''}`
+          const align = centered ? '\\centering' : '\\raggedright'
+          return `{${align}${fontSize(item.size, LINE_HEIGHT)}${style}{}\\strut ${escapeLatex(item.text)}\\strut\\par}`
+        }
+      }
+    }
+    const items = composeTitlePage(page).map((item) => `\\nointerlineskip${draw(item)}`)
+    return `\\thispagestyle{empty}\\vbox to\\textheight{\\parskip0pt\\hyphenpenalty10000\n${items.join('\n')}}\\newpage`
   }
 
   #citation({ attrs: { items } }: Node): Span[] {
@@ -392,18 +425,20 @@ function usedFonts(doc: Node): FontId[] {
 
 /** Traduit le document en LaTeX. Les mesures reprennent celles de la page affichée. */
 export function toLatex(doc: Node, references: References = NO_REFERENCES): LatexDocument {
-  const { font, fontSize: size, lineSpacing, pageNumbers } = doc.attrs as {
+  const { font, fontSize: size, lineSpacing, pageNumbers, titlePage } = doc.attrs as {
     font: FontId
     fontSize: number
     lineSpacing: number
     pageNumbers: boolean
+    titlePage: TitlePage | null
   }
   const lineHeight = lineHeightOf(lineSpacing)
   const classSize = size <= 10 ? 10 : size >= 12 ? 12 : 11
   const title = (scale: number, height: number) => `\\bfseries\\raggedright${fontSize(size * scale, height)}`
 
   const writer = new LatexWriter(lineHeight, references, targetsById(doc))
-  const body = writer.blocks(doc)
+  const body = `${titlePage ? `${writer.titlePage(titlePage)}\n\n` : ''}${writer.blocks(doc)}`
+  const { title: pdfTitle = '', author = '' } = titlePage?.fields ?? {}
   const source = `\\documentclass[${classSize}pt,a4paper,openany]{report}
 \\usepackage[margin=25mm,footskip=30pt]{geometry}
 \\pagestyle{${pageNumbers ? 'plain' : 'empty'}}
@@ -485,6 +520,7 @@ ${usedFonts(doc)
 \\DeclareCaptionLabelSeparator{otex}{ — }
 \\captionsetup{font=otex,labelsep=otex,justification=centering,singlelinecheck=false,skip=${px(8)}}
 \\usepackage[hidelinks,linktoc=all,unicode,bookmarksnumbered]{hyperref}
+\\hypersetup{pdftitle={${escapeLatex(pdfTitle)}},pdfauthor={${escapeLatex(author)}}}
 \\makeatletter
 % Une table garde les réglages de la page affichée. Plusieurs peuvent lire le même fichier.
 \\newcommand{\\otexcontents}[2]{\\par\\nobreak\\vskip\\parskip\\begingroup\\parskip0pt\\c@tocdepth#2\\relax\\let\\addvspace\\@gobble\\makeatletter\\@input{\\jobname.#1}\\endgroup}
