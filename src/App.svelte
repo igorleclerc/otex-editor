@@ -7,6 +7,7 @@
   import { ui } from './state/ui.svelte'
   import Bibliography from './ui/Bibliography.svelte'
   import Dialog from './ui/Dialog.svelte'
+  import CrossReferenceDialog from './ui/CrossReferenceDialog.svelte'
   import EquationEditor from './ui/EquationEditor.svelte'
   import MenuBar from './ui/MenuBar.svelte'
   import Outline from './ui/Outline.svelte'
@@ -72,6 +73,7 @@
 </div>
 <Bibliography />
 <Dialog />
+<CrossReferenceDialog />
 <EquationEditor />
 
 <style>

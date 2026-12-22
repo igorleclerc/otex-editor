@@ -52,7 +52,7 @@ describe('équations', () => {
     state = state.apply(state.tr.setSelection(NodeSelection.create(state.doc, 0)))
     state = run(state, setEquation({ align: 'left' }))
     state = run(state, placeEquation({ latex: 'y', display: true, numbered: false }, false))
-    expect(activeEquation(state)?.node.attrs).toEqual({ latex: 'y', align: 'left', numbered: false })
+    expect(activeEquation(state)?.node.attrs).toMatchObject({ latex: 'y', align: 'left', numbered: false })
     state = run(state, placeEquation(inline, false))
     expect(names(state)).toEqual(['paragraph', 'paragraph'])
     expect(activeEquation(state)?.node.type.name).toBe('inline_equation')

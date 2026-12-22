@@ -1,5 +1,6 @@
-import { DOMParser, Fragment, Schema, type DOMOutputSpec, type MarkSpec, type NodeSpec } from 'prosemirror-model'
+import { DOMParser, Fragment, Schema, type Node, type DOMOutputSpec, type MarkSpec, type NodeSpec } from 'prosemirror-model'
 
+import type { CrossReferenceForm } from './targets'
 import { figureSize, IMAGE_SOURCE } from './image'
 import { mathError } from './math'
 import type { ListKind } from './outline'
@@ -42,11 +43,29 @@ function checkMath(value: unknown) {
 
 const math = { validate: checkMath }
 
+/** Le nom par lequel les renvois désignent un titre, une figure, un tableau ou une équation. */
+const ID = /^[a-z0-9]{1,32}$/
+const id = {
+  default: null,
+  validate: (value: unknown) => {
+    if (value !== null && (typeof value !== 'string' || !ID.test(value))) throw new RangeError('Nom de cible incorrect')
+  },
+}
+const parseId = ({ dataset }: HTMLElement) => (ID.test(dataset.id ?? '') ? dataset.id : null)
+const idAttribute = ({ attrs }: Node) => (attrs.id ? { 'data-id': attrs.id } : {})
+
+const FORMS: CrossReferenceForm[] = ['label', 'number', 'page', 'title']
+
+function checkForm(value: unknown) {
+  if (!FORMS.includes(value as CrossReferenceForm)) throw new RangeError('Renvoi incorrect')
+}
+
 /** Relit une équation copiée depuis l'éditeur. */
-function parseEquation({ dataset }: HTMLElement) {
+function parseEquation(dom: HTMLElement) {
+  const { dataset } = dom
   const latex = dataset.latex ?? ''
   if (!latex.trim() || mathError(latex)) return false
-  return { latex, align: dataset.align === 'left' ? 'left' : 'center', numbered: dataset.numbered !== 'false' }
+  return { latex, align: dataset.align === 'left' ? 'left' : 'center', numbered: dataset.numbered !== 'false', id: parseId(dom) }
 }
 
 function checkCitation(value: unknown) {
@@ -94,6 +113,7 @@ function parseFigure(dom: HTMLElement) {
     width,
     align: align === 'left' || align === 'right' ? align : 'center',
     numbered: numbered !== 'false',
+    id: parseId(dom),
   }
 }
 
@@ -135,13 +155,15 @@ function checkColumnWidth(value: unknown) {
 }
 
 /** Relit un tableau copié depuis l'éditeur. */
-function parseTableFigure({ dataset }: HTMLElement) {
+function parseTableFigure(dom: HTMLElement) {
+  const { dataset } = dom
   const width = Number(dataset.width)
   return {
     width: width > 0 && width <= 100 ? width : 100,
     borders: dataset.borders === 'grid' || dataset.borders === 'none' ? dataset.borders : 'rules',
     header: dataset.header !== 'false',
     numbered: dataset.numbered !== 'false',
+    id: parseId(dom),
   }
 }
 
@@ -196,12 +218,16 @@ const nodes = {
     content: '(inline | footnote)*',
     group: 'block',
     defining: true,
-    attrs: { level: { default: 1, validate: 'number' }, numbered: { default: true, validate: 'boolean' } },
+    attrs: { level: { default: 1, validate: 'number' }, numbered: { default: true, validate: 'boolean' }, id },
     parseDOM: [1, 2, 3].map((level) => ({
       tag: `h${level}`,
-      getAttrs: (dom: HTMLElement) => ({ level, numbered: dom.dataset.numbered !== 'false' }),
+      getAttrs: (dom: HTMLElement) => ({ level, numbered: dom.dataset.numbered !== 'false', id: parseId(dom) }),
     })),
-    toDOM: (node): DOMOutputSpec => [`h${node.attrs.level}`, { 'data-numbered': String(node.attrs.numbered) }, 0],
+    toDOM: (node): DOMOutputSpec => [
+      `h${node.attrs.level}`,
+      { 'data-numbered': String(node.attrs.numbered), ...idAttribute(node) },
+      0,
+    ],
   },
   /** Saut de page demandé par l'auteur. Les autres sont calculés à l'affichage. */
   page_break: {
@@ -223,12 +249,18 @@ const nodes = {
         },
       },
       numbered: { default: true, validate: 'boolean' },
+      id,
     },
     parseDOM: [{ tag: 'div[data-latex]', getAttrs: parseEquation }],
-    toDOM: ({ attrs: { latex, align, numbered } }): DOMOutputSpec => [
+    toDOM: (node): DOMOutputSpec => [
       'div',
-      { 'data-latex': latex, 'data-align': align, 'data-numbered': String(numbered) },
-      latex,
+      {
+        'data-latex': node.attrs.latex,
+        'data-align': node.attrs.align,
+        'data-numbered': String(node.attrs.numbered),
+        ...idAttribute(node),
+      },
+      node.attrs.latex,
     ],
   },
   /** Une équation dans une phrase. */
@@ -253,6 +285,28 @@ const nodes = {
       { 'data-citation': JSON.stringify(items) },
       `(${(items as CitedItem[]).map(({ key }) => key).join(' ; ')})`,
     ],
+  },
+  /** Un renvoi, comme « figure 2.1 ». Son texte suit sa cible. */
+  cross_reference: {
+    inline: true,
+    group: 'inline',
+    atom: true,
+    attrs: {
+      target: {
+        validate: (value: unknown) => {
+          if (typeof value !== 'string' || !ID.test(value)) throw new RangeError('Renvoi incorrect')
+        },
+      },
+      form: { default: 'label', validate: checkForm },
+    },
+    parseDOM: [
+      {
+        tag: 'span[data-target]',
+        getAttrs: ({ dataset: { target = '', form } }) =>
+          ID.test(target) && FORMS.includes(form as CrossReferenceForm) ? { target, form } : false,
+      },
+    ],
+    toDOM: ({ attrs: { target, form } }): DOMOutputSpec => ['span', { 'data-target': target, 'data-form': form }, '(renvoi)'],
   },
   /** La liste des sources citées, tenue à jour par l'application. Son titre est un titre ordinaire. */
   bibliography: {
@@ -297,6 +351,7 @@ const nodes = {
       width: { default: 100, validate: checkPercent },
       align: sideAlign('center'),
       numbered: { default: true, validate: 'boolean' },
+      id,
     },
     parseDOM: [{ tag: 'figure', getAttrs: parseFigure }],
     toDOM: (node): DOMOutputSpec => {
@@ -309,6 +364,7 @@ const nodes = {
           'data-align': align,
           'data-numbered': String(numbered),
           'data-pixels': `${pixelWidth} ${pixelHeight}`,
+          ...idAttribute(node),
         },
         ['img', { src, alt: '', contenteditable: 'false', style: `width: ${size.width}px; aspect-ratio: ${pixelWidth} / ${pixelHeight}` }],
         ['div', 0],
@@ -341,21 +397,23 @@ const nodes = {
       /** La première ligne porte les titres des colonnes. */
       header: { default: true, validate: 'boolean' },
       numbered: { default: true, validate: 'boolean' },
+      id,
     },
     parseDOM: [
       { tag: 'div[data-table]', getAttrs: parseTableFigure },
       { tag: 'table', getContent: parseForeignTable },
     ],
-    toDOM: ({ attrs: { width, borders, header, numbered } }): DOMOutputSpec => [
+    toDOM: (node): DOMOutputSpec => [
       'div',
       {
         'data-table': '',
-        'data-width': width,
-        'data-borders': borders,
-        'data-header': String(header),
-        'data-numbered': String(numbered),
+        'data-width': node.attrs.width,
+        'data-borders': node.attrs.borders,
+        'data-header': String(node.attrs.header),
+        'data-numbered': String(node.attrs.numbered),
+        ...idAttribute(node),
         class: 'table-figure',
-        style: `--table-width: ${width}%`,
+        style: `--table-width: ${node.attrs.width}%`,
       },
       0,
     ],

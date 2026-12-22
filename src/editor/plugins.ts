@@ -11,6 +11,8 @@ import { citations } from './citation'
 import { deletePageBreakBefore, insertPageBreak } from './commands'
 import { contentsLinks } from './contents'
 import { contents, contentsView } from './contents-view'
+import { crossReferences } from './cross-reference'
+import { crossReferenceTexts, crossReferenceView } from './cross-reference-view'
 import { equations } from './equation'
 import { equationView } from './equation-view'
 import { figures, leaveCaption, stopAtCaptionEnd, stopAtCaptionStart } from './figure'
@@ -109,11 +111,13 @@ interface Handlers {
   onEditEquation: () => void
   /** L'utilisateur veut voir une source, ou toutes. */
   onOpenSource: (key?: string) => void
-  /** L'utilisateur veut voir ce que désigne une ligne de la table des matières. */
+  /** L'utilisateur veut voir ce que désigne un renvoi ou une ligne de la table des matières. */
   onGoTo: (pos: number) => void
+  /** L'utilisateur veut changer la cible du renvoi sélectionné. */
+  onEditCrossReference: () => void
 }
 
-export const createPlugins = ({ onLayout, onError, onEditEquation, onOpenSource, onGoTo }: Handlers) => [
+export const createPlugins = ({ onLayout, onError, onEditEquation, onOpenSource, onGoTo, onEditCrossReference }: Handlers) => [
   inputRules({
     rules: [
       // « - » ou « * » puis espace : liste à puces. « 1. » puis espace : liste numérotée.
@@ -125,6 +129,7 @@ export const createPlugins = ({ onLayout, onError, onEditEquation, onOpenSource,
   equations(onEditEquation),
   citations(onOpenSource),
   contentsLinks(onGoTo),
+  crossReferences({ goTo: onGoTo, edit: onEditCrossReference }),
   keymap({
     'Mod-z': undo,
     'Mod-y': redo,
@@ -155,11 +160,13 @@ export const createPlugins = ({ onLayout, onError, onEditEquation, onOpenSource,
         citation: citationView,
         bibliography: bibliographyView,
         contents: contentsView,
+        cross_reference: crossReferenceView,
       },
     },
   }),
   references(),
   contents(),
+  crossReferenceTexts(),
   footnotes(),
   figureRows(),
   figures(onError),

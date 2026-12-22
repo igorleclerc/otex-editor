@@ -1,4 +1,5 @@
 import type { Mark, Node } from 'prosemirror-model'
+import { describe, MISSING_TARGET, numberOf, targetsById, withWord, type Targets } from './targets'
 import { columnWidth, figureSize, IMAGE_SOURCE } from './image'
 import { isContentsTitle, type ListKind } from './outline'
 import { citationId, labelWidth, MISSING, NO_REFERENCES, URL_BREAKS, type References, type Span } from './references'
@@ -115,10 +116,12 @@ class LatexWriter {
   /** Une image employée plusieurs fois n'est écrite qu'une fois. */
   readonly #images = new Map<string, LatexImage>()
   readonly #references: References
+  readonly #targets: Targets
 
-  constructor(lineHeight: number, references: References) {
+  constructor(lineHeight: number, references: References, targets: Targets) {
     this.#lineHeight = lineHeight
     this.#references = references
+    this.#targets = targets
   }
 
   get images() {
@@ -139,21 +142,43 @@ class LatexWriter {
     return this.#references.citations.get(citationId(items)) ?? MISSING
   }
 
+  /** Le numéro vient de LaTeX : il est juste même si l'écran s'est trompé de page. */
+  #crossReference({ attrs: { target: id, form } }: Node): string {
+    const target = this.#targets.get(id)
+    const shown = describe(target, form)
+    if (!shown) return escapeLatex(MISSING_TARGET)
+    if (shown.shows === 'title') return this.#plain(shown.title)
+    const number = shown.shows === 'page' ? `\\pageref*{${id}}` : target!.kind === 'equation' ? `(\\ref*{${id}})` : `\\ref*{${id}}`
+    return `${shown.word && `${escapeLatex(shown.word)}~`}${number}`
+  }
+
+  /** Le nom que cherchent les renvois. Un élément sans numéro a besoin de sa propre ancre. */
+  #label({ attrs: { id, numbered } }: Node): string {
+    if (!id) return ''
+    return `${numbered ? '' : '\\phantomsection'}\\label{${id}}`
+  }
+
   #inline(node: Node, lineBreak: string): string {
     let result = ''
     node.forEach((child) => {
       if (child.type.name === 'hard_break') result += lineBreak
       // La mise en forme de la phrase s'arrête à l'appel : une note a la sienne.
       else if (child.type.name === 'footnote') result += `\\footnote{${this.#inline(child, '\\leavevmode\\\\{}')}}`
-      else
-        result += innermostFirst(child.marks).reduce(
+      else {
+        const text = innermostFirst(child.marks).reduce(
           (text, mark) => MARKS[mark.type.name](text, mark, this.#lineHeight),
           child.isText
             ? escapeLatex(child.text!)
             : child.type.name === 'citation'
               ? spansToLatex(this.#citation(child))
-              : `$${child.attrs.latex}$`,
+              : child.type.name === 'cross_reference'
+                ? this.#crossReference(child)
+                : `$${child.attrs.latex}$`,
         )
+        // Le lien entoure la mise en forme : LaTeX ne sait pas souligner un lien.
+        const isLink = child.type.name === 'cross_reference' && describe(this.#targets.get(child.attrs.target), child.attrs.form)
+        result += isLink ? `\\hyperref[${child.attrs.target}]{${text}}` : text
+      }
     })
     return result
   }
@@ -165,15 +190,24 @@ class LatexWriter {
         if (child.isText) return escapeLatex(child.text!)
         if (child.type.name === 'footnote') return ''
         if (child.type.name === 'citation') return escapeLatex(this.#citation(child).map(({ text }) => text).join(''))
+        if (child.type.name === 'cross_reference') {
+          const target = this.#targets.get(child.attrs.target)
+          const shown = describe(target, child.attrs.form)
+          if (!shown) return escapeLatex(MISSING_TARGET)
+          if (shown.shows === 'number') return escapeLatex(withWord(shown.word, numberOf(target!)))
+          // Un titre qui en cite un autre pourrait se citer lui-même sans fin.
+          return shown.shows === 'title' ? '…' : `page~\\texorpdfstring{\\pageref*{${child.attrs.target}}}{…}`
+        }
         const latex = child.attrs.latex
         return latex ? `\\texorpdfstring{$${latex}$}{${escapeLatex(latex)}}` : ' '
       })
       .join('')
   }
 
-  #equation({ attrs: { latex, align, numbered } }: Node): string {
+  #equation(node: Node): string {
+    const { latex, align, numbered } = node.attrs
     const fill = { left: '0pt', center: '\\dimexpr\\otexroom\\relax plus 1fil minus \\dimexpr\\otexroom' }[align as EquationAlign]
-    return `\\otexequation{${fill}}{${numbered ? `\\hskip${px(12)}\\refstepcounter{equation}(\\theequation)` : ''}}{${latex}}`
+    return `\\otexequation{${fill}}{${numbered ? `\\hskip${px(12)}\\refstepcounter{equation}(\\theequation)` : ''}${this.#label(node)}}{${latex}}`
   }
 
   /** Une référence reste entière sur sa page. */
@@ -211,11 +245,11 @@ class LatexWriter {
     const plain = this.#plain(node)
     const title = this.#inline(node, ' ')
     if (isContentsTitle(node, next)) {
-      return `\\${command}*{${title}}\n\\pdfbookmark[${node.attrs.level - 1}]{${plain}}{otexcontents}`
+      return `\\${command}*{${this.#label(node)}${title}}\n\\pdfbookmark[${node.attrs.level - 1}]{${plain}}{otexcontents}`
     }
-    if (node.attrs.numbered) return `\\${command}[{${plain}}]{${title}}`
+    if (node.attrs.numbered) return `\\${command}[{${plain}}]{${title}}${this.#label(node)}`
     // Sans `\phantomsection`, le lien de la table des matières mènerait au dernier titre numéroté.
-    return `\\${command}*{\\phantomsection{}${title}}\n\\addcontentsline{toc}{${command}}{${plain}}`
+    return `\\${command}*{${this.#label(node) || '\\phantomsection{}'}${title}}\n\\addcontentsline{toc}{${command}}{${plain}}`
   }
 
   /** Le contenu d'une figure, quand `columns` images partagent la ligne. */
@@ -225,11 +259,12 @@ class LatexWriter {
     const text = this.#inline(caption, '\\leavevmode\\\\{}')
     const plain = this.#plain(caption)
     const lines = [`\\includegraphics[width=${px(figureSize(node, columns).width)}]{${this.#imageName(node.attrs.src)}}`]
+    if (!node.attrs.numbered) lines.unshift(...[this.#label(node)].filter(Boolean))
     if (align !== 'centering') lines.push(`\\captionsetup{justification=${align}}`)
     if (node.attrs.numbered) {
       // Sans légende, il ne doit pas rester de tiret après le numéro.
       if (!text) lines.push('\\captionsetup{labelsep=none}')
-      lines.push(`\\caption[{${plain}}]{${text}}`)
+      lines.push(`\\caption[{${plain}}]{${text}}${this.#label(node)}`)
     } else if (text) lines.push(`\\caption*{${text}}`)
     return `\\${align}\n${lines.join('\n')}`
   }
@@ -266,11 +301,11 @@ class LatexWriter {
     const text = this.#inline(caption, '\\leavevmode\\\\{}')
     const plain = this.#plain(caption)
     let title = ''
-    if (numbered) title = `\\caption[{${plain}}]{${text}}\\tabularnewline\n`
+    if (numbered) title = `\\caption[{${plain}}]{${text}}${this.#label(node)}\\tabularnewline\n`
     else if (text) title = `\\caption*{${text}}\\tabularnewline\n`
 
     return [
-      `{\\renewcommand{\\arraystretch}{\\otexstretch}${numbered && !text ? '\\captionsetup{labelsep=none}' : ''}\\begin{longtable}{${side}${columns.join(side)}${side}}\n`,
+      `${numbered ? '' : this.#label(node)}{\\renewcommand{\\arraystretch}{\\otexstretch}${numbered && !text ? '\\captionsetup{labelsep=none}' : ''}\\begin{longtable}{${side}${columns.join(side)}${side}}\n`,
       `${title}${outer}${head}\\endfirsthead\n`,
       `${outer}${head}\\endhead\n`,
       `${outer}\\endfoot\n`,
@@ -367,7 +402,7 @@ export function toLatex(doc: Node, references: References = NO_REFERENCES): Late
   const classSize = size <= 10 ? 10 : size >= 12 ? 12 : 11
   const title = (scale: number, height: number) => `\\bfseries\\raggedright${fontSize(size * scale, height)}`
 
-  const writer = new LatexWriter(lineHeight, references)
+  const writer = new LatexWriter(lineHeight, references, targetsById(doc))
   const body = writer.blocks(doc)
   const source = `\\documentclass[${classSize}pt,a4paper,openany]{report}
 \\usepackage[margin=25mm,footskip=30pt]{geometry}
