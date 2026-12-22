@@ -8,7 +8,7 @@ import { liftListItem, sinkListItem, splitListItem } from 'prosemirror-schema-li
 import { Plugin, type Command } from 'prosemirror-state'
 import { Decoration, DecorationSet } from 'prosemirror-view'
 import { deletePageBreakBefore, insertPageBreak } from './commands'
-import { figures, leaveCaption, selectFigureFromCaption, stopAtCaptionEnd } from './figure'
+import { figures, leaveCaption, stopAtCaptionEnd, stopAtCaptionStart } from './figure'
 import { figureRows } from './figure-row'
 import { getFigureNumbers, getOutline } from './outline'
 import { pagination, type Layout } from './pagination'
@@ -100,7 +100,7 @@ export const createPlugins = (onLayout: (layout: Layout) => void, onError: (mess
     'Mod-i': toggleMark(marks.em),
     'Mod-u': toggleMark(marks.underline),
     'Mod-Enter': insertPageBreak,
-    Backspace: chainCommands(undoInputRule, deletePageBreakBefore, selectFigureFromCaption),
+    Backspace: chainCommands(undoInputRule, deletePageBreakBefore, stopAtCaptionStart),
     Delete: stopAtCaptionEnd,
     Enter: chainCommands(enterTable, leaveCaption, breakCellLine, splitListItem(nodes.list_item)),
     'Shift-Enter': lineBreak,
