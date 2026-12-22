@@ -133,12 +133,18 @@ class DocumentSession {
   openStartupDocument = async () => {
     if (!isTauri()) return
     try {
-      const file = await invoke<OpenedFile | null>('open_startup_document')
+      const file = await invoke<OpenedFile | null>('open_requested_document')
       if (file) this.#showFile(file)
     } catch (error) {
-      void dialog.notify("Le document n'a pas été ouvert", messageOf(error))
+      await dialog.notify("Le document n'a pas été ouvert", messageOf(error))
     }
   }
+
+  /** Sur Mac, un double clic dans le Finder ouvre le document dans l'application déjà lancée. */
+  openRequestedDocument = () =>
+    this.#exclusive(async () => {
+      if (await this.#canLeave()) await this.openStartupDocument()
+    })
 
   showHome = (view: HomeView = 'home') => {
     void recent.load()

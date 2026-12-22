@@ -1,6 +1,7 @@
 <script lang="ts">
   import { invoke, isTauri } from '@tauri-apps/api/core'
   import { getCurrentWindow } from '@tauri-apps/api/window'
+  import { listen } from '@tauri-apps/api/event'
   import { onMount } from 'svelte'
   import { editor } from './editor/editor.svelte'
   import { commandSearch } from './state/command-search.svelte'
@@ -17,6 +18,8 @@
   import Home from './ui/home/Home.svelte'
   import LinkDialog from './ui/LinkDialog.svelte'
   import MenuBar from './ui/MenuBar.svelte'
+  import { showAbout } from './ui/menus'
+  import { isMac } from './ui/platform'
   import Outline from './ui/Outline.svelte'
   import PageView from './ui/PageView.svelte'
   import PdfPreview from './ui/PdfPreview.svelte'
@@ -27,6 +30,15 @@
   import TitlePageWizard from './ui/TitlePageWizard.svelte'
 
   onMount(() => {
+    if (isTauri()) {
+      // Ce que macOS demande depuis le Finder et depuis la barre en haut de l'écran.
+      void listen('document-requested', session.openRequestedDocument)
+      void listen<string>('menu', ({ payload }) => {
+        if (document.querySelector('dialog[open]')) return
+        if (payload === 'quit') void session.close()
+        else if (payload === 'about') void showAbout()
+      })
+    }
     // La fenêtre reste cachée derrière l'écran d'accueil jusqu'à cet appel.
     void Promise.all([recent.load(), session.openStartupDocument()]).then(() => {
       if (isTauri()) void invoke('finish_startup')
@@ -45,7 +57,7 @@
     s: session.save,
     'shift+s': session.saveAs,
     f: searchPanel.find,
-    h: searchPanel.replace,
+    [isMac ? 'shift+h' : 'h']: searchPanel.replace,
     k: commandSearch.open,
     'shift+k': editor.editLink,
     '-': zoom.out,
@@ -56,7 +68,7 @@
 
   function onkeydown(event: KeyboardEvent) {
     const key = event.key.toLowerCase()
-    const mod = (event.ctrlKey || event.metaKey) && !event.altKey
+    const mod = (isMac ? event.metaKey : event.ctrlKey) && !event.altKey
     if (mod) {
       // Sur un clavier français, le zéro du haut demande la touche Maj.
       const isZero = event.code === 'Digit0' || event.code === 'Numpad0'

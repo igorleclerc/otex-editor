@@ -5,7 +5,6 @@
 
 use std::{
     collections::HashSet,
-    ffi::OsString,
     fs::{self, File},
     io::{self, ErrorKind, Write},
     path::{Path, PathBuf},
@@ -79,20 +78,42 @@ pub fn read_document(path: PathBuf, chosen: &ChosenPaths) -> Result<OpenedDocume
     })
 }
 
-/// Le document sur lequel l'utilisateur a double-cliqué pour lancer l'application, s'il y en a un.
+/// Le document sur lequel l'utilisateur a double-cliqué, tant que l'interface ne l'a pas ouvert.
+/// Windows et Linux le passent en argument au lancement ; macOS envoie un événement, même plus tard.
+pub struct RequestedPath(Mutex<Option<PathBuf>>);
+
+impl Default for RequestedPath {
+    fn default() -> Self {
+        let arguments = std::env::args_os().skip(1).map(PathBuf::from);
+        Self(Mutex::new(find_document(arguments)))
+    }
+}
+
+/// Retient le document demandé par le système et prévient l'interface.
+#[cfg(target_os = "macos")]
+pub fn request(app: &tauri::AppHandle, paths: impl Iterator<Item = PathBuf>) {
+    use tauri::{Emitter, Manager};
+    if let Some(path) = find_document(paths) {
+        *app.state::<RequestedPath>().0.lock().unwrap() = Some(path);
+        let _ = app.emit_to("main", "document-requested", ());
+    }
+}
+
+/// Ouvre le document sur lequel l'utilisateur a double-cliqué, s'il y en a un.
 #[tauri::command]
-pub async fn open_startup_document(
+pub async fn open_requested_document(
     chosen: State<'_, ChosenPaths>,
+    requested: State<'_, RequestedPath>,
 ) -> Result<Option<OpenedDocument>, String> {
-    let Some(path) = document_argument(std::env::args_os().skip(1)) else {
+    let Some(path) = requested.0.lock().unwrap().take() else {
         return Ok(None);
     };
     let path = std::path::absolute(path).map_err(describe)?;
     read_document(path, &chosen).map(Some)
 }
 
-fn document_argument(arguments: impl Iterator<Item = OsString>) -> Option<PathBuf> {
-    arguments.map(PathBuf::from).find(|path| {
+fn find_document(mut paths: impl Iterator<Item = PathBuf>) -> Option<PathBuf> {
+    paths.find(|path| {
         path.extension()
             .is_some_and(|extension| extension.eq_ignore_ascii_case(OTEX.extension))
     })
@@ -243,7 +264,7 @@ mod tests {
 
     #[test]
     fn trouve_le_document_a_ouvrir_au_demarrage() {
-        let find = |arguments: &[&str]| document_argument(arguments.iter().map(OsString::from));
+        let find = |arguments: &[&str]| find_document(arguments.iter().map(PathBuf::from));
         assert_eq!(find(&["--option", "a/é b.OTEX"]), Some("a/é b.OTEX".into()));
         assert_eq!(find(&["a.txt"]), None);
         assert_eq!(find(&[]), None);

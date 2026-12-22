@@ -27,9 +27,16 @@ Autres commandes :
 | `npm run tectonic` | Installe Tectonic et ses fichiers LaTeX dans `src-tauri/binaries`, à faire avant un `cargo` lancé à la main |
 | `npm run tauri build` | Produit l'installateur pour votre système |
 
-### Créer l'installateur Windows
+### Créer les installateurs
 
-Sous Windows, `npm run tauri build` écrit l'installateur dans `src-tauri/target/release/bundle/nsis/`. Il est en français, s'installe sans droits d'administrateur et associe les fichiers `.otex` à l'application. Il n'est pas signé : au premier lancement, Windows SmartScreen demande une confirmation (« Informations complémentaires », puis « Exécuter quand même »).
+Le plus simple est de passer par GitHub : onglet **Actions**, **Installateurs**, puis **Run workflow**. Une vingtaine de minutes plus tard, les installateurs pour Mac (Apple Silicon et Intel) et pour Windows se téléchargent en bas de la page.
+
+Sur votre machine, `npm run tauri build` écrit l'installateur de votre système dans `src-tauri/target/release/bundle/`.
+
+Les installateurs associent les fichiers `.otex` à l'application, mais ils ne sont pas signés par un compte développeur payant. Le système demande donc une confirmation au premier lancement :
+
+- **Mac** : après le refus, ouvrir Réglages Système, Confidentialité et sécurité, puis cliquer sur « Ouvrir quand même ».
+- **Windows** : cliquer sur « Informations complémentaires », puis « Exécuter quand même ».
 
 ## Structure
 

@@ -39,6 +39,7 @@ import { searchPanel } from '../state/search.svelte'
 import { titlePageWizard } from '../state/title-page.svelte'
 import { ui } from '../state/ui.svelte'
 import { zoom } from '../state/zoom.svelte'
+import { keys } from './platform'
 
 export interface MenuItem {
   label: string
@@ -287,11 +288,11 @@ async function showShortcuts() {
     ['Résultat précédent', 'Maj+F3'],
     ['Aller à la ligne sans changer de paragraphe', 'Maj+Entrée'],
     ['Ouvrir un lien', 'Ctrl+clic'],
-  ])
+  ].map(([name, shortcut]): [string, string] => [name, keys(shortcut)]))
   editor.focus()
 }
 
-async function showAbout() {
+export async function showAbout() {
   await dialog.notify(
     'OTex Editor',
     "Un éditeur LaTeX moderne et simple. On écrit la page telle qu'elle sera, et LaTeX produit le PDF.",

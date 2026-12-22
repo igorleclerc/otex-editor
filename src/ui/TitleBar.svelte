@@ -12,8 +12,8 @@
   import { ui } from '../state/ui.svelte'
   import CommandSearch from './CommandSearch.svelte'
   import IconButton from './IconButton.svelte'
+  import { isMac } from './platform'
 
-  const isMac = navigator.userAgent.includes('Mac OS')
   // Hors de Tauri (aperçu dans un navigateur), il n'y a pas de fenêtre à piloter.
   const win = isTauri() ? getCurrentWindow() : null
 </script>

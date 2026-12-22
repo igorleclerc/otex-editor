@@ -4,6 +4,8 @@ mod clipboard;
 mod documents;
 mod links;
 mod lookup;
+#[cfg(target_os = "macos")]
+mod mac_menu;
 mod pdf;
 mod recent;
 mod startup;
@@ -13,7 +15,12 @@ use tauri::{Manager, RunEvent};
 /// Démarre l'application : une seule fenêtre, décrite dans `tauri.conf.json`.
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default();
+    #[cfg(target_os = "macos")]
+    let builder = builder
+        .menu(mac_menu::build)
+        .on_menu_event(mac_menu::on_event);
+    builder
         .plugin(tauri_plugin_dialog::init())
         .plugin(
             tauri_plugin_opener::Builder::new()
@@ -21,6 +28,7 @@ pub fn run() {
                 .build(),
         )
         .manage(documents::ChosenPaths::default())
+        .manage(documents::RequestedPath::default())
         .manage(recent::Recent::default())
         .manage(startup::Startup::default())
         .setup(|app| {
@@ -41,7 +49,7 @@ pub fn run() {
             clipboard::read_clipboard,
             links::open_link,
             documents::open_document,
-            documents::open_startup_document,
+            documents::open_requested_document,
             documents::save_document,
             recent::list_recent,
             recent::note_recent,
@@ -55,9 +63,13 @@ pub fn run() {
         ])
         .build(tauri::generate_context!())
         .expect("impossible de démarrer OTex Editor")
-        .run(|app, event| {
-            if let RunEvent::Exit = event {
-                app.state::<pdf::Compiler>().shut_down();
+        .run(|app, event| match event {
+            RunEvent::Exit => app.state::<pdf::Compiler>().shut_down(),
+            #[cfg(target_os = "macos")]
+            RunEvent::Opened { urls } => {
+                let paths = urls.iter().filter_map(|url| url.to_file_path().ok());
+                documents::request(app, paths);
             }
+            _ => {}
         });
 }
