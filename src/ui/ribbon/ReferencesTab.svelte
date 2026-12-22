@@ -13,6 +13,7 @@
   import { editor } from '../../editor/editor.svelte'
   import { insertFootnote, nextFootnote } from '../../editor/footnote'
   import { bibliography } from '../../state/bibliography.svelte'
+  import { crossReference } from '../../state/cross-reference.svelte'
   import CitationStyle from '../CitationStyle.svelte'
   import RibbonButton from './RibbonButton.svelte'
   import RibbonGroup from './RibbonGroup.svelte'
@@ -36,7 +37,7 @@
 </RibbonGroup>
 
 <RibbonGroup label="Renvois">
-  <RibbonButton large label="Renvoi" icon={ArrowRightToLine} />
+  <RibbonButton large label="Renvoi" icon={ArrowRightToLine} onclick={crossReference.open} />
   <div class="col">
     <RibbonButton label="Légende de figure" icon={Image} />
     <RibbonButton label="Légende de tableau" icon={Table} />

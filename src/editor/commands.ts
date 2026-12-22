@@ -96,6 +96,7 @@ export function setStyle(style: BlockStyle): Command {
       tr.setBlockType(tr.selection.from, tr.selection.to, nodes.heading, (old) => ({
         level,
         numbered: old.attrs.numbered ?? true,
+        id: old.attrs.id ?? null,
       }))
     }
     if (style === 'quote') {
@@ -188,6 +189,20 @@ export function insertBlocks(tr: Transaction, $at: ResolvedPos, blocks: Node[]):
   const end = start + blocks.reduce((size, block) => size + block.nodeSize, 0)
   if (!tr.doc.nodeAt(end)) tr.insert(end, nodes.paragraph.create())
   return start
+}
+
+/** Insère un élément dans la phrase à `pos`, ou dans un nouveau paragraphe si ce n'est pas une phrase. Le curseur se place après. */
+export function insertInline(tr: Transaction, pos: number, node: Node) {
+  const $pos = tr.doc.resolve(pos)
+  if ($pos.parent.inlineContent) {
+    const needsSpace = /[^\s([«]$/.test($pos.nodeBefore?.text ?? '')
+    const marks = $pos.marks()
+    tr.insert(pos, [...(needsSpace ? [schema.text(' ', marks)] : []), node.mark(marks)])
+    tr.setSelection(TextSelection.create(tr.doc, pos + (needsSpace ? 2 : 1)))
+  } else {
+    const start = insertBlocks(tr, $pos, [nodes.paragraph.create(null, node)])
+    tr.setSelection(TextSelection.create(tr.doc, start + 2))
+  }
 }
 
 /**

@@ -2,21 +2,23 @@ import { untrack } from 'svelte'
 import { toggleMark } from 'prosemirror-commands'
 import { redo, undo } from 'prosemirror-history'
 import type { Node } from 'prosemirror-model'
-import { EditorState, TextSelection, type Command } from 'prosemirror-state'
+import { EditorState, NodeSelection, TextSelection, type Command } from 'prosemirror-state'
 import { EditorView } from 'prosemirror-view'
 import { dialog } from '../state/dialog.svelte'
 import { equationEditor } from '../state/equation.svelte'
+import { crossReference } from '../state/cross-reference.svelte'
 import { bibliography } from '../state/bibliography.svelte'
 import { activeCitation, countCitations, isBibliographySelected } from './citation'
 import { activeAlign, activeFont, activeFontSize, activeList, activeStyle, isMarkActive } from './commands'
 import { activeContents } from './contents'
+import { activeCrossReference } from './cross-reference'
 import { activeEquation, placeEquation, type EquationDraft } from './equation'
 import { activeFigure, insertImageFiles, setFigure } from './figure'
 import { activeFootnote, findClicksInNotes } from './footnote'
 import { columnsAt } from './figure-row'
 import { readImage } from './image'
 import { countWords, getNumbers, getOutline } from './outline'
-import type { Layout } from './pagination'
+import { pageAt, type Layout } from './pagination'
 import { createPlugins } from './plugins'
 import { sampleDocument } from './sample'
 import { schema, type EquationAlign, type SideAlign, type MarkName, type TableBorders } from './schema'
@@ -89,6 +91,7 @@ class Editor {
         onEditEquation: () => this.editEquation(),
         onOpenSource: (key) => bibliography.open(key),
         onGoTo: (pos) => this.goTo(pos),
+        onEditCrossReference: () => crossReference.open(),
       }),
     }),
   )
@@ -138,6 +141,8 @@ class Editor {
   readonly inBibliography = $derived(isBibliographySelected(this.#state))
   /** La table des matières ou la liste sélectionnée. */
   readonly contents = $derived(activeContents(this.#state))
+  /** Le renvoi sélectionné. */
+  readonly crossReference = $derived(activeCrossReference(this.#state))
   readonly sources = $derived(this.#doc.attrs.sources as Source[])
   readonly citationCounts = $derived(countCitations(this.#doc))
   /** Position du titre de la section courante, pour le plan. */
@@ -266,12 +271,17 @@ class Editor {
   canUndo = $derived(undo(this.#state))
   canRedo = $derived(redo(this.#state))
 
+  /** La page où se trouve un élément, à l'écran. */
+  pageOf = (pos: number) => pageAt(this.#state, pos)
+
   /** Place le curseur à la fin d'un titre ou d'une légende et amène l'élément en haut de la zone de travail. */
   goTo(pos: number) {
     const view = this.#view
     const node = view?.state.doc.nodeAt(pos)
     if (!view || !node) return
-    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, node.isTextblock ? pos + node.nodeSize - 1 : pos + 1 + node.firstChild!.nodeSize - 1)))
+    const { doc, tr } = view.state
+    const end = node.isTextblock ? pos + node.nodeSize - 1 : pos + (node.firstChild?.nodeSize ?? 0)
+    view.dispatch(tr.setSelection(node.isAtom ? NodeSelection.create(doc, pos) : TextSelection.create(doc, end)))
     view.focus()
     const dom = view.nodeDOM(pos)
     if (dom instanceof HTMLElement) dom.scrollIntoView({ block: 'start' })

@@ -16,6 +16,7 @@
   import { insertContents } from '../../editor/contents'
   import { editor } from '../../editor/editor.svelte'
   import { insertFootnote } from '../../editor/footnote'
+  import { crossReference } from '../../state/cross-reference.svelte'
   import RibbonButton from './RibbonButton.svelte'
   import RibbonGroup from './RibbonGroup.svelte'
   import TableButton from './TableButton.svelte'
@@ -39,7 +40,7 @@
 <RibbonGroup label="Liens">
   <div class="col">
     <RibbonButton label="Lien" icon={Link} />
-    <RibbonButton label="Renvoi" icon={ArrowRightToLine} />
+    <RibbonButton label="Renvoi" icon={ArrowRightToLine} onclick={crossReference.open} />
     <RibbonButton label="Note de bas de page" icon={Note} onclick={() => editor.run(insertFootnote)} />
   </div>
 </RibbonGroup>

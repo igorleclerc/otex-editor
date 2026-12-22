@@ -1,6 +1,7 @@
 import type { Node } from 'prosemirror-model'
-import { Plugin, PluginKey } from 'prosemirror-state'
+import { Plugin, PluginKey, type EditorState } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
+import { describe, targetsById, withWord } from './targets'
 import { listEntries } from './outline'
 import { referencesKey } from './references'
 import { isLongTable } from './table-layout'
@@ -132,17 +133,40 @@ function placeNotes(view: EditorView) {
   })
 }
 
-/** Écrit les numéros de page dans la table des matières et les listes. */
-function writePageNumbers(view: EditorView) {
-  const starts = key.getState(view.state)!.find().map((spacer) => spacer.from)
+/** La page où commence l'élément placé à `pos`. */
+export function pageAt(state: EditorState, pos: number): number {
+  return key.getState(state)!.find().filter((spacer) => spacer.from <= pos).length + 1
+}
+
+/**
+ * Écrit les numéros de page dans les renvois, la table des matières et les listes.
+ * Renvoie `true` si un renvoi a changé : ses lignes peuvent alors se couper ailleurs.
+ */
+function writePageNumbers(view: EditorView): boolean {
   const { doc } = view.state
+  let changed = false
+  if (view.dom.querySelector('.page-reference')) {
+    const targets = targetsById(doc)
+    doc.descendants((node, pos) => {
+      if (node.type.name !== 'cross_reference') return
+      const target = targets.get(node.attrs.target)
+      const shown = describe(target, node.attrs.form)
+      const dom = view.nodeDOM(pos)
+      if (shown?.shows !== 'page' || !dom) return
+      const text = withWord(shown.word, String(pageAt(view.state, target!.pos)))
+      if (dom.textContent === text) return
+      dom.textContent = text
+      changed = true
+    })
+  }
   doc.forEach((node, pos) => {
     if (node.type.name !== 'contents') return
     const cells = (view.nodeDOM(pos) as HTMLElement).querySelectorAll('.page')
     listEntries(doc, node.attrs.kind, node.attrs.depth).forEach((entry, i) => {
-      cells[i].textContent = String(starts.filter((start) => start <= entry.pos).length + 1)
+      cells[i].textContent = String(pageAt(view.state, entry.pos))
     })
   })
+  return changed
 }
 
 /** Calcule où couper le document. À appeler quand les espaces entre pages sont masqués. */
@@ -312,15 +336,18 @@ export function pagination(onLayout: (layout: Layout) => void) {
       const paginate = () => {
         const scroller = view.dom.closest('main')
         const scrollTop = scroller?.scrollTop ?? 0
-        view.dom.parentElement?.classList.add('measuring')
-        const breaks = findBreaks(view)
-        view.dom.parentElement?.classList.remove('measuring')
-        if (!sameBreaks(key.getState(view.state)!, breaks)) {
-          view.dispatch(view.state.tr.setMeta(key, breaks).setMeta('addToHistory', false))
+        // Un second passage suffit : au-delà, un renvoi en limite de page pourrait hésiter sans fin.
+        for (let pass = 0; pass < 2; pass++) {
+          view.dom.parentElement?.classList.add('measuring')
+          const breaks = findBreaks(view)
+          view.dom.parentElement?.classList.remove('measuring')
+          if (!sameBreaks(key.getState(view.state)!, breaks)) {
+            view.dispatch(view.state.tr.setMeta(key, breaks).setMeta('addToHistory', false))
+          }
+          sizeSpacers(view)
+          placeNotes(view)
+          if (!writePageNumbers(view)) break
         }
-        sizeSpacers(view)
-        placeNotes(view)
-        writePageNumbers(view)
         if (scroller) scroller.scrollTop = scrollTop
         if (follow) view.dispatch(view.state.tr.scrollIntoView().setMeta('addToHistory', false))
         follow = false

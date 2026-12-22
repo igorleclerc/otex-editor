@@ -291,13 +291,16 @@
       outline: 2px solid var(--accent);
       outline-offset: 1px;
     }
-    .citation {
+    .citation,
+    .cross-reference {
       cursor: default;
     }
-    .citation.missing {
+    .citation.missing,
+    .cross-reference.missing {
       color: #b3261e;
     }
-    .citation.ProseMirror-selectednode {
+    .citation.ProseMirror-selectednode,
+    .cross-reference.ProseMirror-selectednode {
       border-radius: var(--radius-sm);
       outline: 2px solid var(--accent);
       outline-offset: 1px;

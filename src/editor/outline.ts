@@ -9,9 +9,11 @@ export interface OutlineItem {
   number: string
 }
 
-/** Le texte d'un titre ou d'un paragraphe, sans celui de ses notes de bas de page. */
-const textWithoutNotes = (node: Node) =>
-  node.children.map((child) => (child.type.name === 'footnote' ? '' : child.textContent)).join('')
+/** Le texte d'un titre pour le plan : sans ses notes de bas de page, et avec « … » à la place d'un renvoi. */
+const outlineText = (node: Node) =>
+  node.children
+    .map((child) => (child.type.name === 'footnote' ? '' : child.type.name === 'cross_reference' ? '…' : child.textContent))
+    .join('')
 
 /**
  * Liste les titres et calcule leurs numéros comme le fera LaTeX : un titre non numéroté
@@ -29,7 +31,7 @@ export function getOutline(doc: Node): OutlineItem[] {
       counters.fill(0, level)
       number = counters.slice(0, level).join('.')
     }
-    items.push({ pos, level, title: textWithoutNotes(node), number })
+    items.push({ pos, level, title: outlineText(node), number })
   })
   return items
 }

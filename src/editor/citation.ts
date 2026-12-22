@@ -1,6 +1,6 @@
 import type { Node } from 'prosemirror-model'
-import { NodeSelection, Plugin, TextSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state'
-import { insertBlocks } from './commands'
+import { NodeSelection, Plugin, type Command, type EditorState, type Transaction } from 'prosemirror-state'
+import { insertInline } from './commands'
 import type { CitedItem } from './references'
 import { schema } from './schema'
 import { suggestKey, type Source } from './sources'
@@ -49,19 +49,10 @@ export function cite(key: string): Command {
   return (state, dispatch) => {
     const { tr } = state
     const current = activeCitation(state)
-    const { $to } = state.selection
     const item: CitedItem = { key, page: '' }
     if (current) {
       if (!current.items.some((other) => other.key === key)) setItems(tr, current.pos, [...current.items, item])
-    } else if ($to.parent.inlineContent) {
-      const needsSpace = /[^\s([«]$/.test($to.nodeBefore?.text ?? '')
-      const marks = $to.marks()
-      tr.insert($to.pos, [...(needsSpace ? [schema.text(' ', marks)] : []), nodes.citation.create({ items: [item] }, null, marks)])
-      tr.setSelection(TextSelection.create(tr.doc, $to.pos + (needsSpace ? 2 : 1)))
-    } else {
-      const start = insertBlocks(tr, $to, [nodes.paragraph.create(null, nodes.citation.create({ items: [item] }))])
-      tr.setSelection(TextSelection.create(tr.doc, start + 2))
-    }
+    } else insertInline(tr, state.selection.to, nodes.citation.create({ items: [item] }))
     ensureBibliography(tr)
     dispatch?.(tr.scrollIntoView())
     return true

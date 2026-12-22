@@ -68,7 +68,22 @@ const table = (borders: TableBorders) => {
 export const trialDocuments = [10, 11, 12].map((fontSize) =>
   schema.node('doc', { fontSize }, [
     ...[1, 2, 3].flatMap((level) =>
-      [true, false].map((numbered) => schema.node('heading', { level, numbered }, schema.text('Titre'))),
+      [true, false].map((numbered) =>
+        schema.node('heading', { level, numbered, id: `titre${level}${numbered}` }, [
+          schema.text('Titre'),
+          schema.node('cross_reference', { target: 'equation', form: 'page' }),
+        ]),
+      ),
+    ),
+    schema.node('equation', { latex: 'x', id: 'equation' }),
+    ...(['label', 'number', 'page', 'title'] as const).map((form) =>
+      schema.node(
+        'paragraph',
+        null,
+        ['titre1true', 'titre2false', 'equation'].map((target) =>
+          schema.node('cross_reference', { target, form }, undefined, [marks.underline.create()]),
+        ),
+      ),
     ),
     ...(Object.keys(FONTS) as FontId[]).flatMap(everyFace),
     paragraph(marks.underline.create()),

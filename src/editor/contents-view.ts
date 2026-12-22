@@ -1,40 +1,30 @@
 import type { Node } from 'prosemirror-model'
 import { Plugin, PluginKey } from 'prosemirror-state'
 import { Decoration, DecorationSet, type NodeViewConstructor } from 'prosemirror-view'
-import { mathMarkup } from './math-markup'
+import { targetsById, type Targets } from './targets'
 import { listEntries, type ListEntry } from './outline'
 import { createSpacer } from './pagination'
-import { citationId, MISSING, referencesKey, type References } from './references'
+import { referencesKey, type References } from './references'
+import { titleParts } from './title-parts'
 
 interface ContentsSpec {
   entries?: ListEntry[]
   references?: References
+  targets?: Targets
   entry?: number
 }
 
-/** Le texte d'une ligne, sans gras ni italique, comme dans le PDF. */
-function titleParts(title: Node, references: References | undefined): (string | HTMLElement)[] {
-  return title.children.map((child) => {
-    if (child.isText) return child.text!
-    if (child.type.name === 'footnote') return ''
-    if (child.type.name === 'citation') {
-      return (references?.citations.get(citationId(child.attrs.items)) ?? MISSING).map(({ text }) => text).join('')
-    }
-    if (child.type.name !== 'inline_equation') return ' '
-    const formula = document.createElement('span')
-    formula.innerHTML = mathMarkup(`\\textstyle ${child.attrs.latex}`)
-    return formula
-  })
-}
+/** Un titre qui contient un renvoi change avec la cible de celui-ci. */
+const hasCrossReference = (title: Node) => title.children.some((child) => child.type.name === 'cross_reference')
 
-function drawEntry({ level, number, title }: ListEntry, references: References | undefined) {
+function drawEntry({ level, number, title }: ListEntry, references: References | undefined, targets: Targets) {
   const row = document.createElement('div')
   row.className = 'contents-entry'
   row.dataset.level = String(level)
   const text = document.createElement('span')
   text.className = 'title'
   if (number) text.append(Object.assign(document.createElement('span'), { className: 'number', textContent: number }))
-  text.append(...titleParts(title, references))
+  text.append(...titleParts(title, references, targets))
   row.append(text, Object.assign(document.createElement('span'), { className: 'page' }))
   return row
 }
@@ -48,7 +38,7 @@ export const contentsView: NodeViewConstructor = (node, _view, _getPos, decorati
 
   const draw = (decorations: readonly Decoration[]) => {
     const specs = decorations.map(({ spec }) => spec as ContentsSpec)
-    const { entries = [], references } = specs.find((spec) => spec.entries) ?? {}
+    const { entries = [], references, targets = new Map() } = specs.find((spec) => spec.entries) ?? {}
     const breaks = specs.flatMap(({ entry }) => entry ?? [])
     const isSame =
       drawn?.references === references &&
@@ -56,7 +46,7 @@ export const contentsView: NodeViewConstructor = (node, _view, _getPos, decorati
       drawn.entries.length === entries.length &&
       entries.every(({ level, number, title }, i) => {
         const before = drawn!.entries[i]
-        return before.level === level && before.number === number && before.title.eq(title)
+        return before.level === level && before.number === number && before.title.eq(title) && !hasCrossReference(title)
       })
     if (isSame) return
     drawn = { entries, references, breaks: breaks.join() }
@@ -64,7 +54,7 @@ export const contentsView: NodeViewConstructor = (node, _view, _getPos, decorati
     const pages = [...dom.querySelectorAll('.page')].map((page) => page.textContent)
     dom.replaceChildren(
       ...entries.flatMap((entry, i) => {
-        const row = drawEntry(entry, references)
+        const row = drawEntry(entry, references, targets)
         row.querySelector('.page')!.textContent = pages[i] ?? ''
         return breaks.includes(i) ? [createSpacer({ inline: false }), row] : [row]
       }),
@@ -87,9 +77,11 @@ export const contentsView: NodeViewConstructor = (node, _view, _getPos, decorati
 
 function decorate(doc: Node, references: References | undefined) {
   const decorations: Decoration[] = []
+  let targets: Targets | undefined
   doc.forEach((node, pos) => {
     if (node.type.name !== 'contents') return
-    const spec: ContentsSpec = { entries: listEntries(doc, node.attrs.kind, node.attrs.depth), references }
+    targets ??= targetsById(doc)
+    const spec: ContentsSpec = { entries: listEntries(doc, node.attrs.kind, node.attrs.depth), references, targets }
     decorations.push(Decoration.node(pos, pos + 1, {}, spec))
   })
   return DecorationSet.create(doc, decorations)

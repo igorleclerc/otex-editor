@@ -7,6 +7,7 @@
   import BibliographyPanel from './BibliographyPanel.svelte'
   import CitationPanel from './CitationPanel.svelte'
   import ContentsPanel from './ContentsPanel.svelte'
+  import CrossReferencePanel from './CrossReferencePanel.svelte'
   import EquationPanel from './EquationPanel.svelte'
   import FootnotePanel from './FootnotePanel.svelte'
   import Select from './Select.svelte'
@@ -86,6 +87,8 @@
       <BibliographyPanel />
     {:else if editor.contents}
       <ContentsPanel contents={editor.contents} />
+    {:else if editor.crossReference}
+      <CrossReferencePanel reference={editor.crossReference} />
     {:else if editor.inFootnote}
       <FootnotePanel />
     {:else if editor.table}
