@@ -21,12 +21,16 @@
   } from '../editor/sources'
   import { bibliography } from '../state/bibliography.svelte'
   import { dialog } from '../state/dialog.svelte'
+  import { messageOf } from '../state/error'
   import IconButton from './IconButton.svelte'
   import Select from './Select.svelte'
 
   let query = $state('')
   let preview = $state.raw<Span[]>([])
   let form = $state<HTMLElement>()
+  let identifier = $state('')
+  let isSearching = $state(false)
+  let answer = $state<{ text: string; isError: boolean } | null>(null)
 
   const source = $derived(editor.sources.find(({ key }) => key === bibliography.selected))
   const shown = $derived(editor.sources.filter((candidate) => candidate === source || matches(candidate, query)))
@@ -47,7 +51,14 @@
 
   function openWindow(element: HTMLDialogElement) {
     query = ''
+    identifier = ''
+    answer = null
     element.showModal()
+    if (bibliography.startsWithLookup) {
+      bibliography.startsWithLookup = false
+      element.querySelector<HTMLElement>('.lookup input')?.focus()
+      return
+    }
     // Une nouvelle source se remplit tout de suite. Sans `untrack`, chaque frappe reprendrait le clavier.
     const isNew = untrack(() => source && isBlank(source))
     element.querySelector<HTMLElement>(isNew ? 'textarea' : 'tr[aria-selected=true], .search input')?.focus()
@@ -68,6 +79,28 @@
     bibliography.add()
     await tick()
     form?.querySelector('textarea')?.focus()
+  }
+
+  async function find(event: SubmitEvent) {
+    event.preventDefault()
+    if (isSearching || !identifier.trim()) return
+    isSearching = true
+    answer = null
+    try {
+      const { isKnown } = await bibliography.find(identifier)
+      query = ''
+      identifier = ''
+      answer = {
+        text: isKnown ? 'Cette source est déjà dans la bibliographie.' : 'Source ajoutée. Relisez sa fiche avant de la citer.',
+        isError: false,
+      }
+      await tick()
+      form?.parentElement?.querySelector('tr[aria-selected=true]')?.scrollIntoView({ block: 'nearest' })
+    } catch (error) {
+      answer = { text: messageOf(error), isError: true }
+    } finally {
+      isSearching = false
+    }
   }
 
   async function remove({ key, title }: Source) {
@@ -124,11 +157,26 @@
         <div class="toolbar">
           <label class="search">
             <Search size={14} strokeWidth={1.5} aria-hidden="true" />
-            <input type="text" aria-label="Rechercher une source" placeholder="Rechercher une source" bind:value={query} />
+            <input type="text" aria-label="Rechercher une source" placeholder="Rechercher" bind:value={query} />
           </label>
+          <form class="lookup" onsubmit={find}>
+            <label for="lookup">DOI ou ISBN</label>
+            <input
+              id="lookup"
+              type="text"
+              placeholder="10.xxxx/…"
+              autocomplete="off"
+              spellcheck="false"
+              aria-describedby="lookup-answer"
+              bind:value={identifier}
+              oninput={() => (answer = null)}
+            />
+            <button type="submit" class="add primary" aria-disabled={isSearching}>{isSearching ? 'Recherche…' : 'Ajouter'}</button>
+          </form>
           <button type="button" class="add" onclick={add}><Plus size={14} strokeWidth={1.5} /> Nouvelle source</button>
           <button type="button" class="add" onclick={bibliography.import}><Import size={14} strokeWidth={1.5} /> Importer un .bib</button>
         </div>
+        <p id="lookup-answer" class={['answer', { wrong: answer?.isError }]} role="status">{answer?.text}</p>
         <div class="scroll">
           {#if editor.sources.length}
             <table>
@@ -347,6 +395,29 @@
     padding-left: 28px;
     color: var(--ink);
   }
+  .lookup {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: var(--space-2);
+    font: var(--ui-label);
+  }
+  .lookup input {
+    width: 160px;
+  }
+  .lookup button {
+    width: 88px;
+  }
+  .answer {
+    flex: none;
+    margin: 0;
+    padding: var(--space-3) var(--space-4);
+    border-bottom: 1px solid var(--line);
+    font: var(--ui-label);
+  }
+  .answer:empty {
+    display: none;
+  }
   .scroll {
     flex: 1;
     min-height: 0;
@@ -502,14 +573,16 @@
   .delete {
     color: var(--danger-text);
   }
-  footer .primary,
+  .primary,
+  .primary:hover,
   footer .primary:hover {
     border-color: var(--accent);
     background: var(--accent);
     color: var(--on-accent);
     font-weight: 600;
   }
-  footer .primary:disabled {
+  .primary:disabled,
+  .primary[aria-disabled='true'] {
     opacity: 0.5;
   }
 </style>

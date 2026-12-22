@@ -160,16 +160,19 @@ export function suggestKey(source: Source, others: Source[]): string {
 
 const isSame = (a?: string, b?: string) => !!a?.trim() && plain(a).replace(/\W+/g, ' ').trim() === plain(b ?? '').replace(/\W+/g, ' ').trim()
 
+/** La même source, si l'auteur l'a déjà ajoutée. */
+export const findSame = (present: Source[], source: Source) =>
+  present.find(
+    (other) =>
+      isSame(source.doi, other.doi) ||
+      (isSame(source.title, other.title) && source.date?.slice(0, 4) === other.date?.slice(0, 4) && source.type === other.type),
+  )
+
 /** Ajoute les sources qui manquent. Une source déjà là garde ce que l'auteur y a corrigé. */
 export function mergeSources(present: Source[], imported: Source[]): Source[] {
   const all = [...present]
   for (const source of imported) {
-    const isKnown = all.some(
-      (other) =>
-        isSame(source.doi, other.doi) ||
-        (isSame(source.title, other.title) && source.date?.slice(0, 4) === other.date?.slice(0, 4) && source.type === other.type),
-    )
-    if (isKnown) continue
+    if (findSame(all, source)) continue
     let { key } = source
     for (let i = 2; all.some((other) => other.key === key); i++) key = `${source.key}-${i}`
     all.push({ ...source, key })
