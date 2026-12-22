@@ -48,7 +48,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDAxQUNFM0FBRkRBRTE4QzkKUldUSkdLNzlxdU9zQWV6Y0dQQlRrZnFrK0hmdTlhVk0vdmtSMmJvODl3eEIxakcvWll1UXNtRHAK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEUzQjE0MUJDRDEzNTcwQzUKUldURmNEWFJ2RUd4NCtjVkJqb0lwaVdFYlAzdm4zSGtHQkFZZExKdGJYem8rRzFFbS9Xd2w5Y0EK",
       "endpoints": ["https://github.com/igorleclerc/otex-editor/releases/latest/download/latest.json"]
     }
   },
