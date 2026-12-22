@@ -9,21 +9,19 @@
   import { dialog } from '../state/dialog.svelte'
   import { pdf } from '../state/pdf.svelte'
   import { ui } from '../state/ui.svelte'
+  import { zoom } from '../state/zoom.svelte'
   import IconButton from './IconButton.svelte'
   import PdfPage from './PdfPage.svelte'
   import PdfStatus from './PdfStatus.svelte'
 
-  const ZOOMS = [50, 75, 100, 125, 150, 200]
   const THUMBNAIL_WIDTH = 84
 
   let source = $state.raw<PDFDocumentProxy | null>(null)
-  let zoom = $state(100)
   let page = $state(1)
   let pages = $state<HTMLElement>()
 
-  const width = $derived((PAGE.width * zoom) / 100)
+  const width = $derived((PAGE.width * zoom.value) / 100)
   const count = $derived(source?.numPages ?? 0)
-  const zoomTo = (step: 1 | -1) => (zoom = ZOOMS[ZOOMS.indexOf(zoom) + step] ?? zoom)
 
   onMount(() => {
     pages?.focus()
@@ -81,11 +79,11 @@
     {#if count}
       <span>Page {Math.min(page, count)} sur {count}</span>
       <div class="zoom">
-        <IconButton label="Zoom arrière" disabled={zoom === ZOOMS[0]} onclick={() => zoomTo(-1)}>
+        <IconButton label="Zoom arrière" disabled={!zoom.canZoomOut} onclick={zoom.out}>
           <ZoomOut size={16} strokeWidth={1.5} />
         </IconButton>
-        <span>{zoom} %</span>
-        <IconButton label="Zoom avant" disabled={zoom === ZOOMS.at(-1)} onclick={() => zoomTo(1)}>
+        <span>{zoom.value} %</span>
+        <IconButton label="Zoom avant" disabled={!zoom.canZoomIn} onclick={zoom.in}>
           <ZoomIn size={16} strokeWidth={1.5} />
         </IconButton>
       </div>
@@ -130,7 +128,7 @@
       </nav>
     {/if}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <div class="pages" role="region" aria-label="Pages du PDF" tabindex="0" bind:this={pages} {onscroll}>
+    <div class="pages" role="region" aria-label="Pages du PDF" tabindex="0" bind:this={pages} {onscroll} {@attach zoom.watch}>
       {#if source}
         {#each { length: count }, i (i)}
           <PdfPage {source} number={i + 1} {width} />

@@ -2,13 +2,16 @@
   import { invoke, isTauri } from '@tauri-apps/api/core'
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import { onMount } from 'svelte'
-  import { dialog } from './state/dialog.svelte'
+  import { editor } from './editor/editor.svelte'
   import { session } from './state/document.svelte'
+  import { searchPanel } from './state/search.svelte'
   import { ui } from './state/ui.svelte'
+  import { zoom } from './state/zoom.svelte'
   import Bibliography from './ui/Bibliography.svelte'
   import Dialog from './ui/Dialog.svelte'
   import CrossReferenceDialog from './ui/CrossReferenceDialog.svelte'
   import EquationEditor from './ui/EquationEditor.svelte'
+  import LinkDialog from './ui/LinkDialog.svelte'
   import MenuBar from './ui/MenuBar.svelte'
   import Outline from './ui/Outline.svelte'
   import PageView from './ui/PageView.svelte'
@@ -34,17 +37,30 @@
     o: session.open,
     s: session.save,
     'shift+s': session.saveAs,
+    f: searchPanel.find,
+    h: searchPanel.replace,
+    'shift+k': editor.editLink,
+    '-': zoom.out,
+    '=': zoom.in,
+    '+': zoom.in,
+    'shift++': zoom.in,
   }
 
   function onkeydown(event: KeyboardEvent) {
     const key = event.key.toLowerCase()
     const mod = (event.ctrlKey || event.metaKey) && !event.altKey
     if (mod) {
-      const action = shortcuts[event.shiftKey ? `shift+${key}` : key]
+      // Sur un clavier français, le zéro du haut demande la touche Maj.
+      const isZero = event.code === 'Digit0' || event.code === 'Numpad0'
+      const action = isZero ? zoom.reset : shortcuts[event.shiftKey ? `shift+${key}` : key]
       if (action) {
         event.preventDefault()
-        if (!dialog.current && !event.repeat) action()
+        if (!event.repeat && !document.querySelector('dialog[open]')) action()
       }
+    } else if (key === 'f3' && searchPanel.isOpen) {
+      event.preventDefault()
+      if (event.shiftKey) searchPanel.previous()
+      else searchPanel.next()
     }
     // Recharger la page effacerait le document sans prévenir.
     if (import.meta.env.PROD && (key === 'f5' || (mod && key === 'r'))) event.preventDefault()
@@ -76,6 +92,7 @@
 <Dialog />
 <CrossReferenceDialog />
 <EquationEditor />
+<LinkDialog />
 <TitlePageWizard />
 
 <style>

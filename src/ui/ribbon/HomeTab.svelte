@@ -19,6 +19,7 @@
   import { setAlign, setFont, setFontSize, setStyle, toggleList, toggleQuote, type BlockStyle } from '../../editor/commands'
   import { editor } from '../../editor/editor.svelte'
   import { bibliography } from '../../state/bibliography.svelte'
+  import { searchPanel } from '../../state/search.svelte'
   import { setFigure } from '../../editor/figure'
   import type { Align, MarkName } from '../../editor/schema'
   import { fontByLabel, fontLabels, FONTS } from '../../editor/typography'
@@ -48,10 +49,10 @@
 </script>
 
 <RibbonGroup label="Presse-papiers">
-  <RibbonButton large label="Coller" icon={ClipboardPaste} />
+  <RibbonButton large label="Coller" icon={ClipboardPaste} onclick={editor.paste} />
   <div class="col">
-    <RibbonButton label="Couper" icon={Scissors} />
-    <RibbonButton label="Copier" icon={Copy} />
+    <RibbonButton label="Couper" icon={Scissors} onclick={editor.cut} />
+    <RibbonButton label="Copier" icon={Copy} onclick={editor.copy} />
   </div>
 </RibbonGroup>
 
@@ -128,8 +129,8 @@
 
 <RibbonGroup label="Édition">
   <div class="col">
-    <RibbonButton label="Rechercher" icon={Search} />
-    <RibbonButton label="Remplacer" icon={Replace} />
+    <RibbonButton label="Rechercher" icon={Search} onclick={searchPanel.find} />
+    <RibbonButton label="Remplacer" icon={Replace} onclick={searchPanel.replace} />
   </div>
 </RibbonGroup>
 

@@ -1,8 +1,6 @@
 <script lang="ts">
-  import CodeXml from '@lucide/svelte/icons/code-xml'
   import Eye from '@lucide/svelte/icons/eye'
   import File from '@lucide/svelte/icons/file'
-  import Focus from '@lucide/svelte/icons/maximize'
   import Moon from '@lucide/svelte/icons/moon'
   import MoveHorizontal from '@lucide/svelte/icons/move-horizontal'
   import PanelBottom from '@lucide/svelte/icons/panel-bottom'
@@ -12,6 +10,7 @@
   import ZoomIn from '@lucide/svelte/icons/zoom-in'
   import ZoomOut from '@lucide/svelte/icons/zoom-out'
   import { ui } from '../../state/ui.svelte'
+  import { zoom } from '../../state/zoom.svelte'
   import RibbonButton from './RibbonButton.svelte'
   import RibbonGroup from './RibbonGroup.svelte'
 </script>
@@ -46,21 +45,16 @@
 
 <RibbonGroup label="Zoom">
   <div class="col">
-    <RibbonButton label="Zoom avant" icon={ZoomIn} />
-    <RibbonButton label="Zoom arrière" icon={ZoomOut} />
+    <RibbonButton label="Zoom avant" icon={ZoomIn} onclick={zoom.in} />
+    <RibbonButton label="Zoom arrière" icon={ZoomOut} onclick={zoom.out} />
   </div>
   <div class="col">
-    <RibbonButton label="Pleine page" icon={File} />
-    <RibbonButton label="Largeur de page" icon={MoveHorizontal} />
+    <RibbonButton label="Pleine page" icon={File} onclick={zoom.fitPage} />
+    <RibbonButton label="Largeur de page" icon={MoveHorizontal} onclick={zoom.fitWidth} />
   </div>
 </RibbonGroup>
 
 <RibbonGroup label="Thème">
   <RibbonButton large label="Clair" icon={Sun} pressed={ui.theme === 'light'} onclick={() => ui.setTheme('light')} />
   <RibbonButton large label="Sombre" icon={Moon} pressed={ui.theme === 'dark'} onclick={() => ui.setTheme('dark')} />
-  <RibbonButton large label="Mode concentration" icon={Focus} />
-</RibbonGroup>
-
-<RibbonGroup label="Avancé">
-  <RibbonButton large label="Code LaTeX" icon={CodeXml} />
 </RibbonGroup>

@@ -42,6 +42,9 @@ export function escapeLatex(text: string): string {
   )
 }
 
+/** Le bleu des liens, le même qu'à l'écran. */
+const LINK_COLOR = '1A5BBE'
+
 const MARKS: Record<string, (text: string, mark: Mark, lineHeight: number) => string> = {
   strong: (text) => `\\textbf{${text}}`,
   em: (text) => `\\textit{${text}}`,
@@ -49,15 +52,19 @@ const MARKS: Record<string, (text: string, mark: Mark, lineHeight: number) => st
   superscript: (text) => `\\textsuperscript{${text}}`,
   subscript: (text) => `\\textsubscript{${text}}`,
   small_caps: (text) => `\\textsc{${text}}`,
+  link: (text, mark) => `\\href{${linkTarget(mark.attrs.href)}}{\\textcolor[HTML]{${LINK_COLOR}}{${text}}}`,
   font_family: (text, mark) => `{${fontCommand(mark.attrs.font)} ${text}}`,
   // `\strut` donne à la ligne la hauteur de ce texte, même s'il est seul de sa taille.
   font_size: (text, mark, lineHeight) => `{${fontSize(mark.attrs.size, lineHeight)}\\strut ${text}}`,
 }
 
-/** Le soulignement doit entourer directement le texte : LaTeX ne coupe pas une ligne soulignée dans un groupe. */
+/**
+ * Le soulignement doit entourer directement le texte : LaTeX ne coupe pas une ligne soulignée dans un groupe.
+ * Un lien entoure tout le reste : LaTeX ne sait pas le souligner.
+ */
 const innermostFirst = (marks: readonly Mark[]) => {
-  const isUnderline = (mark: Mark) => mark.type.name === 'underline'
-  return [...marks.filter(isUnderline), ...marks.filter((mark) => !isUnderline(mark))]
+  const rank = (mark: Mark) => ({ underline: 0, link: 2 })[mark.type.name as string] ?? 1
+  return marks.toSorted((a, b) => rank(a) - rank(b))
 }
 
 const fontSize = (size: number, lineHeight: number) =>

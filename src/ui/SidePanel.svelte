@@ -10,6 +10,7 @@
   import CrossReferencePanel from './CrossReferencePanel.svelte'
   import EquationPanel from './EquationPanel.svelte'
   import FootnotePanel from './FootnotePanel.svelte'
+  import LinkPanel from './LinkPanel.svelte'
   import Select from './Select.svelte'
   import TablePanel from './TablePanel.svelte'
 
@@ -89,6 +90,8 @@
       <ContentsPanel contents={editor.contents} />
     {:else if editor.crossReference}
       <CrossReferencePanel reference={editor.crossReference} />
+    {:else if editor.link}
+      <LinkPanel href={editor.link.href} />
     {:else if editor.inFootnote}
       <FootnotePanel />
     {:else if editor.table}

@@ -1,3 +1,4 @@
+import { invoke, isTauri } from '@tauri-apps/api/core'
 import { untrack } from 'svelte'
 import { toggleMark } from 'prosemirror-commands'
 import { redo, undo } from 'prosemirror-history'
@@ -7,6 +8,7 @@ import { EditorView } from 'prosemirror-view'
 import { dialog } from '../state/dialog.svelte'
 import { equationEditor } from '../state/equation.svelte'
 import { crossReference } from '../state/cross-reference.svelte'
+import { linkDialog } from '../state/link.svelte'
 import { bibliography } from '../state/bibliography.svelte'
 import { activeCitation, countCitations, isBibliographySelected } from './citation'
 import { activeAlign, activeFont, activeFontSize, activeList, activeStyle, isMarkActive } from './commands'
@@ -17,10 +19,12 @@ import { activeFigure, insertImageFiles, setFigure } from './figure'
 import { activeFootnote, findClicksInNotes } from './footnote'
 import { columnsAt } from './figure-row'
 import { pickImages, readImage } from './image'
+import { activeLink, linkDraft, pasteUrl, placeLink } from './link'
 import { countWords, getNumbers, getOutline } from './outline'
 import { pageAt, type Layout } from './pagination'
 import { createPlugins } from './plugins'
 import { sampleDocument } from './sample'
+import { currentMatch, matchesOf, selectedText } from './search'
 import { schema, type EquationAlign, type SideAlign, type MarkName, type TableBorders } from './schema'
 import type { CitationStyle, Source } from './sources'
 import type { TitlePage } from './title-page'
@@ -57,6 +61,17 @@ async function showImageError(message: string) {
   editor.focus()
 }
 
+interface ClipboardContents {
+  html?: string | null
+  text?: string | null
+  /** Une image PNG, en base64. */
+  image?: string | null
+}
+
+async function readClipboard(): Promise<ClipboardContents> {
+  return isTauri() ? invoke<ClipboardContents>('read_clipboard') : { text: await navigator.clipboard.readText() }
+}
+
 /**
  * Relie ProseMirror à l'interface. ProseMirror garde le document ; le ruban, le plan et
  * les panneaux lisent les valeurs dérivées et agissent par `run`.
@@ -74,6 +89,7 @@ class Editor {
         onOpenSource: (key) => bibliography.open(key),
         onGoTo: (pos) => this.goTo(pos),
         onEditCrossReference: () => crossReference.open(),
+        onOpenLink: (href) => this.openLink(href),
       }),
     }),
   )
@@ -129,6 +145,14 @@ class Editor {
   readonly contents = $derived(activeContents(this.#state))
   /** Le renvoi sélectionné. */
   readonly crossReference = $derived(activeCrossReference(this.#state))
+  /** Le lien où se trouve la sélection. */
+  readonly link = $derived(activeLink(this.#state))
+  /** Les résultats de la recherche en cours, et le rang de celui qui est sélectionné, ou -1. */
+  readonly matches = $derived(matchesOf(this.#state))
+  readonly match = $derived(currentMatch(this.#state))
+  /** Le texte sélectionné, s'il tient dans un paragraphe. */
+  readonly selectedText = $derived(selectedText(this.#state))
+  readonly selectionStart = $derived(this.#state.selection.from)
   readonly sources = $derived(this.#doc.attrs.sources as Source[])
   readonly citationCounts = $derived(countCitations(this.#doc))
   /** Position du titre de la section courante, pour le plan. */
@@ -243,6 +267,50 @@ class Editor {
     else this.focus()
   }
 
+  /** Demande une adresse et la pose sur la sélection, ou change le lien où se trouve le curseur. */
+  editLink = async () => {
+    const answer = await linkDialog.edit(linkDraft(this.#state))
+    if (answer) this.run(placeLink(answer.href, answer.text))
+    else this.focus()
+  }
+
+  openLink = async (href: string) => {
+    try {
+      if (isTauri()) await invoke('open_link', { url: href })
+      else window.open(href, '_blank', 'noopener')
+    } catch (error) {
+      await dialog.notify("Le lien n'a pas été ouvert", messageOf(error))
+      this.focus()
+    }
+  }
+
+  // La commande du navigateur passe par ProseMirror, comme le raccourci clavier.
+  #clipboardCommand(name: 'cut' | 'copy') {
+    this.focus()
+    document.execCommand(name)
+  }
+  cut = () => this.#clipboardCommand('cut')
+  copy = () => this.#clipboardCommand('copy')
+
+  paste = async () => {
+    const view = this.#view
+    if (!view) return
+    try {
+      const { html, text, image } = await readClipboard()
+      view.focus()
+      if (text && pasteUrl(text)(view.state, view.dispatch)) return
+      if (html) view.pasteHTML(html)
+      else if (text) view.pasteText(text)
+      else if (image) {
+        const bytes = Uint8Array.from(atob(image), (character) => character.charCodeAt(0))
+        await insertImageFiles([new Blob([bytes], { type: 'image/png' })], (command) => this.run(command), showImageError)
+      }
+    } catch (error) {
+      await dialog.notify("Le contenu n'a pas été collé", messageOf(error))
+      this.focus()
+    }
+  }
+
   can(command: Command) {
     return command(this.#state)
   }
@@ -256,6 +324,18 @@ class Editor {
   redo = () => this.run(redo)
   canUndo = $derived(undo(this.#state))
   canRedo = $derived(redo(this.#state))
+
+  /** Agit sur les résultats de la recherche sans prendre le clavier à son champ, et montre celui qui est sélectionné. */
+  search(command: Command) {
+    this.run(command, false)
+    const view = this.#view
+    const area = view?.dom.closest('main')
+    if (!view || !area || this.match < 0) return
+    const { top, bottom } = view.coordsAtPos(view.state.selection.from)
+    const visible = area.getBoundingClientRect()
+    // Le panneau de recherche couvre le haut de la page.
+    if (top < visible.top + 100 || bottom > visible.bottom - 24) area.scrollTop += top - visible.top - area.clientHeight / 3
+  }
 
   showTop = () => this.#view?.dom.closest('main')?.scrollTo(0, 0)
 
