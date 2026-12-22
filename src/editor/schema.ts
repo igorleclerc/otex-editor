@@ -7,6 +7,7 @@ import type { ListKind } from './outline'
 import type { CitedItem } from './references'
 import { checkCitationStyle, checkSources } from './sources'
 import { checkTitlePage } from './title-page'
+import { isSafeUrl } from './url'
 import { DEFAULT_FONT, FONTS, isFont, PX_PER_PT } from './typography'
 
 export type Align = 'justify' | 'left' | 'center'
@@ -499,6 +500,27 @@ const nodes = {
 } satisfies Record<string, NodeSpec>
 
 const marks = {
+  /** Un lien vers une page web ou une adresse de courriel. */
+  link: {
+    attrs: {
+      href: {
+        validate: (value: unknown) => {
+          if (!isSafeUrl(value)) throw new RangeError('Lien incorrect')
+        },
+      },
+    },
+    inclusive: false,
+    parseDOM: [
+      {
+        tag: 'a[href]',
+        getAttrs: (dom: HTMLElement) => {
+          const href = dom.getAttribute('href')
+          return isSafeUrl(href) ? { href } : false
+        },
+      },
+    ],
+    toDOM: (mark): DOMOutputSpec => ['a', { href: mark.attrs.href }, 0],
+  },
   strong: {
     parseDOM: [
       { tag: 'strong' },

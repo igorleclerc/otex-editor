@@ -2,14 +2,11 @@
   import ArrowDown from '@lucide/svelte/icons/arrow-down-to-line'
   import ArrowRightToLine from '@lucide/svelte/icons/arrow-right-to-line'
   import BookMarked from '@lucide/svelte/icons/book-marked'
-  import Image from '@lucide/svelte/icons/image'
   import Import from '@lucide/svelte/icons/import'
   import Library from '@lucide/svelte/icons/library'
   import Note from '@lucide/svelte/icons/panel-bottom'
-  import NotebookText from '@lucide/svelte/icons/notebook-text'
   import Plus from '@lucide/svelte/icons/plus'
   import ScanSearch from '@lucide/svelte/icons/scan-search'
-  import Table from '@lucide/svelte/icons/table'
   import { editor } from '../../editor/editor.svelte'
   import { insertFootnote, nextFootnote } from '../../editor/footnote'
   import { bibliography } from '../../state/bibliography.svelte'
@@ -38,18 +35,11 @@
 
 <RibbonGroup label="Renvois">
   <RibbonButton large label="Renvoi" icon={ArrowRightToLine} onclick={crossReference.open} />
-  <div class="col">
-    <RibbonButton label="Légende de figure" icon={Image} />
-    <RibbonButton label="Légende de tableau" icon={Table} />
-  </div>
 </RibbonGroup>
 
 <RibbonGroup label="Notes">
   <RibbonButton large label="Note de bas de page" icon={Note} onclick={() => editor.run(insertFootnote)} />
-  <div class="col">
-    <RibbonButton label="Note de fin" icon={NotebookText} />
-    <RibbonButton label="Note suivante" icon={ArrowDown} onclick={() => editor.run(nextFootnote)} />
-  </div>
+  <RibbonButton large label="Note suivante" icon={ArrowDown} onclick={() => editor.run(nextFootnote)} />
 </RibbonGroup>
 
 <style>

@@ -1,6 +1,8 @@
 mod bib_file;
 mod bibliography;
+mod clipboard;
 mod documents;
+mod links;
 mod lookup;
 mod pdf;
 mod startup;
@@ -12,6 +14,11 @@ use tauri::{Manager, RunEvent};
 pub fn run() {
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
+        .plugin(
+            tauri_plugin_opener::Builder::new()
+                .open_js_links_on_click(false)
+                .build(),
+        )
         .manage(documents::ChosenPaths::default())
         .manage(startup::Startup::default())
         .setup(|app| {
@@ -29,6 +36,8 @@ pub fn run() {
             bib_file::import_sources,
             bibliography::format_references,
             lookup::find_source,
+            clipboard::read_clipboard,
+            links::open_link,
             documents::open_document,
             documents::save_document,
             pdf::compile_pdf,

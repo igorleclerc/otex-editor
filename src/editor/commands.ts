@@ -207,10 +207,10 @@ export function insertInline(tr: Transaction, pos: number, node: Node) {
 }
 
 /**
- * Insère un saut de page et place le curseur au début de la page suivante.
- * Dans une liste ou une citation, le saut se place après elle : on ne la coupe pas.
+ * Insère des sauts de page et place le curseur au début de la page qui les suit.
+ * Dans une liste ou une citation, ils se placent après elle : on ne la coupe pas.
  */
-export const insertPageBreak: Command = (state, dispatch) => {
+const insertBreak = (blocks: () => Node[]): Command => (state, dispatch) => {
   const { tr } = state
   // Une image ou des cellules sélectionnées restent en place : le saut vient après elles.
   if (!(tr.selection instanceof NodeSelection || tr.selection instanceof CellSelection)) tr.deleteSelection()
@@ -223,13 +223,19 @@ export const insertPageBreak: Command = (state, dispatch) => {
     tr.split($from.pos)
     pos = $from.pos + 1
   }
-  tr.insert(pos, nodes.page_break.create())
-  const after = pos + 1
+  const inserted = blocks()
+  tr.insert(pos, inserted)
+  const after = pos + inserted.reduce((size, block) => size + block.nodeSize, 0)
   if (!tr.doc.nodeAt(after)) tr.insert(after, nodes.paragraph.create())
   tr.setSelection(Selection.near(tr.doc.resolve(after)))
   dispatch?.(tr.scrollIntoView())
   return true
 }
+
+export const insertPageBreak = insertBreak(() => [nodes.page_break.create()])
+
+/** Insère une page vide et place le curseur à la suite. */
+export const insertBlankPage = insertBreak(() => [nodes.page_break.create(), nodes.paragraph.create(), nodes.page_break.create()])
 
 /** Retour arrière au début d'une page : retire le saut de page qui précède. */
 export const deletePageBreakBefore: Command = (state, dispatch) => {

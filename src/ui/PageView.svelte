@@ -3,42 +3,72 @@
   import { editor } from '../editor/editor.svelte'
   import { PAGE } from '../editor/pagination'
   import { titlePageWizard } from '../state/title-page.svelte'
+  import { zoom } from '../state/zoom.svelte'
+  import SearchPanel from './SearchPanel.svelte'
   import TitlePageView from './TitlePageView.svelte'
   import { FONTS, PX_PER_PT } from '../editor/typography'
+
+  const height = $derived(editor.layout.pages * (PAGE.height + PAGE.gap) - PAGE.gap)
+
+  let area: HTMLElement
+  let shown = zoom.value
+  /** Le point du document au milieu de l'écran, qui doit y rester quand le grossissement change. */
+  let middle = 0
+  $effect.pre(() => {
+    if (zoom.value !== shown) middle = (area.scrollTop + area.clientHeight / 2) / shown
+  })
+  $effect(() => {
+    if (zoom.value !== shown) area.scrollTop = middle * zoom.value - area.clientHeight / 2
+    shown = zoom.value
+  })
 </script>
 
-<main>
-  <div
-    class="document"
-    style:--page-width="{PAGE.width}px"
-    style:--page-height="{PAGE.height}px"
-    style:--page-margin="{PAGE.margin}px"
-    style:height="{editor.layout.pages * (PAGE.height + PAGE.gap) - PAGE.gap}px"
-  >
-    {#each { length: editor.layout.pages }, i (i)}
-      <div class="sheet" style:top="{i * (PAGE.height + PAGE.gap)}px">
-        {#if editor.settings.pageNumbers && !(i === 0 && editor.titlePage)}
-          <span
-            class="page-number"
-            style:font-family={FONTS[editor.settings.font].css}
-            style:font-size="{editor.settings.fontSize * PX_PER_PT}px">{i + 1}</span
-          >
+<div class="view">
+  <SearchPanel />
+  <main bind:this={area} {@attach zoom.watch}>
+    <div
+      class="scaled"
+      style:width="{(PAGE.width * zoom.value) / 100}px"
+      style:height="{(height * zoom.value) / 100}px"
+    >
+      <div
+        class="document"
+        style:transform="scale({zoom.value / 100})"
+        style:--page-width="{PAGE.width}px"
+        style:--page-height="{PAGE.height}px"
+        style:--page-margin="{PAGE.margin}px"
+        style:height="{height}px"
+      >
+        {#each { length: editor.layout.pages }, i (i)}
+          <div class="sheet" style:top="{i * (PAGE.height + PAGE.gap)}px">
+            {#if editor.settings.pageNumbers && !(i === 0 && editor.titlePage)}
+              <span
+                class="page-number"
+                style:font-family={FONTS[editor.settings.font].css}
+                style:font-size="{editor.settings.fontSize * PX_PER_PT}px">{i + 1}</span
+              >
+            {/if}
+          </div>
+        {/each}
+        {#if editor.titlePage}
+          <button type="button" class="title-page" aria-label="Modifier la page de garde" onclick={titlePageWizard.open}>
+            <TitlePageView page={editor.titlePage} font={editor.settings.font} />
+          </button>
         {/if}
+        <div class="content" {@attach (element) => editor.mount(element)}></div>
       </div>
-    {/each}
-    {#if editor.titlePage}
-      <button type="button" class="title-page" aria-label="Modifier la page de garde" onclick={titlePageWizard.open}>
-        <TitlePageView page={editor.titlePage} font={editor.settings.font} />
-      </button>
-    {/if}
-    <div class="content" {@attach (element) => editor.mount(element)}></div>
-  </div>
-</main>
+    </div>
+  </main>
+</div>
 
 <style>
-  main {
+  .view {
+    position: relative;
     flex: 1;
     min-width: 0;
+  }
+  main {
+    height: 100%;
     padding: var(--space-6);
     overflow: auto;
     scroll-padding: var(--space-6);
@@ -55,8 +85,15 @@
     /* Rien de la page ne passe devant l'aperçu, qui la recouvre. */
     isolation: isolate;
     width: var(--page-width);
-    margin: 0 auto;
+    transform-origin: 0 0;
     color: var(--page-ink);
+  }
+  .scaled {
+    margin: 0 auto;
+  }
+  /* La pagination mesure la page à 100 %. */
+  .document:global(.unscaled) {
+    transform: none !important;
   }
   .sheet {
     position: absolute;
@@ -321,6 +358,17 @@
       border-radius: var(--radius-sm);
       outline: 2px solid var(--accent);
       outline-offset: 1px;
+    }
+    a {
+      color: var(--accent);
+      cursor: text;
+      text-decoration: none;
+    }
+    .match {
+      background: #ffe08a;
+    }
+    .match.current {
+      background: #ff9f43;
     }
     .citation,
     .cross-reference {

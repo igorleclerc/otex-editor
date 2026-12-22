@@ -25,11 +25,13 @@ import {
   leaveFootnote,
   skipFootnote,
 } from './footnote'
+import { links } from './link'
 import { getNumbers, getOutline } from './outline'
 import { PAGE, pagesBefore, pagination, type Layout } from './pagination'
 import { bibliographyView, citationView } from './reference-views'
 import { references } from './references'
 import { schema } from './schema'
+import { search } from './search'
 import { breakCellLine, enterTable, nextCell, previousCell, tables } from './table'
 import { FONTS, isFont, lineHeightOf, NOTE_SCALE, PX_PER_PT } from './typography'
 
@@ -116,9 +118,19 @@ interface Handlers {
   onGoTo: (pos: number) => void
   /** L'utilisateur veut changer la cible du renvoi sélectionné. */
   onEditCrossReference: () => void
+  /** L'utilisateur ouvre un lien. */
+  onOpenLink: (href: string) => void
 }
 
-export const createPlugins = ({ onLayout, onError, onEditEquation, onOpenSource, onGoTo, onEditCrossReference }: Handlers) => [
+export const createPlugins = ({
+  onLayout,
+  onError,
+  onEditEquation,
+  onOpenSource,
+  onGoTo,
+  onEditCrossReference,
+  onOpenLink,
+}: Handlers) => [
   inputRules({
     rules: [
       // « - » ou « * » puis espace : liste à puces. « 1. » puis espace : liste numérotée.
@@ -168,12 +180,14 @@ export const createPlugins = ({ onLayout, onError, onEditEquation, onOpenSource,
   references(),
   contents(),
   crossReferenceTexts(),
+  links(onOpenLink),
   footnotes(),
   figureRows(),
   figures(onError),
   dropCursor({ color: 'var(--accent)', width: 2, class: 'drop-line' }),
   tables(),
   lastParagraph,
+  search(),
   documentStyle,
   pagination(onLayout),
 ].flat()

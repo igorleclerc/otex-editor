@@ -1,5 +1,4 @@
 <script lang="ts">
-  import Columns from '@lucide/svelte/icons/columns-2'
   import Hash from '@lucide/svelte/icons/hash'
   import Languages from '@lucide/svelte/icons/languages'
   import LayoutTemplate from '@lucide/svelte/icons/layout-template'
@@ -90,7 +89,6 @@
 
 <RibbonGroup label="Langue">
   <RibbonButton large label="Français" icon={Languages} />
-  <RibbonButton label="Deux colonnes" icon={Columns} />
 </RibbonGroup>
 
 <style>

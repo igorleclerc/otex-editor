@@ -101,6 +101,7 @@ export const trialDocuments = [10, 11, 12].map((fontSize) =>
     ),
     ...(Object.keys(FONTS) as FontId[]).flatMap(everyFace),
     paragraph(marks.underline.create()),
+    paragraph(marks.link.create({ href: 'https://exemple.fr/a_b?c=d%20e#f' }), marks.underline.create()),
     paragraph(marks.superscript.create()),
     paragraph(marks.subscript.create()),
     paragraph(marks.font_size.create({ size: 24 })),

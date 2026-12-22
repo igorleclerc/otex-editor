@@ -341,21 +341,31 @@ export function pagination(onLayout: (layout: Layout) => void) {
       let stale = true
       let last: Layout | null = null
 
+      /** Lit et place les éléments à 100 %, quel que soit le grossissement choisi. */
+      const unscaled = (measure: () => void) => {
+        const page = view.dom.closest('.document')
+        page?.classList.add('unscaled')
+        measure()
+        page?.classList.remove('unscaled')
+      }
+
       const paginate = () => {
         const scroller = view.dom.closest('main')
         const scrollTop = scroller?.scrollTop ?? 0
         // Un second passage suffit : au-delà, un renvoi en limite de page pourrait hésiter sans fin.
-        for (let pass = 0; pass < 2; pass++) {
-          view.dom.parentElement?.classList.add('measuring')
-          const breaks = findBreaks(view)
-          view.dom.parentElement?.classList.remove('measuring')
-          if (!sameBreaks(key.getState(view.state)!, breaks)) {
-            view.dispatch(view.state.tr.setMeta(key, breaks).setMeta('addToHistory', false))
+        unscaled(() => {
+          for (let pass = 0; pass < 2; pass++) {
+            view.dom.parentElement?.classList.add('measuring')
+            const breaks = findBreaks(view)
+            view.dom.parentElement?.classList.remove('measuring')
+            if (!sameBreaks(key.getState(view.state)!, breaks)) {
+              view.dispatch(view.state.tr.setMeta(key, breaks).setMeta('addToHistory', false))
+            }
+            sizeSpacers(view)
+            placeNotes(view)
+            if (!writePageNumbers(view)) break
           }
-          sizeSpacers(view)
-          placeNotes(view)
-          if (!writePageNumbers(view)) break
-        }
+        })
         if (scroller) scroller.scrollTop = scrollTop
         if (follow) view.dispatch(view.state.tr.scrollIntoView().setMeta('addToHistory', false))
         follow = false
@@ -370,7 +380,8 @@ export function pagination(onLayout: (layout: Layout) => void) {
           paginate()
         }
         const pages = key.getState(view.state)!.find().length + 1 + pagesBefore(view.state.doc)
-        const y = view.coordsAtPos(view.state.selection.head, 1).top - view.dom.getBoundingClientRect().top
+        let y = 0
+        unscaled(() => (y = view.coordsAtPos(view.state.selection.head, 1).top - view.dom.getBoundingClientRect().top))
         const page = Math.min(pages, Math.max(1, Math.floor(y / (PAGE.height + PAGE.gap)) + 1))
         if (pages !== last?.pages || page !== last.page) onLayout((last = { pages, page }))
       }
