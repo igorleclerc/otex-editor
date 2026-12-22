@@ -2,7 +2,7 @@ import type { Node } from 'prosemirror-model'
 import { EditorState, NodeSelection, TextSelection, type Command } from 'prosemirror-state'
 import { describe, expect, it } from 'vitest'
 import { insertPageBreak, setStyle, toggleList } from './commands'
-import { activeFigure, insertFigures, leaveCaption, selectFigureFromCaption, setFigure } from './figure'
+import { activeFigure, insertFigures, leaveCaption, setFigure, stopAtCaptionStart } from './figure'
 import { joinPreviousFigure, leaveRow, placeBeside, figureRows } from './figure-row'
 import { jpegOrientation, naturalWidth } from './image'
 import { getFigureNumbers } from './outline'
@@ -52,12 +52,13 @@ describe('insertion', () => {
 })
 
 describe('édition', () => {
-  it('sort de la légende avec Entrée et sélectionne la figure avec Retour arrière', () => {
+  it('sort de la légende avec Entrée et ne touche pas à la figure avec Retour arrière', () => {
     const root = doc(figure('un'), p('b'))
     const left = run(at(root, 4), leaveCaption)
     expect(shape(left.doc)).toEqual(['figure:un', 'paragraph:', 'paragraph:b'])
     expect(left.selection.$from.index(0)).toBe(1)
-    expect(activeFigure(run(at(root, 2), selectFigureFromCaption))?.pos).toBe(0)
+    expect(stopAtCaptionStart(at(root, 2))).toBe(true)
+    expect(stopAtCaptionStart(at(root, 3))).toBe(false)
   })
 
   it("règle la figure sélectionnée sans perdre la sélection", () => {

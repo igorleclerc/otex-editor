@@ -187,11 +187,11 @@
     figcaption[data-number]::before {
       content: attr(data-number) ' — ';
     }
-    figcaption.empty::before {
+    figcaption.empty:not(.editing)::before {
       color: var(--ink-muted);
       content: 'Ajouter une légende';
     }
-    figcaption.empty[data-number]::before {
+    figcaption.empty[data-number]:not(.editing)::before {
       content: attr(data-number) ' — Ajouter une légende';
     }
     blockquote {

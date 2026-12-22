@@ -1,5 +1,6 @@
 import type { Node } from 'prosemirror-model'
 import { NodeSelection, Plugin, TextSelection, type Command, type EditorState } from 'prosemirror-state'
+import { Decoration, DecorationSet } from 'prosemirror-view'
 import { insertBlocks } from './commands'
 import { placeBeside, sideAt } from './figure-row'
 import { naturalWidth, readImage, type Picture } from './image'
@@ -59,13 +60,9 @@ export const leaveCaption: Command = (state, dispatch) => {
   return true
 }
 
-/** Retour arrière au début d'une légende : sélectionne la figure, qu'un second appui supprime. */
-export const selectFigureFromCaption: Command = (state, dispatch) => {
-  const { $from, empty } = state.selection
-  if (!empty || $from.parent.type !== nodes.caption || $from.parentOffset > 0) return false
-  dispatch?.(state.tr.setSelection(NodeSelection.create(state.doc, $from.before(-1))))
-  return true
-}
+/** Retour arrière au début d'une légende ne touche pas à l'image ou au tableau. */
+export const stopAtCaptionStart: Command = ({ selection: { $from, empty } }) =>
+  empty && $from.parent.type === nodes.caption && $from.parentOffset === 0
 
 /** Suppr à la fin d'une légende ne doit pas y faire entrer le texte qui suit. */
 export const stopAtCaptionEnd: Command = ({ selection: { $from, empty } }) =>
@@ -119,6 +116,19 @@ export const figures = (onError: (message: string) => void) =>
         const node = $from.nodeAfter
         const isWhole = node?.type === nodes.figure && $from.pos + node.nodeSize === $to.pos
         return isWhole ? new NodeSelection($from) : null
+      },
+      // Le texte d'invite s'efface dès que le curseur est dans la légende.
+      decorations: ({ doc, selection: { $from } }) =>
+        $from.parent.type === nodes.caption
+          ? DecorationSet.create(doc, [Decoration.node($from.before(), $from.after(), { class: 'editing' })])
+          : null,
+      // « Figure 1.1 » n'est pas du texte : un clic dessus place le curseur à la fin de la légende.
+      handleClick: (view, pos, event) => {
+        const $pos = view.state.doc.resolve(pos)
+        if ($pos.parent.type !== nodes.caption || $pos.parentOffset > 0 || !$pos.parent.childCount) return false
+        if (event.clientX > view.coordsAtPos(pos, 1).left - 4) return false
+        view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, $pos.end())))
+        return true
       },
       handlePaste: (view, { clipboardData }) => {
         const files = imageFiles(clipboardData)

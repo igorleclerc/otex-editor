@@ -3,7 +3,7 @@ import { EditorState, NodeSelection, TextSelection, type Command } from 'prosemi
 import { CellSelection } from 'prosemirror-tables'
 import { describe, expect, it } from 'vitest'
 import { insertPageBreak, setAlign, setFont, setStyle, toggleList } from './commands'
-import { activeFigure, selectFigureFromCaption } from './figure'
+import { activeFigure, stopAtCaptionStart } from './figure'
 import { parseDocument, serializeDocument } from './file'
 import { getFigureNumbers } from './outline'
 import { schema } from './schema'
@@ -89,7 +89,8 @@ describe('tableau', () => {
     const caption = EditorState.create({ doc: root, selection: TextSelection.create(root, 2) })
     expect(run(caption, enterTable).selection.$from.parent.textContent).toBe('a')
     expect(activeFigure(caption)).toBeNull()
-    expect(activeTable(run(caption, selectFigureFromCaption))?.pos).toBe(0)
+    expect(activeTable(caption)?.pos).toBe(0)
+    expect(stopAtCaptionStart(caption)).toBe(true)
     expect(run(at(root, 'a'), breakCellLine).doc.firstChild!.lastChild!.firstChild!.firstChild!.childCount).toBe(2)
   })
 
