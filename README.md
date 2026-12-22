@@ -29,7 +29,7 @@ Autres commandes :
 
 ### Créer les installateurs
 
-Le plus simple est de passer par GitHub : onglet **Actions**, **Installateurs**, puis **Run workflow**. Une vingtaine de minutes plus tard, les installateurs pour Mac (Apple Silicon et Intel) et pour Windows se téléchargent en bas de la page.
+L'onglet **Actions** de GitHub, **Installateurs**, puis **Run workflow** construit ceux pour Mac (Apple Silicon et Intel) et pour Windows. Ils se téléchargent en bas de la page, une vingtaine de minutes plus tard.
 
 Sur votre machine, `npm run tauri build` écrit l'installateur de votre système dans `src-tauri/target/release/bundle/`.
 
@@ -37,6 +37,15 @@ Les installateurs associent les fichiers `.otex` à l'application, mais ils ne s
 
 - **Mac** : après le refus, ouvrir Réglages Système, Confidentialité et sécurité, puis cliquer sur « Ouvrir quand même ».
 - **Windows** : cliquer sur « Informations complémentaires », puis « Exécuter quand même ».
+
+### Publier une version
+
+1. Changer `version` dans `package.json`, puis fusionner dans `main`.
+2. Poser l'étiquette du même numéro : `git tag v1.2.0 && git push origin v1.2.0`.
+
+GitHub construit les installateurs, les signe et les publie dans **Releases**. Au démarrage suivant, les applications déjà installées téléchargent cette version derrière l'écran d'accueil, vérifient sa signature et redémarrent. « Plus tard » ouvre l'éditeur sans attendre.
+
+La signature demande deux secrets du dépôt, `TAURI_SIGNING_PRIVATE_KEY` et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Sans la clé privée, les applications installées refuseraient toute mise à jour : il faut la garder en lieu sûr. La clé publique est dans `src-tauri/tauri.conf.json`.
 
 ## Structure
 
@@ -66,3 +75,7 @@ L'icône actuelle est provisoire.
 ## Auteurs
 
 Un projet de [@igorleclerc](https://github.com/igorleclerc), développé avec Claude (Anthropic).
+
+## Licence
+
+OTex Editor est un logiciel libre, sous [licence GPL version 3](LICENSE) : chacun peut l'utiliser, le modifier et le partager, à condition que les versions modifiées qu'il diffuse restent libres. Les polices et les outils cités plus haut gardent leur propre licence.
