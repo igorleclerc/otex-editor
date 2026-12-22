@@ -68,6 +68,13 @@
     },
     "fileAssociations": [
       {
+        "ext": ["tex"],
+        "name": "Document LaTeX",
+        "description": "Document LaTeX",
+        "mimeType": "text/x-tex",
+        "role": "Editor"
+      },
+      {
         "ext": ["otex"],
         "name": "Document OTex",
         "description": "Document OTex",

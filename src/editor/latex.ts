@@ -24,7 +24,8 @@ const pt = (value: number) => `${Number(value.toFixed(2))}pt`
 /** Des pixels de page aux points de LaTeX. */
 const px = (value: number) => pt(value / PX_PER_PT)
 
-const fontCommand = (font: FontId) => `\\otex${font.replace(/-/g, '')}`
+/** La commande qui choisit une police du document. */
+export const fontCommand = (font: FontId) => `\\otex${font.replace(/-/g, '')}`
 
 const SPECIALS: Record<string, string> = {
   '\\': '\\textbackslash{}',
@@ -141,6 +142,8 @@ class LatexWriter {
   readonly #sheet: Sheet
   /** Raccourcit un titre de chapitre pour l'en-tête, si l'en-tête ou le pied de page le montre. */
   readonly #shorten: ((title: string) => string) | null
+  /** Le nom de chaque image, si l'appelant le choisit. */
+  readonly #pathOf?: (src: string) => string
 
   constructor(
     lineHeight: number,
@@ -148,7 +151,9 @@ class LatexWriter {
     targets: Targets,
     sheet: Sheet,
     shorten: ((title: string) => string) | null,
+    pathOf?: (src: string) => string,
   ) {
+    this.#pathOf = pathOf
     this.#sheet = sheet
     this.#shorten = shorten
     this.#lineHeight = lineHeight
@@ -161,6 +166,7 @@ class LatexWriter {
   }
 
   #imageName(src: string): string {
+    if (this.#pathOf) return this.#pathOf(src)
     let image = this.#images.get(src)
     if (!image) {
       const [, type, data] = IMAGE_SOURCE.exec(src)!
@@ -219,7 +225,8 @@ class LatexWriter {
         }
       }
     }
-    return `\\thispagestyle{empty}\\vbox to\\textheight{\\parskip0pt\\hyphenpenalty10000\n${drawAll(composeTitlePage(page, margin / scale))}}\\newpage`
+    // `\kern0pt` : une dernière ligne qui descend sous le cadre repousserait toute la page à la suivante.
+    return `\\thispagestyle{empty}\\vbox to\\textheight{\\parskip0pt\\hyphenpenalty10000\n${drawAll(composeTitlePage(page, margin / scale))}\\kern0pt}\\newpage`
   }
 
   #citation({ attrs: { items } }: Node): Span[] {
@@ -468,7 +475,7 @@ class LatexWriter {
   }
 }
 
-function fontOptions(font: FontId) {
+export function fontOptions(font: FontId) {
   const files: { bold: string; italic: string; boldItalic: string; smallCaps?: string } = FONTS[font].files
   const options = [
     `BoldFont=${files.bold}`,
@@ -479,7 +486,7 @@ function fontOptions(font: FontId) {
   return `{${FONTS[font].files.regular}}[${options.join(',')}]`
 }
 
-function usedFonts(doc: Node): FontId[] {
+export function usedFonts(doc: Node): FontId[] {
   const fonts = new Set<FontId>()
   doc.descendants((node) => {
     for (const mark of node.marks) if (mark.type.name === 'font_family') fonts.add(mark.attrs.font)
@@ -521,8 +528,15 @@ function pageStyle(doc: Node, bands: Bands, sheet: Sheet): string {
 \\pagestyle{otex}`
 }
 
-/** Traduit le document en LaTeX. Les mesures reprennent celles de la page affichée. */
-export function toLatex(doc: Node, references: References = NO_REFERENCES): LatexDocument {
+/** La page de garde seule. Elle emploie la boîte `\otexformula`. */
+export const titlePageToLatex = (page: TitlePage, sheet: Sheet, pathOf: (src: string) => string): string =>
+  new LatexWriter(1, NO_REFERENCES, new Map(), sheet, null, pathOf).titlePage(page)
+
+/**
+ * Traduit le document en LaTeX. Les mesures reprennent celles de la page affichée.
+ * `extra` contient les commandes ajoutées par l'auteur au début de son fichier.
+ */
+export function toLatex(doc: Node, references: References = NO_REFERENCES, extra = ''): LatexDocument {
   const { font, fontSize: size, lineSpacing, bands, titlePage } = doc.attrs as {
     font: FontId
     fontSize: number
@@ -640,7 +654,7 @@ ${usedFonts(doc)
 \\makeatother
 ${listFiles(doc)}
 ${pageStyle(doc, bands, sheet)}
-\\begin{document}
+${extra}\\begin{document}
 ${body}${showsTotal(bands) ? `\n${LAST_PAGE}` : ''}
 \\end{document}
 `

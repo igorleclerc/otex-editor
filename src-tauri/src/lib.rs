@@ -55,6 +55,7 @@ pub fn run() {
             links::open_link,
             documents::open_document,
             documents::open_requested_document,
+            documents::choose_document_path,
             documents::save_document,
             tex_files::read_tex_files,
             recent::list_recent,

@@ -2,9 +2,9 @@
 
 Éditeur LaTeX moderne et simple : on écrit dans une interface visuelle, sans taper de commandes LaTeX.
 
-**État actuel :** on part d'un modèle ou d'une page vierge depuis l'écran d'accueil, on écrit sur la page telle qu'elle sera, et le PDF s'exporte. L'éditeur gère les styles, les images, les tableaux, les équations, les notes, les liens, la bibliographie (DOI, ISBN, `.bib`), les renvois, les tables automatiques, la page de garde, le format de la page, l'en-tête et le pied de page. Les documents s'enregistrent au format `.otex`. Tout ce qui est visible dans l'interface fonctionne.
+**État actuel :** on part d'un modèle ou d'une page vierge depuis l'écran d'accueil, on écrit sur la page telle qu'elle sera, et le PDF s'exporte. L'éditeur gère les styles, les images, les tableaux, les équations, les notes, les liens, la bibliographie (DOI, ISBN, `.bib`), les renvois, les tables automatiques, la page de garde, le format de la page, l'en-tête et le pied de page. Les documents sont des fichiers `.tex`, avec leurs images dans `images/` et leurs sources dans un `.bib`. L'éditeur ouvre aussi les `.tex` écrits ailleurs : il montre leurs schémas et leurs tableaux, et ne réécrit que ce que l'on modifie. Les anciens documents `.otex` s'ouvrent encore et s'enregistrent en `.tex`. Tout ce qui est visible dans l'interface fonctionne.
 
-Prévu pour la v2 : glossaire, mise en page sur deux colonnes, mode concentration, notes de fin, blocs de code, vue du code LaTeX, import `.tex`, correcteur orthographique.
+Prévu pour la v2 : glossaire, mise en page sur deux colonnes, mode concentration, notes de fin, blocs de code, vue du code LaTeX, correcteur orthographique.
 
 ## Lancer l'application
 
@@ -33,7 +33,7 @@ L'onglet **Actions** de GitHub, **Installateurs**, puis **Run workflow** constru
 
 Sur votre machine, `npm run tauri build` écrit l'installateur de votre système dans `src-tauri/target/release/bundle/`.
 
-Les installateurs associent les fichiers `.otex` à l'application, mais ils ne sont pas signés par un compte développeur payant. Le système demande donc une confirmation au premier lancement :
+Les installateurs associent les fichiers `.tex` et `.otex` à l'application, mais ils ne sont pas signés par un compte développeur payant. Le système demande donc une confirmation au premier lancement :
 
 - **Mac** : après le refus, ouvrir Réglages Système, Confidentialité et sécurité, puis cliquer sur « Ouvrir quand même ».
 - **Windows** : cliquer sur « Informations complémentaires », puis « Exécuter quand même ».
@@ -49,7 +49,9 @@ La signature demande deux secrets du dépôt, `TAURI_SIGNING_PRIVATE_KEY` et `TA
 
 ## Fichiers LaTeX
 
-OTex ouvre aussi les fichiers `.tex` et travaille directement dedans. Les passages que l'on ne touche pas sont réécrits à l'identique, et le LaTeX inconnu s'affiche comme du code, modifiable dans la page. Le PDF suit les réglages du fichier, avec ses images, ses chapitres et sa bibliographie BibTeX. Tectonic ne sait pas empêcher un document d'écrire des fichiers : OTex demande donc, une fois par dossier, si l'auteur est de confiance.
+Un document créé par OTex est un `.tex` ordinaire (XeLaTeX) : ses réglages sont dans un commentaire du préambule, que l'application relit. Les commandes ajoutées après « fin des réglages d'OTex » sont gardées. Si ce préambule est modifié à la main, le fichier est traité comme un `.tex` venu d'ailleurs.
+
+OTex ouvre aussi les fichiers `.tex` écrits ailleurs et travaille directement dedans. Les passages que l'on ne touche pas sont réécrits à l'identique, et le LaTeX inconnu s'affiche comme du code, modifiable dans la page. Le PDF suit les réglages du fichier, avec ses images, ses chapitres et sa bibliographie, BibTeX ou `biblatex`. Tectonic ne sait pas empêcher un document d'écrire des fichiers : OTex demande donc, une fois par dossier, si l'auteur est de confiance.
 
 ## Structure
 

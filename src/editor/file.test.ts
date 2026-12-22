@@ -39,8 +39,8 @@ describe('fichiers .otex', () => {
   })
 
   it('propose un nom de fichier valable sous Windows', () => {
-    expect(suggestName('Étude : le cas A/B ?')).toBe('Étude le cas A B.otex')
-    expect(suggestName('...')).toBe('Document.otex')
-    expect(suggestName(undefined)).toBe('Document.otex')
+    expect(suggestName('Étude : le cas A/B ?')).toBe('Étude le cas A B.tex')
+    expect(suggestName('...')).toBe('Document.tex')
+    expect(suggestName(undefined)).toBe('Document.tex')
   })
 })

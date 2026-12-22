@@ -1,8 +1,9 @@
 import type { Mark, Node } from 'prosemirror-model'
 import { ReplaceAroundStep, ReplaceStep, type Step, AddMarkStep, DocAttrStep, AttrStep } from 'prosemirror-transform'
-import type { TexDocument } from './from-tex'
-import { IMAGE_SOURCE } from './image'
-import { escapeLatex, linkTarget } from './latex'
+import { readTex, type TexDocument } from './from-tex'
+import { IMAGE_SOURCE, type Picture } from './image'
+import { escapeLatex, fontCommand, linkTarget } from './latex'
+import { citeCommand, describeBlock, fingerprint, nativeHeader, usesFiles } from './native'
 import type { CitedItem } from './references'
 import { schema, type SideAlign } from './schema'
 import { describe, targetsById, type Targets } from './targets'
@@ -36,20 +37,9 @@ const COMMANDS: Record<string, string> = {
 const QUOTES: Record<string, string> = { '’': "'", '‘': '`', '“': '``', '”': "''", '–': '--', '—': '---', '…': '\\dots{}' }
 
 /** Le texte tel qu'un auteur l'écrirait, compris par toutes les versions de LaTeX. */
-const escapeText = (text: string) =>
-  escapeLatex(text)
-    .replaceAll('\\textquotedbl{}', '"')
-    .replace(/[’‘“”–—…]/g, (character) => QUOTES[character])
-
-/** Deux images différentes n'ont pas le même nom : rien n'est remplacé dans le dossier de l'auteur. */
-function fingerprint(data: string): string {
-  let [low, high] = [0x811c9dc5, 0x1000193]
-  for (let index = 0; index < data.length; index++) {
-    low = Math.imul(low ^ data.charCodeAt(index), 0x01000193)
-    high = Math.imul(high ^ data.charCodeAt(index), 0x5bd1e995)
-  }
-  return [low, high].map((part) => (part >>> 0).toString(16).padStart(8, '0')).join('')
-}
+const escapeText = (text: string) => unicodeText(text).replace(/[’‘“”–—…]/g, (character) => QUOTES[character])
+/** Un fichier créé par OTex se compile avec XeLaTeX, qui lit tous les signes. */
+const unicodeText = (text: string) => escapeLatex(text).replaceAll('\\textquotedbl{}', '"')
 
 class TexWriter {
   readonly #file: TexFile
@@ -61,14 +51,17 @@ class TexWriter {
   readonly #citeInText: string
   readonly images: NewImage[] = []
   readonly #paths: Map<string, string>
+  readonly #isNative: boolean
 
   constructor(file: TexFile, doc: Node) {
     this.#file = file
+    this.#isNative = !!file.native
     this.#targets = targetsById(doc)
     this.#headings = doc.attrs.hasChapters ? ['chapter', 'section', 'subsection'] : ['section', 'subsection', 'subsubsection']
-    this.#cite = /\\(autocite|parencite|citep)\b/.exec(file.source)?.[1] ?? 'cite'
-    this.#citeInText = /\{biblatex\}/.test(file.source) ? 'textcite' : 'citet'
-    this.#paths = new Map(file.images)
+    this.#cite = file.native ? citeCommand(doc.attrs.citationStyle) : /\\(autocite|parencite|citep)\b/.exec(file.source)?.[1] ?? 'cite'
+    this.#citeInText = file.native || /\{biblatex\}/.test(file.source) ? 'textcite' : 'citet'
+    // Un fichier d'OTex donne toujours à ses images un nom tiré de leur contenu.
+    this.#paths = new Map(file.native ? [] : file.images)
   }
 
   #labelName(id: string) {
@@ -78,7 +71,7 @@ class TexWriter {
     return id ? `\\label{${this.#labelName(id)}}` : ''
   }
 
-  #imagePath(src: string): string {
+  readonly imagePath = (src: string): string => {
     let path = this.#paths.get(src)
     if (!path) {
       const [, type, data] = IMAGE_SOURCE.exec(src)!
@@ -123,6 +116,7 @@ class TexWriter {
 
   #mark(text: string, mark: Mark): string {
     if (mark.type === marks.link) return `\\href{${linkTarget(mark.attrs.href)}}{${text}}`
+    if (mark.type === marks.font_family) return `{${fontCommand(mark.attrs.font)} ${text}}`
     if (mark.type === marks.font_size) {
       const size = Number(mark.attrs.size.toFixed(2))
       return `{\\fontsize{${size}}{${Number((size * 1.2).toFixed(2))}}\\selectfont ${text}}`
@@ -139,7 +133,7 @@ class TexWriter {
         const child = children[index]
         const mark = child.marks[depth]
         if (!mark) {
-          text += child.isText ? escapeText(child.text!) : this.#inlineNode(child)
+          text += child.isText ? (this.#isNative ? unicodeText : escapeText)(child.text!) : this.#inlineNode(child)
           index++
           continue
         }
@@ -151,6 +145,8 @@ class TexWriter {
       return text
     }
     result = write(node.children, 0)
+    // LaTeX refuse un paragraphe qui commence par un saut de ligne.
+    if (this.#isNative && result.startsWith('\\\\')) result = `\\leavevmode${result}`
     // LaTeX prendrait un « [ » ou une « * » après « \\ » pour une option.
     return result.replace(/\\\\\n(?=[[*])/g, '\\\\{}\n').trim()
   }
@@ -162,6 +158,7 @@ class TexWriter {
         return node.textContent
       case nodes.paragraph: {
         const text = this.inline(node)
+        if (!text && this.#isNative) return '\\mbox{}'
         if (attrs.align === 'justify' || !text) return text
         const environment = attrs.align === 'center' ? 'center' : 'flushleft'
         return `\\begin{${environment}}\n${text}\n\\end{${environment}}`
@@ -171,6 +168,7 @@ class TexWriter {
       case nodes.page_break:
         return '\\newpage'
       case nodes.contents:
+        if (this.#isNative && attrs.kind === 'headings' && attrs.depth < 3) return `\\setcounter{tocdepth}{${attrs.depth - 1}}\\tableofcontents`
         return `\\${{ headings: 'tableofcontents', figures: 'listoffigures', tables: 'listoftables' }[attrs.kind as string]}`
       case nodes.equation: {
         const aligned = /^\\begin\{(align|gather)ed\}(.*)\\end\{\1ed\}$/s.exec(attrs.latex)
@@ -180,6 +178,7 @@ class TexWriter {
           : `\\[ ${attrs.latex} \\]`
       }
       case nodes.bibliography:
+        if (!attrs.title && (this.#isNative || /\{biblatex\}/.test(this.#file.source))) return '\\printbibliography[heading=none]'
         return /^[^%\n]*?(\\(?:printbibliography(?:\[[^\]]*\])?|bibliography\{[^{}]*\}))/m.exec(this.#file.source)?.[1] ?? '\\printbibliography'
       case nodes.blockquote:
         return `\\begin{quote}\n${this.#blocks(node)}\n\\end{quote}`
@@ -223,7 +222,7 @@ class TexWriter {
     const width = isColumn ? '\\linewidth' : `${node.attrs.width / 100}\\textwidth`
     return [
       `  \\${align}`,
-      `  \\includegraphics[width=${width}]{${this.#imagePath(node.attrs.src)}}`,
+      `  \\includegraphics[width=${width}]{${this.imagePath(node.attrs.src)}}`,
       ...this.#caption(node),
     ].join('\n')
   }
@@ -269,8 +268,55 @@ const PACKAGES: [name: string, use: RegExp, alternatives: RegExp][] = [
   ['array', /\\arraybackslash/, /\barray\b|tabularx|booktabs/],
 ]
 
-/** Le fichier `.tex` avec les modifications de l'auteur, et les images qu'il faut lui joindre. */
-export function writeTex(doc: Node, file: TexFile): { source: string; images: NewImage[] } {
+/** Un fichier créé par OTex, avant son premier enregistrement. */
+export const newTexFile = (doc: Node): TexFile => ({
+  source: '',
+  blocks: [],
+  bodyStart: 0,
+  bodyEnd: 0,
+  labels: new Map(),
+  images: new Map(),
+  settings: doc.attrs as TexFile['settings'],
+  native: { extra: '' },
+})
+
+export interface WrittenTex {
+  source: string
+  images: NewImage[]
+  /** Le document cite des fichiers de son dossier qu'OTex ne sait pas emporter ailleurs. */
+  needsFolder: boolean
+}
+
+/** Relit ce qui vient d'être écrit, et décrit en commentaire ce qui n'en reviendrait pas identique. */
+function describeLosses(
+  source: string,
+  doc: Node,
+  written: { node: Node; start: number; end: number; isNew: boolean }[],
+  writer: TexWriter,
+): string {
+  const pictures = new Map<string, Picture>()
+  doc.descendants(({ type, attrs }) => {
+    if (type === nodes.figure) pictures.set(writer.imagePath(attrs.src), attrs as Picture)
+  })
+  for (const logo of (doc.attrs.titlePage?.logos ?? []) as Picture[]) pictures.set(writer.imagePath(logo.src), logo)
+  const read = new Map(readTex(source, { pictures, sources: doc.attrs.sources }).blocks.map((block) => [block.start, block]))
+  let result = ''
+  let last = 0
+  for (const { node, start, end, isNew } of written) {
+    if (!isNew || start === end) continue
+    const found = read.get(start)
+    if (found?.end === end && found.node.eq(node)) continue
+    result += source.slice(last, start) + describeBlock(node, source.slice(start, end), writer.imagePath)
+    last = end
+  }
+  return result + source.slice(last)
+}
+
+/**
+ * Le fichier `.tex` avec les modifications de l'auteur, et les images qu'il faut lui joindre.
+ * `bibliography` est le nom du fichier de sources d'un document créé par OTex.
+ */
+export function writeTex(doc: Node, file: TexFile, bibliography = 'sources.bib'): WrittenTex {
   const writer = new TexWriter(file, doc)
   const { source, blocks, bodyStart, bodyEnd } = file
   const ranks = new Map(blocks.map(({ node }, rank) => [node, rank]))
@@ -295,6 +341,8 @@ export function writeTex(doc: Node, file: TexFile): { source: string; images: Ne
     index = end
   }
 
+  /** La place de chaque élément dans `result`. */
+  const ranges: { node: Node; start: number; end: number; isNew: boolean }[] = []
   let result = ''
   let written = ''
   let last = -1
@@ -310,11 +358,25 @@ export function writeTex(doc: Node, file: TexFile): { source: string; images: Ne
     if (index && (isNew || entries[index - 1].isNew) && !gap.includes('\n')) gap = '\n'
     // Une ligne sautée dans l'éditeur n'écrit rien.
     result += (text ? gap : '') + text
+    ranges.push({ node, start: result.length - text.length, end: result.length, isNew })
     last = rank
   })
   const isTail = last === blocks.length - 1 && last >= 0
   let tail = isTail ? source.slice(blocks[last].end, bodyEnd) : '\n'
   if (entries.at(-1)?.isNew && !tail.includes('\n')) tail = '\n'
+
+  if (file.native) {
+    const { extra } = file.native
+    const header = nativeHeader(doc, extra, bibliography, writer.imagePath)
+    const shift = ({ start, end, ...range }: (typeof ranges)[number]) => ({ ...range, start: start + header.length, end: end + header.length })
+    const complete = `${header}${result}${tail}${source.slice(bodyEnd) || '\\end{document}\n'}`
+    let needsFolder = usesFiles(extra)
+    doc.descendants((node) => {
+      if (node.type === nodes.figure) writer.imagePath(node.attrs.src)
+      needsFolder ||= usesFiles(node.type === nodes.latex_block ? node.textContent : (node.attrs.latex ?? ''))
+    })
+    return { source: describeLosses(complete, doc, ranges.map(shift), writer), images: writer.images, needsFolder }
+  }
 
   const begin = '\\begin{document}'
   const preamble = source.slice(0, bodyStart - begin.length)
@@ -324,6 +386,7 @@ export function writeTex(doc: Node, file: TexFile): { source: string; images: Ne
   return {
     source: `${preamble}${separator}${added}${begin}${result}${tail}${source.slice(bodyEnd)}`,
     images: writer.images,
+    needsFolder: true,
   }
 }
 

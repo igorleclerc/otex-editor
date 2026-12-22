@@ -406,14 +406,14 @@ pub fn draw_latex(
     compiler: State<'_, Compiler>,
     chosen: State<'_, ChosenPaths>,
     latex: String,
-    tex_file: PathBuf,
+    tex_file: Option<PathBuf>,
 ) -> Result<Response, String> {
-    if !chosen.contains(&tex_file) {
+    if tex_file.as_ref().is_some_and(|path| !chosen.contains(path)) {
         return Err("Ce fichier n'a pas été choisi dans l'application.".into());
     }
     let job = Job {
         latex: &latex,
-        folder: tex_file.parent(),
+        folder: tex_file.as_deref().and_then(Path::parent),
         is_sketch: true,
         ..Job::default()
     };

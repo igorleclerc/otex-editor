@@ -1,5 +1,6 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { sketchesToLatex, type Drawing, type Sketch } from '../editor/latex-preview'
+import { toLatex } from '../editor/latex'
 import { listTargets } from '../editor/targets'
 import { forTectonic } from '../editor/tectonic'
 import { editor } from '../editor/editor.svelte'
@@ -15,10 +16,13 @@ const SCALE = 3
 async function compile(sketches: Sketch[]): Promise<(Drawing | null)[] | null> {
   const { tex, path } = session
   if (!tex) return null
+  const doc = editor.document
   const labels = new Map(
-    listTargets(editor.document).flatMap(({ id, number }) => (id && number ? [[tex.labels.get(id) ?? id, number] as const] : [])),
+    listTargets(doc).flatMap(({ id, number }) => (id && number ? [[tex.labels.get(id) ?? id, number] as const] : [])),
   )
-  const preamble = forTectonic(tex.source.slice(0, tex.bodyStart).replace(/\\begin\{document\}$/, ''))
+  const preamble = tex.native
+    ? toLatex(doc.type.create(doc.attrs), undefined, tex.native.extra).source.split('\\begin{document}')[0]
+    : forTectonic(tex.source.slice(0, tex.bodyStart).replace(/\\begin\{document\}$/, ''))
   let data: ArrayBuffer
   try {
     data = await invoke<ArrayBuffer>('draw_latex', { latex: sketchesToLatex(preamble, sketches, labels), texFile: path })
@@ -51,10 +55,10 @@ async function compile(sketches: Sketch[]): Promise<(Drawing | null)[] | null> {
 const refused = new Set<string>()
 
 export async function drawLatex(sketches: Sketch[]): Promise<(Drawing | null)[] | null> {
-  const { tex, path } = session
-  if (!isTauri() || !tex || !path || refused.has(path)) return null
-  if (!(await isTrusted(path, true, editor.document))) {
-    refused.add(path)
+  const { tex, origin } = session
+  if (!isTauri() || !tex || (origin && refused.has(origin))) return null
+  if (!(await isTrusted(origin, tex, editor.document))) {
+    if (origin) refused.add(origin)
     return null
   }
   const together = await compile(sketches)
