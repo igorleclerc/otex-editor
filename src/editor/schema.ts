@@ -2,6 +2,8 @@ import { DOMParser, Fragment, Schema, type DOMOutputSpec, type MarkSpec, type No
 
 import { figureSize, IMAGE_SOURCE } from './image'
 import { mathError } from './math'
+import type { CitedItem } from './references'
+import { checkSources } from './sources'
 import { DEFAULT_FONT, FONTS, isFont, PX_PER_PT } from './typography'
 
 export type Align = 'justify' | 'left' | 'center'
@@ -44,6 +46,25 @@ function parseEquation({ dataset }: HTMLElement) {
   const latex = dataset.latex ?? ''
   if (!latex.trim() || mathError(latex)) return false
   return { latex, align: dataset.align === 'left' ? 'left' : 'center', numbered: dataset.numbered !== 'false' }
+}
+
+function checkCitation(value: unknown) {
+  const isItem = (item: unknown) => {
+    const { key, page } = (item ?? {}) as Partial<CitedItem>
+    return typeof key === 'string' && !!key && typeof page === 'string'
+  }
+  if (!Array.isArray(value) || !value.length || !value.every(isItem)) throw new RangeError('Citation incorrecte')
+}
+
+/** Relit une citation copiée depuis l'éditeur. */
+function parseCitation({ dataset }: HTMLElement) {
+  try {
+    const items = (JSON.parse(dataset.citation ?? '') as CitedItem[]).map(({ key, page }) => ({ key, page }))
+    checkCitation(items)
+    return { items }
+  } catch {
+    return false
+  }
 }
 
 function checkPositive(value: unknown) {
@@ -138,6 +159,8 @@ const nodes = {
       font: { default: DEFAULT_FONT, validate: checkFont },
       fontSize: { default: 12, validate: 'number' },
       lineSpacing: { default: 1.5, validate: 'number' },
+      /** Tout ce que l'auteur peut citer. Le fichier `.otex` se suffit à lui-même. */
+      sources: { default: [], validate: checkSources },
     },
   },
   paragraph: {
@@ -196,6 +219,26 @@ const nodes = {
     leafText: (node) => node.attrs.latex,
     parseDOM: [{ tag: 'span[data-latex]', getAttrs: parseEquation }],
     toDOM: ({ attrs: { latex } }): DOMOutputSpec => ['span', { 'data-latex': latex }, latex],
+  },
+  /** Un appel de citation, comme « (Lamport, 1994) ». Son texte dépend du style de citation. */
+  citation: {
+    inline: true,
+    group: 'inline',
+    atom: true,
+    attrs: { items: { validate: checkCitation } },
+    parseDOM: [{ tag: 'span[data-citation]', getAttrs: parseCitation }],
+    toDOM: ({ attrs: { items } }): DOMOutputSpec => [
+      'span',
+      { 'data-citation': JSON.stringify(items) },
+      `(${(items as CitedItem[]).map(({ key }) => key).join(' ; ')})`,
+    ],
+  },
+  /** La liste des sources citées, tenue à jour par l'application. Son titre est un titre ordinaire. */
+  bibliography: {
+    group: 'block',
+    atom: true,
+    parseDOM: [{ tag: 'div[data-bibliography]' }],
+    toDOM: (): DOMOutputSpec => ['div', { 'data-bibliography': '' }],
   },
   /**
    * Une note de bas de page, placée dans la phrase à l'endroit de son appel. Elle n'est pas du groupe

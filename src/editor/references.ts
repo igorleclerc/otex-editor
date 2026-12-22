@@ -1,0 +1,149 @@
+import { invoke, isTauri } from '@tauri-apps/api/core'
+import type { Node } from 'prosemirror-model'
+import { Plugin, PluginKey } from 'prosemirror-state'
+import { Decoration, DecorationSet } from 'prosemirror-view'
+import { usedFields, type Source } from './sources'
+
+/** Une source dans une citation, avec les pages citées. */
+export interface CitedItem {
+  key: string
+  page: string
+}
+
+/** Un morceau de texte mis en forme par le style de citation. */
+export interface Span {
+  text: string
+  bold?: boolean
+  italic?: boolean
+  small_caps?: boolean
+  superscript?: boolean
+  url?: string
+}
+
+/** Le texte des citations et de la liste des références. */
+export interface References {
+  /** Par citation, telle que l'écrit `citationId`. */
+  citations: ReadonlyMap<string, Span[]>
+  list: { key: string; text: Span[] }[]
+}
+
+export const NO_REFERENCES: References = { citations: new Map(), list: [] }
+/** Une citation dont toutes les sources ont disparu, par exemple après un collage depuis un autre document. */
+export const MISSING: Span[] = [{ text: '(source absente)' }]
+
+/** Où couper une adresse web trop longue pour la ligne, à l'écran comme dans le PDF. */
+export const URL_BREAKS = /(?<=[/.?&=_-])(?=[^/])/
+
+export const citationId = (items: CitedItem[]) => JSON.stringify(items.map(({ key, page }) => [key, page]))
+
+interface Request {
+  sources: Source[]
+  citations: CitedItem[][]
+}
+
+/** Les citations différentes du document, dans l'ordre, et leurs sources. */
+function requestFor(doc: Node): Request {
+  const citations = new Map<string, CitedItem[]>()
+  doc.descendants((node) => {
+    if (node.type.name === 'citation') citations.set(citationId(node.attrs.items), node.attrs.items)
+  })
+  const cited = new Set([...citations.values()].flat().map(({ key }) => key))
+  return {
+    sources: (doc.attrs.sources as Source[]).filter(({ key }) => cited.has(key)).map(usedFields),
+    citations: [...citations.values()],
+  }
+}
+
+async function format({ sources, citations }: Request): Promise<References> {
+  if (!citations.length) return NO_REFERENCES
+  // Hors de l'application, pendant le développement, il n'y a pas de quoi mettre en forme.
+  const answer = isTauri()
+    ? await invoke<{ citations: Span[][]; list: References['list'] }>('format_references', { sources, citations })
+    : {
+        citations: citations.map((items) => [{ text: `(${items.map(({ key }) => key).join(' ; ')})` }]),
+        list: sources.map(({ key, title = '' }) => ({ key, text: [{ text: title }] })),
+      }
+  return {
+    citations: new Map(citations.map((items, i) => [citationId(items), answer.citations[i].length ? answer.citations[i] : MISSING])),
+    list: answer.list,
+  }
+}
+
+export const formatReferences = (doc: Node) => format(requestFor(doc))
+
+/** Une seule source, telle qu'elle apparaîtra dans la liste. */
+export async function formatSource(source: Source): Promise<Span[]> {
+  const { list } = await format({ sources: [usedFields(source)], citations: [[{ key: source.key, page: '' }]] })
+  return list[0]?.text ?? []
+}
+
+interface State {
+  references: References
+  /** Ce qui a été demandé pour obtenir `references`. */
+  request: string
+  decorations: DecorationSet
+}
+
+export const referencesKey = new PluginKey<State>('references')
+
+/** Transmet leur texte aux vues des citations et de la liste. `undefined` tant qu'il n'est pas connu. */
+export interface ReferenceSpec {
+  text?: Span[]
+  list?: References['list']
+}
+
+function decorate(doc: Node, { citations, list }: References) {
+  const decorations: Decoration[] = []
+  doc.descendants((node, pos) => {
+    let spec: ReferenceSpec
+    if (node.type.name === 'citation') spec = { text: citations.get(citationId(node.attrs.items)) }
+    else if (node.type.name === 'bibliography') spec = { list }
+    else return
+    decorations.push(Decoration.node(pos, pos + 1, {}, spec))
+  })
+  return DecorationSet.create(doc, decorations)
+}
+
+/** Garde le texte des citations à jour. L'application le calcule à part : il arrive un instant après la frappe. */
+export const references = () =>
+  new Plugin<State>({
+    key: referencesKey,
+    state: {
+      init: (_, { doc }) => ({ references: NO_REFERENCES, request: '', decorations: decorate(doc, NO_REFERENCES) }),
+      apply: (tr, state) => {
+        const answer: Pick<State, 'references' | 'request'> | undefined = tr.getMeta(referencesKey)
+        if (!answer && !tr.docChanged) return state
+        const { references, request } = answer ?? state
+        return { references, request, decorations: decorate(tr.doc, references) }
+      },
+    },
+    props: {
+      decorations: (state) => referencesKey.getState(state)?.decorations,
+    },
+    view: (view) => {
+      let pending: string | null = null
+      const update = () => {
+        const wanted = requestFor(view.state.doc)
+        const request = JSON.stringify(wanted)
+        if (request === pending) return
+        if (request === referencesKey.getState(view.state)!.request) {
+          pending = null
+          return
+        }
+        pending = request
+        void format(wanted).then((references) => {
+          // Le document a encore changé, ou la vue n'existe plus.
+          if (pending !== request) return
+          pending = null
+          view.dispatch(view.state.tr.setMeta(referencesKey, { references, request }).setMeta('addToHistory', false))
+        })
+      }
+      update()
+      return {
+        update: (_, previous) => {
+          if (previous.doc !== view.state.doc) update()
+        },
+        destroy: () => (pending = null),
+      }
+    },
+  })

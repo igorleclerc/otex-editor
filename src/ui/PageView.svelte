@@ -272,6 +272,35 @@
       outline: 2px solid var(--accent);
       outline-offset: 1px;
     }
+    .citation {
+      cursor: default;
+    }
+    .citation.missing {
+      color: #b3261e;
+    }
+    .citation.ProseMirror-selectednode {
+      border-radius: var(--radius-sm);
+      outline: 2px solid var(--accent);
+      outline-offset: 1px;
+    }
+    .reference {
+      margin: 0 0 12px;
+      padding-left: 32px;
+      text-align: justify;
+      text-indent: -32px;
+      cursor: default;
+    }
+    .bibliography.empty::before {
+      display: block;
+      margin-bottom: 12px;
+      color: var(--ink-muted);
+      content: 'Les sources citées apparaîtront ici.';
+    }
+    .bibliography.ProseMirror-selectednode {
+      border-radius: var(--radius-md);
+      outline: 2px solid var(--accent);
+      outline-offset: 6px;
+    }
     .ProseMirror {
       counter-reset: footnote;
     }
@@ -396,7 +425,7 @@
       -webkit-user-select: none;
       pointer-events: none;
     }
-    .measuring .page-spacer {
+    &.measuring .page-spacer {
       display: none;
     }
     .page-break {

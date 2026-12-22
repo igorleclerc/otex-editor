@@ -6,6 +6,8 @@ import { EditorState, TextSelection, type Command } from 'prosemirror-state'
 import { EditorView } from 'prosemirror-view'
 import { dialog } from '../state/dialog.svelte'
 import { equationEditor } from '../state/equation.svelte'
+import { bibliography } from '../state/bibliography.svelte'
+import { activeCitation, countCitations, isBibliographySelected } from './citation'
 import { activeAlign, activeFont, activeFontSize, activeList, activeStyle, isMarkActive } from './commands'
 import { activeEquation, placeEquation, type EquationDraft } from './equation'
 import { activeFigure, insertImageFiles, setFigure } from './figure'
@@ -17,6 +19,7 @@ import type { Layout } from './pagination'
 import { createPlugins } from './plugins'
 import { sampleDocument } from './sample'
 import { schema, type EquationAlign, type SideAlign, type MarkName, type TableBorders } from './schema'
+import type { Source } from './sources'
 import { activeCellAlign, activeTable } from './table'
 import { messageOf } from '../state/error'
 import type { FontId } from './typography'
@@ -83,6 +86,7 @@ class Editor {
         onLayout: (layout) => (this.layout = layout),
         onError: showImageError,
         onEditEquation: () => this.editEquation(),
+        onOpenSource: (key) => bibliography.open(key),
       }),
     }),
   )
@@ -127,6 +131,11 @@ class Editor {
   })
   /** Le curseur est dans une note de bas de page. */
   readonly inFootnote = $derived(!!activeFootnote(this.#state))
+  /** Les sources de la citation sélectionnée. */
+  readonly citation = $derived(activeCitation(this.#state)?.items ?? null)
+  readonly inBibliography = $derived(isBibliographySelected(this.#state))
+  readonly sources = $derived(this.#doc.attrs.sources as Source[])
+  readonly citationCounts = $derived(countCitations(this.#doc))
   /** Position du titre de la section courante, pour le plan. */
   readonly currentSection = $derived.by(() => {
     const { from } = this.#state.selection
@@ -177,6 +186,20 @@ class Editor {
     if (!view) return
     command(view.state, view.dispatch, view)
     if (focus) view.focus()
+  }
+
+  #group = 0
+
+  /** Les prochains `runInGroup` s'annuleront en une seule fois. */
+  beginGroup() {
+    this.#group++
+  }
+
+  /** Agit sur le document sans prendre le clavier. */
+  runInGroup(command: Command) {
+    const view = this.#view
+    // `prosemirror-history` réunit les changements d'une même « composition ».
+    if (view) command(view.state, (tr) => view.dispatch(tr.setMeta('composition', `group-${this.#group}`)), view)
   }
 
   /** Demande des images à l'utilisateur et les insère près du curseur. */

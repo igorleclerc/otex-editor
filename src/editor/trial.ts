@@ -1,9 +1,10 @@
 import type { Mark } from 'prosemirror-model'
+import { toLatex } from './latex'
 import { trialMath } from './math'
+import { citationId, type References } from './references'
 import { schema, type TableBorders } from './schema'
 import { FONTS, type FontId } from './typography'
 
-export { toLatex } from './latex'
 
 const { marks } = schema
 const paragraph = (...applied: Mark[]) => schema.node('paragraph', null, schema.text('Essai « œuvre » 1ᵉ', applied))
@@ -16,6 +17,23 @@ const everyFace = (font: FontId) => {
 }
 
 const SIZES = String.raw`\sum x^{x^{x}}\mathbb{R}\nsubseteq\mathbf{x}\mathfrak{g}\in\mathrm{x1}`
+
+const cited = [{ key: 'a', page: '' }]
+const references: References = {
+  citations: new Map([[citationId(cited), [{ text: '(Essai, 2024)' }]]]),
+  list: [
+    {
+      key: 'a',
+      text: [
+        { text: 'Essai', bold: true },
+        { text: 'Essai', italic: true },
+        { text: 'Essai', small_caps: true },
+        { text: 'e', superscript: true },
+        { text: 'https://exemple.fr/a_b', url: 'https://exemple.fr/a_b' },
+      ],
+    },
+  ],
+}
 
 const list = (type: 'bullet_list' | 'ordered_list') =>
   schema.node(type, null, schema.node('list_item', null, paragraph()))
@@ -71,6 +89,8 @@ export const trialDocuments = [10, 11, 12].map((fontSize) =>
     schema.node('paragraph', null, [
       schema.node('footnote', null, [schema.text('Essai'), schema.node('inline_equation', { latex: SIZES })]),
     ]),
+    schema.node('paragraph', null, schema.node('citation', { items: cited })),
+    schema.node('bibliography'),
     list('bullet_list'),
     list('ordered_list'),
     schema.node('blockquote', null, paragraph()),
@@ -78,3 +98,5 @@ export const trialDocuments = [10, 11, 12].map((fontSize) =>
     paragraph(),
   ]),
 )
+
+export const trialLatex = () => trialDocuments.map((doc) => toLatex(doc, references))

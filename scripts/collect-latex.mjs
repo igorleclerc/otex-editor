@@ -23,8 +23,8 @@ async function trialDocuments() {
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },
   })
   try {
-    const { trialDocuments, toLatex } = await vite.ssrLoadModule('/src/editor/trial.ts')
-    return trialDocuments.map(toLatex)
+    const { trialLatex } = await vite.ssrLoadModule('/src/editor/trial.ts')
+    return trialLatex()
   } finally {
     await vite.close()
   }

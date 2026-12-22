@@ -1,6 +1,7 @@
 import type { Node } from 'prosemirror-model'
 import { Plugin, PluginKey } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
+import { referencesKey } from './references'
 import { isLongTable } from './table-layout'
 
 /** Feuille A4 à 100 %, en pixels, avec des marges de 2,5 cm. */
@@ -21,11 +22,13 @@ interface Break {
   inline: boolean
   /** Nombre de colonnes, quand la coupure tombe entre deux lignes d'un tableau. */
   columns?: number
+  /** Rang de la référence qui passe à la page suivante, quand la coupure tombe dans leur liste. */
+  entry?: number
 }
 
 const key = new PluginKey<DecorationSet>('pagination')
 
-function createSpacer({ inline, columns }: Break) {
+export function createSpacer({ inline, columns }: Pick<Break, 'inline' | 'columns'>) {
   const spacer = document.createElement(columns ? 'tr' : inline ? 'span' : 'div')
   if (columns) spacer.append(Object.assign(document.createElement('td'), { colSpan: columns }))
   spacer.className = 'page-spacer'
@@ -36,12 +39,15 @@ function createSpacer({ inline, columns }: Break) {
 function spacersFor(doc: Node, breaks: Break[]) {
   return DecorationSet.create(
     doc,
-    breaks.map((at, i) =>
-      Decoration.widget(at.pos, () => createSpacer(at), {
-        side: -1,
-        key: `page-${i}-${at.inline}-${at.columns ?? 0}`,
-        inline: at.inline,
-      }),
+    breaks.map(({ entry, ...at }, i) =>
+      // La liste des références place elle-même ses espaces : son contenu n'est pas dans le document.
+      entry === undefined
+        ? Decoration.widget(at.pos, () => createSpacer(at), {
+            side: -1,
+            key: `page-${i}-${at.inline}-${at.columns ?? 0}`,
+            inline: at.inline,
+          })
+        : Decoration.node(at.pos, at.pos + 1, {}, { inline: false, entry }),
     ),
   )
 }
@@ -151,6 +157,27 @@ function findBreaks(view: EditorView): Break[] {
       titles = null
       return false
     }
+    if (node.type.name === 'bibliography') {
+      const { children } = view.nodeDOM(pos) as HTMLElement
+      let entry = 0
+      for (const child of children) {
+        if (child.classList.contains('page-spacer')) continue
+        const { top, bottom } = child.getBoundingClientRect()
+        const start = !entry && titles ? titles : { pos, top }
+        const overflows = bottom > limitAt(pos) + EPSILON && start.top > pageTop + EPSILON
+        if (forced || overflows) {
+          if (entry) {
+            breaks.push({ pos, inline: false, entry })
+            pageTop = top
+            pageStart = pos
+          } else startPage(forced ? pos : start.pos, forced ? top : start.top)
+          forced = false
+        }
+        entry++
+      }
+      titles = null
+      return false
+    }
     const isFigure = ['figure', 'figure_row', 'table_figure', 'equation'].includes(node.type.name)
     if (!node.isTextblock && !isFigure) return true
     const dom = view.nodeDOM(pos)
@@ -220,7 +247,9 @@ const sameBreaks = (set: DecorationSet, breaks: Break[]) => {
   const current = set.find()
   return (
     current.length === breaks.length &&
-    breaks.every(({ pos, inline }) => current.some((deco) => deco.from === pos && deco.spec.inline === inline))
+    breaks.every(({ pos, inline, entry }) =>
+      current.some((deco) => deco.from === pos && deco.spec.inline === inline && deco.spec.entry === entry),
+    )
   )
 }
 
@@ -310,6 +339,8 @@ export function pagination(onLayout: (layout: Layout) => void) {
       return {
         update: (_, previous) => {
           if (previous.doc !== view.state.doc) stale = true
+          // Le texte des citations arrive après coup et change la longueur des lignes.
+          if (referencesKey.getState(previous) !== referencesKey.getState(view.state)) stale = true
           schedule()
         },
         destroy: () => {

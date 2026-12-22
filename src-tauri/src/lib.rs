@@ -1,3 +1,4 @@
+mod bibliography;
 mod documents;
 mod pdf;
 mod startup;
@@ -23,6 +24,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             startup::show_splash,
             startup::finish_startup,
+            bibliography::format_references,
             documents::open_document,
             documents::save_document,
             pdf::compile_pdf,

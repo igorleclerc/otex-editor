@@ -1,5 +1,6 @@
 import type { Mark, Node } from 'prosemirror-model'
 import { columnWidth, figureSize, IMAGE_SOURCE } from './image'
+import { citationId, MISSING, NO_REFERENCES, URL_BREAKS, type References, type Span } from './references'
 import type { EquationAlign, SideAlign } from './schema'
 import { columnShares, isLongTable } from './table-layout'
 import { FONTS, lineHeightOf, NOTE_SCALE, PX_PER_PT, type FontId } from './typography'
@@ -73,17 +74,38 @@ export interface LatexImage {
 
 /** Espace entre le texte d'une cellule et ses bords gauche et droit, en pixels de page. */
 const CELL_PADDING = 8
+/** Retrait des lignes d'une référence après la première. */
+const HANGING_INDENT = 32
 
 // LaTeX n'ajoute l'espace entre paragraphes qu'après une figure, pas avant.
+/** L'adresse d'un lien ne garde que des caractères sûrs pour LaTeX. */
+const linkTarget = (url: string) =>
+  url.replace(/[^!-~]|[\\{}^~`"$]/gu, encodeURIComponent).replace(/[%#&_~]/g, '\\$&')
+
+/** Un texte mis en forme par le style de citation. */
+const spansToLatex = (spans: Span[]) =>
+  spans
+    .map(({ text, bold, italic, small_caps, superscript, url }) => {
+      let result = url ? text.split(URL_BREAKS).map(escapeLatex).join('\\allowbreak{}') : escapeLatex(text)
+      if (small_caps) result = `\\textsc{${result}}`
+      if (italic) result = `\\textit{${result}}`
+      if (bold) result = `\\textbf{${result}}`
+      if (superscript) result = `\\textsuperscript{${result}}`
+      return url && /^https?:/.test(url) ? `\\href{${linkTarget(url)}}{${result}}` : result
+    })
+    .join('')
+
 const float = (content: string) => `\\vspace{\\parskip}\n\\begin{figure}[H]\n${content}\n\\end{figure}`
 
 class LatexWriter {
   readonly #lineHeight: number
   /** Une image employée plusieurs fois n'est écrite qu'une fois. */
   readonly #images = new Map<string, LatexImage>()
+  readonly #references: References
 
-  constructor(lineHeight: number) {
+  constructor(lineHeight: number, references: References) {
     this.#lineHeight = lineHeight
+    this.#references = references
   }
 
   get images() {
@@ -100,6 +122,10 @@ class LatexWriter {
     return image.name
   }
 
+  #citation({ attrs: { items } }: Node): Span[] {
+    return this.#references.citations.get(citationId(items)) ?? MISSING
+  }
+
   #inline(node: Node, lineBreak: string): string {
     let result = ''
     node.forEach((child) => {
@@ -109,7 +135,11 @@ class LatexWriter {
       else
         result += innermostFirst(child.marks).reduce(
           (text, mark) => MARKS[mark.type.name](text, mark, this.#lineHeight),
-          child.isText ? escapeLatex(child.text!) : `$${child.attrs.latex}$`,
+          child.isText
+            ? escapeLatex(child.text!)
+            : child.type.name === 'citation'
+              ? spansToLatex(this.#citation(child))
+              : `$${child.attrs.latex}$`,
         )
     })
     return result
@@ -121,6 +151,7 @@ class LatexWriter {
       .map((child) => {
         if (child.isText) return escapeLatex(child.text!)
         if (child.type.name === 'footnote') return ''
+        if (child.type.name === 'citation') return escapeLatex(this.#citation(child).map(({ text }) => text).join(''))
         const latex = child.attrs.latex
         return latex ? `\\texorpdfstring{$${latex}$}{${escapeLatex(latex)}}` : ' '
       })
@@ -130,6 +161,13 @@ class LatexWriter {
   #equation({ attrs: { latex, align, numbered } }: Node): string {
     const fill = { left: '0pt', center: '\\dimexpr\\otexroom\\relax plus 1fil minus \\dimexpr\\otexroom' }[align as EquationAlign]
     return `\\otexequation{${fill}}{${numbered ? `\\hskip${px(12)}\\refstepcounter{equation}(\\theequation)` : ''}}{${latex}}`
+  }
+
+  /** Une référence reste entière sur sa page. Ses lignes sont en retrait, sauf la première. */
+  #bibliography(): string {
+    return this.#references.list
+      .map(({ text }) => `{\\hangindent${px(HANGING_INDENT)}\\hangafter1\\interlinepenalty10000{}${spansToLatex(text)}\\par}`)
+      .join('\n')
   }
 
   #paragraph(node: Node): string {
@@ -241,6 +279,9 @@ class LatexWriter {
         case 'equation':
           blocks.push(this.#equation(node))
           break
+        case 'bibliography':
+          blocks.push(this.#bibliography())
+          break
         case 'figure':
           blocks.push(float(this.#figure(node)))
           break
@@ -292,13 +333,13 @@ function usedFonts(doc: Node): FontId[] {
 }
 
 /** Traduit le document en LaTeX. Les mesures reprennent celles de la page affichée. */
-export function toLatex(doc: Node): LatexDocument {
+export function toLatex(doc: Node, references: References = NO_REFERENCES): LatexDocument {
   const { font, fontSize: size, lineSpacing } = doc.attrs as { font: FontId; fontSize: number; lineSpacing: number }
   const lineHeight = lineHeightOf(lineSpacing)
   const classSize = size <= 10 ? 10 : size >= 12 ? 12 : 11
   const title = (scale: number, height: number) => `\\bfseries\\raggedright${fontSize(size * scale, height)}`
 
-  const writer = new LatexWriter(lineHeight)
+  const writer = new LatexWriter(lineHeight, references)
   const body = writer.blocks(doc)
   const source = `\\documentclass[${classSize}pt,a4paper,openany]{report}
 \\usepackage[margin=25mm]{geometry}
