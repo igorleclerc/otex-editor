@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { suggestName } from '../state/file-name'
+import { hasPageNumbers } from './bands'
 import { parseDocument, serializeDocument } from './file'
 import { sampleDocument } from './sample'
 import { schema } from './schema'
@@ -28,6 +29,13 @@ describe('fichiers .otex', () => {
     expect(() =>
       parseDocument(file({ document: { type: 'doc', attrs: { font: 'x' }, content: [{ type: 'paragraph' }] } })),
     ).toThrow('abîmé')
+  })
+
+  it('garde le réglage des numéros de page des anciens fichiers', () => {
+    const old = (pageNumbers: boolean) =>
+      JSON.stringify({ format: 'otex', version: 11, document: { type: 'doc', attrs: { pageNumbers }, content: [{ type: 'paragraph' }] } })
+    expect(hasPageNumbers(parseDocument(old(false)).attrs.bands)).toBe(false)
+    expect(hasPageNumbers(parseDocument(old(true)).attrs.bands)).toBe(true)
   })
 
   it('propose un nom de fichier valable sous Windows', () => {

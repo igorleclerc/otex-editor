@@ -27,10 +27,11 @@ import {
 } from './footnote'
 import { links } from './link'
 import { getNumbers, getOutline } from './outline'
-import { PAGE, pagesBefore, pagination, type Layout } from './pagination'
+import { pagesBefore, pagination, type Layout } from './pagination'
 import { bibliographyView, citationView } from './reference-views'
 import { references } from './references'
 import { schema } from './schema'
+import { sheetOf, sheetTop } from './sheet'
 import { search } from './search'
 import { breakCellLine, enterTable, nextCell, previousCell, tables } from './table'
 import { FONTS, isFont, lineHeightOf, NOTE_SCALE, PX_PER_PT } from './typography'
@@ -101,8 +102,9 @@ const documentStyle = new Plugin({
       const { font, fontSize, lineSpacing } = doc.attrs
       const family = FONTS[isFont(font) ? font : 'latin-modern-roman'].css
       const size = fontSize * PX_PER_PT
-      const top = PAGE.margin + pagesBefore(doc) * (PAGE.height + PAGE.gap)
-      return { style: `font-family: ${family}; font-size: ${size}px; line-height: ${lineHeightOf(lineSpacing)}; --note-size: ${size * NOTE_SCALE}px; padding-top: ${top}px` }
+      const sheet = sheetOf(doc.attrs)
+      const top = sheet.margin + sheetTop(sheet, pagesBefore(doc))
+      return { style: `font-family: ${family}; font-size: ${size}px; line-height: ${lineHeightOf(lineSpacing)}; --note-size: ${size * NOTE_SCALE}px; padding: ${top}px ${sheet.margin}px ${sheet.margin}px` }
     },
   },
 })

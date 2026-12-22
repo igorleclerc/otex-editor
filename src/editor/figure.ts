@@ -4,6 +4,7 @@ import { Decoration, DecorationSet } from 'prosemirror-view'
 import { insertBlocks } from './commands'
 import { placeBeside, sideAt } from './figure-row'
 import { naturalWidth, readImage, type Picture } from './image'
+import { sheetOf, type Sheet } from './sheet'
 import { schema, type SideAlign } from './schema'
 
 const { nodes } = schema
@@ -17,15 +18,15 @@ export function activeFigure({ selection }: EditorState): { node: Node; pos: num
   return $from.parent.type === nodes.caption && $from.node(-1).type === nodes.figure ? { node: $from.node(-1), pos: $from.before(-1) } : null
 }
 
-const createFigure = (image: Picture) =>
-  nodes.figure.create({ ...image, width: naturalWidth(image) }, nodes.caption.create())
+const createFigure = (image: Picture, sheet: Sheet) =>
+  nodes.figure.create({ ...image, width: naturalWidth(image, sheet) }, nodes.caption.create())
 
 /** Insère les images à `pos`, ou près du curseur, puis place le curseur dans la première légende. */
 export function insertFigures(images: Picture[], pos?: number): Command {
   return (state, dispatch) => {
     if (!images.length) return false
     const { tr } = state
-    const figures = images.map(createFigure)
+    const figures = images.map((image) => createFigure(image, sheetOf(state.doc.attrs)))
     const $at = pos === undefined ? state.selection.$to : state.doc.resolve(pos)
     const start = insertBlocks(tr, $at, figures)
     tr.setSelection(TextSelection.create(tr.doc, start + 2))
@@ -144,7 +145,7 @@ export const figures = (onError: (message: string) => void) =>
         const beside = sideAt(view, event, files.length)
         view.focus()
         const insert = (images: Picture[]): Command => (state, dispatch) =>
-          (beside && placeBeside(beside.target, beside.side, images.map(createFigure))(state, dispatch)) ||
+          (beside && placeBeside(beside.target, beside.side, images.map((image) => createFigure(image, sheetOf(state.doc.attrs))))(state, dispatch)) ||
           // Le document a pu raccourcir pendant la lecture.
           insertFigures(images, pos && Math.min(pos, state.doc.content.size))(state, dispatch)
         void insertImageFiles(files, (command) => command(view.state, view.dispatch), onError, insert)

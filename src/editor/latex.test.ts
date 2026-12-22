@@ -1,5 +1,6 @@
 import type { Mark, Node } from 'prosemirror-model'
 import { describe, expect, it } from 'vitest'
+import { DEFAULT_BANDS, EMPTY_BAND, type Bands } from './bands'
 import { escapeLatex, toLatex } from './latex'
 import { sampleDocument } from './sample'
 import { schema } from './schema'
@@ -118,12 +119,30 @@ describe('blocs', () => {
 
   it('écrit les tables et leurs fichiers', () => {
     const title = heading({ level: 1, numbered: false }, text('Sommaire'))
-    const doc = schema.node('doc', { pageNumbers: false }, [title, schema.node('contents', { kind: 'headings', depth: 2 })])
+    const doc = schema.node('doc', { bands: { ...DEFAULT_BANDS, footer: EMPTY_BAND } }, [title, schema.node('contents', { kind: 'headings', depth: 2 })])
     const { source } = toLatex(doc)
     expect(source).toContain('\\chapter*{Sommaire}\n\\pdfbookmark[0]{Sommaire}{otexcontents}\n\n\\otexcontents{toc}{2}\n')
     expect(source).toContain('\n\\otexlistfile{toc}\n')
     expect(source).not.toContain('{lof}')
     expect(source).toContain('\\pagestyle{empty}')
+  })
+
+  it("écrit l'en-tête, le pied de page et la feuille", () => {
+    const bands: Bands = {
+      header: [{ show: 'title' }, { show: 'none' }, { show: 'chapter' }],
+      footer: [{ show: 'text', text: '50 %' }, { show: 'none' }, { show: 'pages' }],
+      rule: true,
+    }
+    const long = 'Un titre de chapitre bien trop long pour la moitié de la largeur du texte'
+    const sheet = { format: 'a5', margins: 'narrow', orientation: 'landscape' }
+    const { source } = toLatex(
+      schema.node('doc', { bands, sheet }, [heading({ level: 1 }, text('A & B')), heading({ level: 1 }, text(long))]),
+    )
+    expect(source).toContain('paperwidth=210mm,paperheight=148mm,margin=12mm')
+    expect(source).toContain('{A \\& B}{}')
+    expect(source).toMatch(/\\markboth\{Un titre[^}]*…\}/)
+    expect(source).toContain('{50 \\%}')
+    expect(source).toContain('\\label{otexlastpage}\n\\end{document}')
   })
 
   it('imbrique les listes', () => {

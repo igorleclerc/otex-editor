@@ -1,5 +1,5 @@
 import { IMAGE_SOURCE, type Picture } from './image'
-import { PAGE } from './pagination'
+import type { Sheet } from './sheet'
 
 /** Le type de document, qui décide des informations demandées. */
 export type TitlePageKind =
@@ -405,8 +405,17 @@ export const LABEL_WIDTH = 32
 
 export const isCentered = ({ layout }: TitlePage) => layout === 'classic' || layout === 'minimal' || layout === 'journal'
 
-/** Compose la page. `samples` montre un exemple à la place de chaque champ vide. */
-export function composeTitlePage(page: TitlePage, samples = false): Item[] {
+/** La feuille pour laquelle les modèles sont dessinés. */
+const DRAWN_FOR = { width: 744, height: 1052 }
+
+/** Une page de garde a la même allure sur toutes les feuilles : sur une petite, elle est réduite. */
+export const titleScale = ({ width, height }: Sheet) => Math.min(1, width / DRAWN_FOR.width, height / DRAWN_FOR.height)
+
+/**
+ * Compose la page, à l'échelle 1. `margin` est la marge de la feuille à cette échelle.
+ * `samples` montre un exemple à la place de chaque champ vide.
+ */
+export function composeTitlePage(page: TitlePage, margin: number, samples = false): Item[] {
   const { layout, logos, logoHeight } = page
   const kind = KINDS[page.kind]
 
@@ -500,7 +509,7 @@ export function composeTitlePage(page: TitlePage, samples = false): Item[] {
         {
           type: 'band',
           items: [
-            space(PAGE.margin + 24),
+            space(margin + 24),
             ...before(heading('white'), 12),
             ...line('title', { size: 32, bold: true, ink: 'white' }),
             ...after(12, line('subtitle', { size: 17, ink: 'white' })),

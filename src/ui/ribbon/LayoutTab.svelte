@@ -1,21 +1,30 @@
 <script lang="ts">
   import Hash from '@lucide/svelte/icons/hash'
-  import Languages from '@lucide/svelte/icons/languages'
   import LayoutTemplate from '@lucide/svelte/icons/layout-template'
   import PanelTop from '@lucide/svelte/icons/panel-top'
   import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal'
+  import { hasPageNumbers, togglePageNumbers } from '../../editor/bands'
   import { setDocumentAttr } from '../../editor/commands'
   import { editor } from '../../editor/editor.svelte'
+  import { FORMATS, MARGINS, ORIENTATIONS, type SheetSettings } from '../../editor/sheet'
   import { fontByLabel, fontLabels, FONTS } from '../../editor/typography'
+  import { bandsDialog } from '../../state/bands.svelte'
   import Select from '../Select.svelte'
   import RibbonButton from './RibbonButton.svelte'
   import RibbonGroup from './RibbonGroup.svelte'
 
-  const page = [
-    { label: 'Format', options: ['A4', 'A5', 'Lettre US'] },
-    { label: 'Marges', options: ['Normales', 'Étroites', 'Larges'] },
-    { label: 'Orientation', options: ['Portrait', 'Paysage'] },
+  const labelsOf = <K extends string>(choices: Record<K, { label: string }>) =>
+    Object.fromEntries(Object.entries<{ label: string }>(choices).map(([key, { label }]) => [key, label]))
+  const page: { name: keyof SheetSettings; label: string; choices: Record<string, string> }[] = [
+    { name: 'format', label: 'Format', choices: labelsOf(FORMATS) },
+    { name: 'margins', label: 'Marges', choices: labelsOf(MARGINS) },
+    { name: 'orientation', label: 'Orientation', choices: ORIENTATIONS },
   ]
+
+  function setSheet(name: keyof SheetSettings, choices: Record<string, string>, label: string) {
+    const value = Object.keys(choices).find((key) => choices[key] === label)
+    editor.run(setDocumentAttr('sheet', { ...editor.settings.sheet, [name]: value } as SheetSettings))
+  }
 </script>
 
 <RibbonGroup label="Modèle">
@@ -28,10 +37,15 @@
 
 <RibbonGroup label="Page">
   <div class="col">
-    {#each page as item (item.label)}
+    {#each page as { name, label, choices } (name)}
       <div class="field">
-        <span aria-hidden="true">{item.label}</span>
-        <Select label={item.label} width="90px" options={item.options} />
+        <span aria-hidden="true">{label}</span>
+        <Select
+          {label}
+          width="90px"
+          options={Object.values(choices)}
+          bind:value={() => choices[editor.settings.sheet[name]], (chosen) => setSheet(name, choices, chosen)}
+        />
       </div>
     {/each}
   </div>
@@ -77,18 +91,14 @@
 </RibbonGroup>
 
 <RibbonGroup label="En-têtes">
-  <RibbonButton large label="En-tête et pied" icon={PanelTop} />
+  <RibbonButton large label="En-tête et pied" icon={PanelTop} onclick={bandsDialog.open} />
   <RibbonButton
     large
     label="Numéros de page"
     icon={Hash}
-    pressed={editor.settings.pageNumbers}
-    onclick={() => editor.run(setDocumentAttr('pageNumbers', !editor.settings.pageNumbers))}
+    pressed={hasPageNumbers(editor.settings.bands)}
+    onclick={() => editor.run(setDocumentAttr('bands', togglePageNumbers(editor.settings.bands)))}
   />
-</RibbonGroup>
-
-<RibbonGroup label="Langue">
-  <RibbonButton large label="Français" icon={Languages} />
 </RibbonGroup>
 
 <style>

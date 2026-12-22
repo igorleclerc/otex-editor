@@ -1,14 +1,27 @@
 import type { Mark, Node } from 'prosemirror-model'
+import {
+  BAND_SCALE,
+  bandPlaces,
+  fitTitle,
+  isEmptyBand,
+  RULE_DROP,
+  slotShare,
+  type Band,
+  type Bands,
+  type Slot,
+} from './bands'
 import { describe, MISSING_TARGET, numberOf, targetsById, withWord, type Targets } from './targets'
 import { columnWidth, figureSize, IMAGE_SOURCE } from './image'
-import { isContentsTitle, type ListKind } from './outline'
+import { documentTitle, isContentsTitle, outlineText, type ListKind } from './outline'
 import { citationId, labelWidth, MISSING, NO_REFERENCES, URL_BREAKS, type References, type Span } from './references'
 import type { EquationAlign, SideAlign } from './schema'
+import { sheetOf, type Sheet } from './sheet'
 import { columnShares, isLongTable } from './table-layout'
-import { composeTitlePage, isCentered, LABEL_WIDTH, LINE_HEIGHT, type Item, type TitlePage } from './title-page'
+import { composeTitlePage, isCentered, LABEL_WIDTH, LINE_HEIGHT, titleScale, type Item, type TitlePage } from './title-page'
 import { FONTS, lineHeightOf, NOTE_SCALE, PX_PER_PT, type FontId } from './typography'
 
 const pt = (value: number) => `${Number(value.toFixed(2))}pt`
+/** Des pixels de page aux points de LaTeX. */
 const px = (value: number) => pt(value / PX_PER_PT)
 
 const fontCommand = (font: FontId) => `\\otex${font.replace(/-/g, '')}`
@@ -125,8 +138,19 @@ class LatexWriter {
   readonly #images = new Map<string, LatexImage>()
   readonly #references: References
   readonly #targets: Targets
+  readonly #sheet: Sheet
+  /** Raccourcit un titre de chapitre pour l'en-tête, si l'en-tête ou le pied de page le montre. */
+  readonly #shorten: ((title: string) => string) | null
 
-  constructor(lineHeight: number, references: References, targets: Targets) {
+  constructor(
+    lineHeight: number,
+    references: References,
+    targets: Targets,
+    sheet: Sheet,
+    shorten: ((title: string) => string) | null,
+  ) {
+    this.#sheet = sheet
+    this.#shorten = shorten
     this.#lineHeight = lineHeight
     this.#references = references
     this.#targets = targets
@@ -149,6 +173,12 @@ class LatexWriter {
   /** Une page entière, sans numéro. Chaque ligne a la hauteur qu'elle a à l'écran. */
   titlePage(page: TitlePage): string {
     const centered = isCentered(page)
+    const { margin, textWidth, mm } = this.#sheet
+    const scale = titleScale(this.#sheet)
+    const edge = `${mm.margin}mm`
+    const share = (percent: number) => px((textWidth * percent) / 100)
+    const scaled = (value: number) => px(value * scale)
+    const textSize = (size: number) => fontSize(size * scale, LINE_HEIGHT)
     const side = (content: string) => `\\hbox to\\textwidth{${centered ? '\\hfil' : ''}${content}\\hfil}`
     const accent = `\\color[HTML]{${page.color}}`
     const drawAll = (items: Item[]): string => items.map((item) => `\\nointerlineskip${draw(item)}`).join('\n')
@@ -156,28 +186,28 @@ class LatexWriter {
       switch (item.type) {
         case 'band': {
           const box = '\\otexformula'
-          const background = `\\rlap{\\hskip-25mm${accent}\\vrule width\\paperwidth height\\ht${box} depth\\dp${box}}`
-          return `\\vskip-25mm\\setbox${box}\\vbox{${drawAll(item.items)}}\\hbox{${background}\\box${box}}`
+          const background = `\\rlap{\\hskip-${edge}${accent}\\vrule width\\paperwidth height\\ht${box} depth\\dp${box}}`
+          return `\\vskip-${edge}\\setbox${box}\\vbox{${drawAll(item.items)}}\\hbox{${background}\\box${box}}`
         }
         case 'strip':
-          return `\\hbox{\\smash{\\rlap{\\hskip-25mm${accent}\\vrule width${px(item.width)} height25mm depth\\dimexpr\\paperheight-25mm\\relax}}}`
+          return `\\hbox{\\smash{\\rlap{\\hskip-${edge}${accent}\\vrule width${scaled(item.width)} height${edge} depth\\dimexpr\\paperheight-${edge}\\relax}}}`
         case 'row': {
           const cell = (width: number, text: string) =>
-            `\\vtop{\\hsize${px((columnWidth(1) * width) / 100)}\\raggedright${fontSize(item.size, LINE_HEIGHT)}{}\\strut ${text}\\strut\\par}`
+            `\\vtop{\\hsize${share(width)}\\raggedright${textSize(item.size)}{}\\strut ${text}\\strut\\par}`
           return `\\hbox{${cell(LABEL_WIDTH, `\\textbf{${escapeLatex(item.label)}}`)}${cell(100 - LABEL_WIDTH, escapeLatex(item.value))}}`
         }
         case 'space':
-          return `\\vskip${px(item.height)}`
+          return `\\vskip${scaled(item.height)}`
         case 'fill':
           return `\\vskip0pt plus${item.share}fil`
         case 'rule':
-          return side(`{${accent}\\vrule width${px((columnWidth(1) * item.width) / 100)} height${px(item.thickness)}}`)
+          return side(`{${accent}\\vrule width${share(item.width)} height${scaled(item.thickness)}}`)
         case 'logos': {
           const logos = item.logos.map(
             ({ src, width, height }) =>
-              `\\raisebox{-0.5\\height}{\\includegraphics[width=${px(width)},height=${px(height)}]{${this.#imageName(src)}}}`,
+              `\\raisebox{-0.5\\height}{\\includegraphics[width=${scaled(width)},height=${scaled(height)}]{${this.#imageName(src)}}}`,
           )
-          const half = px(item.height / 2)
+          const half = scaled(item.height / 2)
           const strut = `\\vrule width0pt height${half} depth${half}`
           return logos.length > 1 ? `\\hbox to\\textwidth{${strut}${logos.join('\\hfil')}}` : side(`${strut}${logos[0]}`)
         }
@@ -185,11 +215,11 @@ class LatexWriter {
           const style = `${item.bold ? '\\bfseries' : ''}${item.italic ? '\\itshape' : ''}`
           const align = item.justify ? '' : centered ? '\\centering' : '\\raggedright'
           const ink = item.ink ? `\\leavevmode${item.ink === 'white' ? '\\color{white}' : accent}` : ''
-          return `{${align}${fontSize(item.size, LINE_HEIGHT)}${style}{}${ink}\\strut ${escapeLatex(item.text)}\\strut\\par}`
+          return `{${align}${textSize(item.size)}${style}{}${ink}\\strut ${escapeLatex(item.text)}\\strut\\par}`
         }
       }
     }
-    return `\\thispagestyle{empty}\\vbox to\\textheight{\\parskip0pt\\hyphenpenalty10000\n${drawAll(composeTitlePage(page))}}\\newpage`
+    return `\\thispagestyle{empty}\\vbox to\\textheight{\\parskip0pt\\hyphenpenalty10000\n${drawAll(composeTitlePage(page, margin / scale))}}\\newpage`
   }
 
   #citation({ attrs: { items } }: Node): Span[] {
@@ -295,6 +325,13 @@ class LatexWriter {
   }
 
   #heading(node: Node, next: Node | null): string {
+    if (node.attrs.level > 1 || !this.#shorten) return this.#title(node, next)
+    const text = outlineText(node)
+    const short = this.#shorten(text)
+    return `${this.#title(node, next)}\\markboth{${short === text ? this.#plain(node) : escapeLatex(short)}}{}`
+  }
+
+  #title(node: Node, next: Node | null): string {
     const command = ['chapter', 'section', 'subsection'][node.attrs.level - 1]
     const plain = this.#plain(node)
     const title = this.#inline(node, ' ')
@@ -312,7 +349,7 @@ class LatexWriter {
     const caption = node.firstChild!
     const text = this.#inline(caption, '\\leavevmode\\\\{}')
     const plain = this.#plain(caption)
-    const lines = [`\\includegraphics[width=${px(figureSize(node, columns).width)}]{${this.#imageName(node.attrs.src)}}`]
+    const lines = [`\\includegraphics[width=${px(figureSize(node, this.#sheet, columns).width)}]{${this.#imageName(node.attrs.src)}}`]
     if (!node.attrs.numbered) lines.unshift(...[this.#label(node)].filter(Boolean))
     if (align !== 'centering') lines.push(`\\captionsetup{justification=${align}}`)
     if (node.attrs.numbered) {
@@ -324,7 +361,7 @@ class LatexWriter {
   }
 
   #row(node: Node): string {
-    const width = px(columnWidth(node.childCount))
+    const width = px(columnWidth(this.#sheet, node.childCount))
     return node.children
       .map((figure) => `\\begin{minipage}[t]{${width}}\n${this.#figure(figure, node.childCount)}\n\\end{minipage}`)
       .join('\\hfill\n')
@@ -334,7 +371,7 @@ class LatexWriter {
   #table(node: Node): string {
     const [caption, table] = node.children
     const { width, borders, header, numbered } = node.attrs
-    const total = (columnWidth(1) * width) / 100
+    const total = (this.#sheet.textWidth * width) / 100
     const columns = columnShares(table).map((share) => `p{${px(share * total - 2 * CELL_PADDING)}}`)
     const side = borders === 'grid' ? '|' : ''
     const rule = (size: number) => `\\otexrule{${px(total + (borders === 'grid' ? 1 : 0))}}{${px(size)}}`
@@ -444,25 +481,63 @@ function usedFonts(doc: Node): FontId[] {
   return [...fonts]
 }
 
+const showsTotal = ({ header, footer }: Bands) => [...header, ...footer].some(({ show }) => show === 'pages')
+const LAST_PAGE = '\\label{otexlastpage}'
+
+/** L'en-tête et le pied de page. Le centre reste au milieu, quelle que soit la longueur des côtés. */
+function pageStyle(doc: Node, bands: Bands, sheet: Sheet): string {
+  if (isEmptyBand(bands.header) && isEmptyBand(bands.footer)) return '\\pagestyle{empty}'
+  const size = doc.attrs.fontSize * BAND_SCALE
+  const draw = (band: Band, rule: boolean) => {
+    if (isEmptyBand(band)) return ''
+    const share = slotShare(band)
+    const slot = ({ show, text = '' }: Slot) => {
+      const content = {
+        none: '',
+        title: escapeLatex(fitTitle(documentTitle(doc) ?? '', share, sheet.textWidth, size * PX_PER_PT)),
+        chapter: '\\leftmark',
+        page: '\\thepage',
+        pages: `Page~\\thepage{} sur~\\pageref*{${LAST_PAGE.slice(7, -1)}}`,
+        text: escapeLatex(text),
+      }[show]
+      return content && `\\otexslot{${px(sheet.textWidth * share)}}{${content}}`
+    }
+    const [left, center, right] = band.map(slot)
+    const line = rule ? `\\rlap{\\smash{\\lower${px(RULE_DROP)}\\hbox{\\vrule width\\textwidth height${px(1)}}}}` : ''
+    return `\\normalfont${fontSize(size, 1.2)}${line}\\rlap{${left}}\\hss ${center}\\hss\\llap{${right}}`
+  }
+  return `\\makeatletter
+\\newcommand{\\otexslot}[2]{\\sbox{\\otexformula}{#2}\\ifdim\\wd\\otexformula>#1\\resizebox{#1}{!}{\\usebox{\\otexformula}}\\else\\usebox{\\otexformula}\\fi}
+\\newcommand{\\ps@otex}{\\let\\@mkboth\\@gobbletwo\\let\\chaptermark\\@gobble\\let\\sectionmark\\@gobble
+  \\def\\@oddhead{${draw(bands.header, bands.rule)}}\\let\\@evenhead\\@oddhead
+  \\def\\@oddfoot{${draw(bands.footer, false)}}\\let\\@evenfoot\\@oddfoot}
+\\makeatother
+\\pagestyle{otex}`
+}
+
 /** Traduit le document en LaTeX. Les mesures reprennent celles de la page affichée. */
 export function toLatex(doc: Node, references: References = NO_REFERENCES): LatexDocument {
-  const { font, fontSize: size, lineSpacing, pageNumbers, titlePage } = doc.attrs as {
+  const { font, fontSize: size, lineSpacing, bands, titlePage } = doc.attrs as {
     font: FontId
     fontSize: number
     lineSpacing: number
-    pageNumbers: boolean
+    bands: Bands
     titlePage: TitlePage | null
   }
   const lineHeight = lineHeightOf(lineSpacing)
   const classSize = size <= 10 ? 10 : size >= 12 ? 12 : 11
   const title = (scale: number, height: number) => `\\bfseries\\raggedright${fontSize(size * scale, height)}`
 
-  const writer = new LatexWriter(lineHeight, references, targetsById(doc))
+  const sheet = sheetOf(doc.attrs)
+  const { width, height, margin } = sheet.mm
+  const places = bandPlaces(sheet)
+  const shares = [bands.header, bands.footer].filter((band) => band.some(({ show }) => show === 'chapter')).map(slotShare)
+  const shorten = (title: string) => fitTitle(title, Math.min(...shares), sheet.textWidth, size * BAND_SCALE * PX_PER_PT)
+  const writer = new LatexWriter(lineHeight, references, targetsById(doc), sheet, shares.length ? shorten : null)
   const body = `${titlePage ? `${writer.titlePage(titlePage)}\n\n` : ''}${writer.blocks(doc)}`
   const { title: pdfTitle = '', author = '' } = titlePage?.fields ?? {}
-  const source = `\\documentclass[${classSize}pt,a4paper,openany]{report}
-\\usepackage[margin=25mm,footskip=30pt]{geometry}
-\\pagestyle{${pageNumbers ? 'plain' : 'empty'}}
+  const source = `\\documentclass[${classSize}pt,openany]{report}
+\\usepackage[paperwidth=${width}mm,paperheight=${height}mm,margin=${margin}mm,headheight=12pt,headsep=${px(places.header)},footskip=${px(places.footer)}]{geometry}
 \\usepackage{lmodern}
 \\usepackage{amsmath,amssymb}
 \\usepackage[no-math]{fontspec}
@@ -558,8 +633,9 @@ ${usedFonts(doc)
 \\let\\l@table\\l@figure
 \\makeatother
 ${listFiles(doc)}
+${pageStyle(doc, bands, sheet)}
 \\begin{document}
-${body}
+${body}${showsTotal(bands) ? `\n${LAST_PAGE}` : ''}
 \\end{document}
 `
   return { source, images: writer.images }

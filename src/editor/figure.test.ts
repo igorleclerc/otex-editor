@@ -5,6 +5,7 @@ import { insertPageBreak, setStyle, toggleList } from './commands'
 import { activeFigure, insertFigures, leaveCaption, setFigure, stopAtCaptionStart } from './figure'
 import { joinPreviousFigure, leaveRow, placeBeside, figureRows } from './figure-row'
 import { jpegOrientation, naturalWidth } from './image'
+import { sheetOf } from './sheet'
 import { getNumbers } from './outline'
 import { schema } from './schema'
 
@@ -155,9 +156,9 @@ describe('numéros et dimensions', () => {
   })
 
   it('part de la taille naturelle sans déborder', () => {
-    expect(naturalWidth({ ...image, pixelWidth: 283 })).toBe(50)
-    expect(naturalWidth({ ...image, pixelWidth: 5000 })).toBe(100)
-    expect(naturalWidth({ ...image, pixelWidth: 5 })).toBe(10)
+    expect(naturalWidth({ ...image, pixelWidth: 283 }, sheetOf({}))).toBe(50)
+    expect(naturalWidth({ ...image, pixelWidth: 5000 }, sheetOf({}))).toBe(100)
+    expect(naturalWidth({ ...image, pixelWidth: 5 }, sheetOf({}))).toBe(10)
   })
 
   it("lit l'orientation d'une photo", () => {

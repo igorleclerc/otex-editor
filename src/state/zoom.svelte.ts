@@ -1,4 +1,4 @@
-import { PAGE } from '../editor/pagination'
+import { editor } from '../editor/editor.svelte'
 
 const STEPS = [25, 50, 75, 90, 100, 110, 125, 150, 175, 200, 300]
 const [MIN, MAX] = [STEPS[0], STEPS.at(-1)!]
@@ -42,9 +42,9 @@ class ZoomState {
   /** Toute la page tient à l'écran. */
   fitPage = () =>
     this.#fit((area) =>
-      Math.min((area.clientHeight - AROUND) / PAGE.height, (area.clientWidth - AROUND) / PAGE.width),
+      Math.min((area.clientHeight - AROUND) / editor.sheet.height, (area.clientWidth - AROUND) / editor.sheet.width),
     )
-  fitWidth = () => this.#fit((area) => (area.clientWidth - AROUND) / PAGE.width)
+  fitWidth = () => this.#fit((area) => (area.clientWidth - AROUND) / editor.sheet.width)
 }
 
 export const zoom = new ZoomState()

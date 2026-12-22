@@ -1,4 +1,5 @@
 import type { Mark } from 'prosemirror-model'
+import type { Bands } from './bands'
 import { toLatex } from './latex'
 import { trialMath } from './math'
 import { citationId, type References } from './references'
@@ -74,13 +75,19 @@ const titlePage: TitlePage = {
   logoHeight: LOGO_HEIGHTS.medium,
 }
 
+const bands: Bands = {
+  header: [{ show: 'title' }, { show: 'text', text: 'Essai' }, { show: 'chapter' }],
+  footer: [{ show: 'pages' }, { show: 'none' }, { show: 'page' }],
+  rule: true,
+}
+
 /**
  * Documents d'essai pour `scripts/collect-latex.mjs`. Ils doivent employer tout ce que le schéma
  * permet : un fichier LaTeX qu'ils n'utilisent pas ne serait pas livré avec l'application.
  * Il en faut un par taille de base, car LaTeX a un fichier de réglages pour chacune.
  */
 export const trialDocuments = [10, 11, 12].map((fontSize) =>
-  schema.node('doc', { fontSize, titlePage }, [
+  schema.node('doc', { fontSize, titlePage, bands }, [
     ...[1, 2, 3].flatMap((level) =>
       [true, false].map((numbered) =>
         schema.node('heading', { level, numbered, id: `titre${level}${numbered}` }, [

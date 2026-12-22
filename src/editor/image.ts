@@ -1,5 +1,5 @@
 import type { Node } from 'prosemirror-model'
-import { PAGE } from './pagination'
+import type { Sheet } from './sheet'
 
 /** Ce que retient une figure : l'image elle-même et ses dimensions d'origine. */
 export interface Picture {
@@ -13,23 +13,22 @@ export const IMAGE_SOURCE = /^data:image\/(png|jpeg);base64,([A-Za-z0-9+/]+=*)$/
 
 /** Espace entre deux images côte à côte. */
 const COLUMN_GAP = 20
-const TEXT_WIDTH = PAGE.width - 2 * PAGE.margin
-/** Une image trop haute ne laisserait pas de place à sa légende. */
-const MAX_HEIGHT = 0.8 * (PAGE.height - 2 * PAGE.margin)
+/** Part de la hauteur du texte : une image trop haute ne laisserait pas de place à sa légende. */
+export const MAX_HEIGHT = 0.8
 
 /** Largeur d'une colonne quand `columns` images partagent la ligne, en pixels de page. */
-export const columnWidth = (columns: number) => (TEXT_WIDTH - (columns - 1) * COLUMN_GAP) / columns
+export const columnWidth = ({ textWidth }: Sheet, columns: number) => (textWidth - (columns - 1) * COLUMN_GAP) / columns
 
-/** Taille affichée, en pixels de page. La même sert à l'écran et dans le PDF. */
-export function figureSize({ attrs }: Node, columns = 1): { width: number; height: number } {
+/** Taille d'une figure, en pixels de page. À l'écran, la feuille de style fait le même calcul. */
+export function figureSize({ attrs }: Node, sheet: Sheet, columns = 1): { width: number; height: number } {
   const ratio = attrs.pixelHeight / attrs.pixelWidth
-  const width = Math.min((TEXT_WIDTH * attrs.width) / 100, columnWidth(columns), MAX_HEIGHT / ratio)
+  const width = Math.min((sheet.textWidth * attrs.width) / 100, columnWidth(sheet, columns), (MAX_HEIGHT * sheet.textHeight) / ratio)
   return { width, height: width * ratio }
 }
 
 /** Largeur de départ, en pour cent du texte : la taille naturelle, sans déborder. */
-export const naturalWidth = ({ pixelWidth }: Picture) =>
-  Math.min(100, Math.max(10, Math.round((pixelWidth / TEXT_WIDTH) * 20) * 5))
+export const naturalWidth = ({ pixelWidth }: Picture, { textWidth }: Sheet) =>
+  Math.min(100, Math.max(10, Math.round((pixelWidth / textWidth) * 20) * 5))
 
 /** L'orientation EXIF d'un JPEG, de 1 (droite) à 8. LaTeX l'ignore, contrairement au navigateur. */
 export function jpegOrientation(bytes: Uint8Array): number {
