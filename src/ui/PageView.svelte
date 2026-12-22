@@ -7,6 +7,7 @@
   import { bandsDialog } from '../state/bands.svelte'
   import { titlePageWizard } from '../state/title-page.svelte'
   import { zoom } from '../state/zoom.svelte'
+  import ContextMenu from './ContextMenu.svelte'
   import SearchPanel from './SearchPanel.svelte'
   import TitlePageView from './TitlePageView.svelte'
   import PageBands from './PageBands.svelte'
@@ -24,6 +25,7 @@
     if (isInMargin && !(page === 0 && editor.titlePage)) bandsDialog.open()
   }
 
+  let menu: ContextMenu
   let area: HTMLElement
   let shown = zoom.value
   /** Le point du document au milieu de l'écran, qui doit y rester quand le grossissement change. */
@@ -39,7 +41,8 @@
 
 <div class="view">
   <SearchPanel />
-  <main bind:this={area} {@attach zoom.watch}>
+  <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
+  <main bind:this={area} {@attach zoom.watch} oncontextmenu={(event) => menu.open(event)}>
     <div
       class="scaled"
       style:width="{(sheet.width * zoom.value) / 100}px"
@@ -72,6 +75,7 @@
     </div>
   </main>
 </div>
+<ContextMenu bind:this={menu} />
 
 <style>
   .view {

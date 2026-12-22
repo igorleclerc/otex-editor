@@ -2,7 +2,9 @@
 
 Éditeur LaTeX moderne et simple : on écrit dans une interface visuelle, sans taper de commandes LaTeX.
 
-**État actuel :** la page est modifiable : styles, polices, listes, titres numérotés, plan et pages A4. Les images s'insèrent, se collent ou se déposent dans la page, seules ou côte à côte, avec une légende et un numéro de figure. Les tableaux ont une légende, un en-tête, des bordures au choix et des colonnes réglables. Les documents s'ouvrent et s'enregistrent au format `.otex`. L'aperçu PDF s'ouvre à la place du document, et le PDF s'exporte. Certains boutons du ruban ne font encore rien.
+**État actuel :** on part d'un modèle ou d'une page vierge depuis l'écran d'accueil, on écrit sur la page telle qu'elle sera, et le PDF s'exporte. L'éditeur gère les styles, les images, les tableaux, les équations, les notes, les liens, la bibliographie (DOI, ISBN, `.bib`), les renvois, les tables automatiques, la page de garde, le format de la page, l'en-tête et le pied de page. Les documents s'enregistrent au format `.otex`. Tout ce qui est visible dans l'interface fonctionne.
+
+Prévu pour la v2 : glossaire, mise en page sur deux colonnes, mode concentration, notes de fin, blocs de code, vue du code LaTeX, import `.tex`, correcteur orthographique.
 
 ## Lancer l'application
 
@@ -23,7 +25,11 @@ Autres commandes :
 | `npm run check` | Vérifie les types de l'interface |
 | `npm test` | Lance les tests de l'éditeur |
 | `npm run tectonic` | Installe Tectonic et ses fichiers LaTeX dans `src-tauri/binaries`, à faire avant un `cargo` lancé à la main |
-| `npm run tauri build` | Produit l'installeur pour votre système |
+| `npm run tauri build` | Produit l'installateur pour votre système |
+
+### Créer l'installateur Windows
+
+Sous Windows, `npm run tauri build` écrit l'installateur dans `src-tauri/target/release/bundle/nsis/`. Il est en français, s'installe sans droits d'administrateur et associe les fichiers `.otex` à l'application. Il n'est pas signé : au premier lancement, Windows SmartScreen demande une confirmation (« Informations complémentaires », puis « Exécuter quand même »).
 
 ## Structure
 
@@ -33,6 +39,8 @@ scripts/            L'installation de Tectonic et de ses fichiers LaTeX
 src/styles/         La charte en variables CSS (tokens.css), clair et sombre
 src/editor/         L'éditeur ProseMirror : schéma, commandes, plan, pagination, traduction en LaTeX
 src/ui/             Menus, plan, page, panneau de droite, barre d'état
+src/ui/home/        L'écran d'accueil : modèles et documents récents
+src/ui/menus.ts     Toutes les commandes : menus du haut, clic droit et recherche
 src/ui/ribbon/      Le ruban : un fichier par onglet
 src/state/          L'état partagé de l'interface
 src/assets/fonts/   Latin Modern et TeX Gyre, les polices des documents (licence GUST)
@@ -47,3 +55,7 @@ src/assets/fonts/   Latin Modern et TeX Gyre, les polices des documents (licence
 - [MathLive](https://mathlive.io) (licence MIT) pour écrire et dessiner les équations
 
 L'icône actuelle est provisoire.
+
+## Auteurs
+
+Un projet de [@igorleclerc](https://github.com/igorleclerc), développé avec Claude (Anthropic).

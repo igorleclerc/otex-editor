@@ -1,64 +1,29 @@
 <script lang="ts">
-  import { session } from '../state/document.svelte'
-  import { pdf } from '../state/pdf.svelte'
+  import { tick } from 'svelte'
+  import { editor } from '../editor/editor.svelte'
   import { ui } from '../state/ui.svelte'
-
-  type Item = { label: string; shortcut?: string; action: () => void } | 'separator'
-
-  const menus: { label: string; items?: Item[] }[] = [
-    {
-      label: 'Fichier',
-      items: [
-        { label: 'Accueil', action: () => session.showHome() },
-        { label: 'Nouveau', shortcut: 'Ctrl+N', action: session.create },
-        { label: "Nouveau d'après un modèle…", action: () => session.showHome('templates') },
-        { label: 'Ouvrir…', shortcut: 'Ctrl+O', action: session.open },
-        'separator',
-        { label: 'Enregistrer', shortcut: 'Ctrl+S', action: session.save },
-        { label: 'Enregistrer sous…', shortcut: 'Ctrl+Maj+S', action: session.saveAs },
-        { label: 'Aperçu PDF', action: ui.openPreview },
-        { label: 'Exporter en PDF…', action: pdf.export },
-        'separator',
-        { label: 'Quitter', action: session.close },
-      ],
-    },
-    { label: 'Édition' },
-    { label: 'Affichage' },
-    { label: 'Insertion' },
-    { label: 'Format' },
-    { label: 'Références' },
-    { label: 'Outils' },
-    { label: 'Aide' },
-  ]
+  import MenuPopup from './MenuPopup.svelte'
+  import { menus, type MenuItem } from './menus'
 
   let open = $state<string | null>(null)
   let bar: HTMLElement
 
-  const itemsOf = () => [...bar.querySelectorAll<HTMLButtonElement>('[role=menuitem]')]
-
+  /** Les flèches gauche et droite passent d'un menu à l'autre. */
   function onkeydown(event: KeyboardEvent) {
-    if (!open) return
-    const items = itemsOf()
-    const index = items.indexOf(document.activeElement as HTMLButtonElement)
-    const target = {
-      ArrowDown: items[(index + 1) % items.length],
-      ArrowUp: items[(index <= 0 ? items.length : index) - 1],
-      Home: items[0],
-      End: items.at(-1),
-    }[event.key]
-    if (target) {
-      event.preventDefault()
-      target.focus()
-    } else if (event.key === 'Escape') {
-      event.preventDefault()
-      const trigger = bar.querySelector<HTMLButtonElement>('[aria-expanded=true]')
-      open = null
-      trigger?.focus()
-    }
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[event.key]
+    if (!open || !step) return
+    event.preventDefault()
+    const index = menus.findIndex(({ label }) => label === open)
+    open = menus[(index + step + menus.length) % menus.length].label
   }
 
-  function choose(action: () => void) {
+  async function choose({ action }: MenuItem, onPage = false) {
     open = null
+    if (onPage && ui.previewOpen) {
+      ui.closePreview()
+      // La page reprend le clavier une fois l'aperçu retiré.
+      await tick()
+    }
     action()
   }
 </script>
@@ -71,32 +36,31 @@
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
 <nav aria-label="Menus" bind:this={bar} {onkeydown}>
-  {#each menus as menu (menu.label)}
+  {#each menus as { label, items, onPage } (label)}
     <div class="menu">
       <button
         type="button"
         class="trigger"
-        aria-haspopup={menu.items ? 'menu' : undefined}
-        aria-expanded={menu.items ? open === menu.label : undefined}
-        onclick={() => (open = open === menu.label || !menu.items ? null : menu.label)}
+        aria-haspopup="menu"
+        aria-expanded={open === label}
+        onclick={() => (open = open === label ? null : label)}
         onpointerenter={() => {
-          if (open && menu.items) open = menu.label
+          if (open) open = label
         }}
       >
-        {menu.label}
+        {label}
       </button>
-      {#if menu.items && open === menu.label}
-        <div class="popup" role="menu" aria-label={menu.label}>
-          {#each menu.items as item, i (i)}
-            {#if item === 'separator'}
-              <div class="separator" role="separator"></div>
-            {:else}
-              <button type="button" role="menuitem" onclick={() => choose(item.action)}>
-                {item.label}
-                <span class="shortcut">{item.shortcut}</span>
-              </button>
-            {/if}
-          {/each}
+      {#if open === label}
+        <div class="place">
+          <MenuPopup
+            {label}
+            {items}
+            onchoose={(item) => choose(item, onPage)}
+            onclose={() => {
+              open = null
+              editor.focus()
+            }}
+          />
         </div>
       {/if}
     </div>
@@ -126,39 +90,10 @@
   .trigger[aria-expanded='true'] {
     background: var(--bg-pressed);
   }
-  .popup {
+  .place {
     position: absolute;
     z-index: 10;
     top: calc(100% + var(--space-1));
     left: 0;
-    width: 260px;
-    padding: var(--space-2) 0;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    background: var(--bg-raised);
-    box-shadow: var(--shadow-popover);
-  }
-  [role='menuitem'] {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    width: 100%;
-    height: 26px;
-    padding: 0 var(--space-4);
-    border-radius: 0;
-    font: var(--ui-label);
-  }
-  [role='menuitem']:hover,
-  [role='menuitem']:focus-visible {
-    outline: none;
-    background: var(--accent-soft);
-  }
-  .shortcut {
-    color: var(--ink-muted);
-  }
-  .separator {
-    height: 1px;
-    margin: var(--space-2) 0;
-    background: var(--line);
   }
 </style>

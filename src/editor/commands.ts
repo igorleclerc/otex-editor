@@ -297,6 +297,19 @@ export const setFontSize =
   (state, dispatch) =>
     setMark(marks.font_size, size === state.doc.attrs.fontSize ? null : { size })(state, dispatch)
 
+/** Retire le gras, la police et le reste du texte sélectionné, mais garde ses liens. */
+export const clearFormatting: Command = (state, dispatch) => {
+  if (state.selection.empty) return false
+  const { tr } = state
+  for (const { $from, $to } of state.selection.ranges) {
+    for (const mark of Object.values(marks)) {
+      if (mark !== marks.link) tr.removeMark($from.pos, $to.pos, mark)
+    }
+  }
+  dispatch?.(tr)
+  return true
+}
+
 /** Change plusieurs réglages du document à la fois. */
 export const setDocumentAttrs =
   (attrs: Attrs): Command =>

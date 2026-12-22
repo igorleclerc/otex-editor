@@ -1,6 +1,8 @@
 {
   "name": "otex-editor",
   "private": true,
+  "author": "igorleclerc",
+  "contributors": ["Claude (Anthropic)"],
   "version": "0.1.0",
   "type": "module",
   "scripts": {

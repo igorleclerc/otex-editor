@@ -7,7 +7,7 @@
         "url": "splash.html",
         "title": "OTex Editor",
         "width": 600,
-        "height": 340,
+        "height": 420,
         "center": true,
         "resizable": false,
         "decorations": false,
