@@ -1,3 +1,4 @@
+mod bib_file;
 mod bibliography;
 mod documents;
 mod pdf;
@@ -24,6 +25,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             startup::show_splash,
             startup::finish_startup,
+            bib_file::import_sources,
             bibliography::format_references,
             documents::open_document,
             documents::save_document,

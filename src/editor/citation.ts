@@ -115,12 +115,15 @@ function changeCitations(tr: Transaction, change: (items: CitedItem[]) => CitedI
   }
 }
 
-export function addSource(source: Source): Command {
+export function setSources(sources: Source[]): Command {
   return (state, dispatch) => {
-    dispatch?.(state.tr.setDocAttribute('sources', [...sourcesOf(state.doc), source]))
+    dispatch?.(state.tr.setDocAttribute('sources', sources))
     return true
   }
 }
+
+export const addSource = (source: Source): Command => (state, dispatch) =>
+  setSources([...sourcesOf(state.doc), source])(state, dispatch)
 
 /** Modifie une source. Ses citations la suivent si sa clé change. La clé proposée suit l'auteur et l'année. */
 export function changeSource(key: string, change: Partial<Source>): Command {

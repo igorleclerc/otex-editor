@@ -2,7 +2,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core'
 import type { Node } from 'prosemirror-model'
 import { Plugin, PluginKey } from 'prosemirror-state'
 import { Decoration, DecorationSet } from 'prosemirror-view'
-import { usedFields, type Source } from './sources'
+import { usedFields, type CitationStyle, type Source } from './sources'
 
 /** Une source dans une citation, avec les pages citées. */
 export interface CitedItem {
@@ -24,10 +24,19 @@ export interface Span {
 export interface References {
   /** Par citation, telle que l'écrit `citationId`. */
   citations: ReadonlyMap<string, Span[]>
-  list: { key: string; text: Span[] }[]
+  list: Reference[]
+  /** Les lignes d'une référence sont en retrait, sauf la première. */
+  hanging: boolean
 }
 
-export const NO_REFERENCES: References = { citations: new Map(), list: [] }
+export interface Reference {
+  key: string
+  /** Le numéro, pour les styles qui l'écrivent dans la marge. */
+  label: Span[]
+  text: Span[]
+}
+
+export const NO_REFERENCES: References = { citations: new Map(), list: [], hanging: false }
 /** Une citation dont toutes les sources ont disparu, par exemple après un collage depuis un autre document. */
 export const MISSING: Span[] = [{ text: '(source absente)' }]
 
@@ -36,7 +45,14 @@ export const URL_BREAKS = /(?<=[/.?&=_-])(?=[^/])/
 
 export const citationId = (items: CitedItem[]) => JSON.stringify(items.map(({ key, page }) => [key, page]))
 
+/** Largeur de la marge où s'écrivent les numéros, en `em`. `0` si le style n'en a pas. */
+export const labelWidth = (list: Reference[]) => {
+  const longest = Math.max(0, ...list.map(({ label }) => label.map(({ text }) => text).join('').length))
+  return longest && longest * 0.5 + 0.5
+}
+
 interface Request {
+  style: CitationStyle
   sources: Source[]
   citations: CitedItem[][]
 }
@@ -49,31 +65,34 @@ function requestFor(doc: Node): Request {
   })
   const cited = new Set([...citations.values()].flat().map(({ key }) => key))
   return {
+    style: doc.attrs.citationStyle,
     sources: (doc.attrs.sources as Source[]).filter(({ key }) => cited.has(key)).map(usedFields),
     citations: [...citations.values()],
   }
 }
 
-async function format({ sources, citations }: Request): Promise<References> {
+async function format(request: Request): Promise<References> {
+  const { sources, citations } = request
   if (!citations.length) return NO_REFERENCES
   // Hors de l'application, pendant le développement, il n'y a pas de quoi mettre en forme.
   const answer = isTauri()
-    ? await invoke<{ citations: Span[][]; list: References['list'] }>('format_references', { sources, citations })
+    ? await invoke<Omit<References, 'citations'> & { citations: Span[][] }>('format_references', { ...request })
     : {
         citations: citations.map((items) => [{ text: `(${items.map(({ key }) => key).join(' ; ')})` }]),
-        list: sources.map(({ key, title = '' }) => ({ key, text: [{ text: title }] })),
+        list: sources.map(({ key, title = '' }) => ({ key, label: [], text: [{ text: title }] })),
+        hanging: true,
       }
   return {
+    ...answer,
     citations: new Map(citations.map((items, i) => [citationId(items), answer.citations[i].length ? answer.citations[i] : MISSING])),
-    list: answer.list,
   }
 }
 
 export const formatReferences = (doc: Node) => format(requestFor(doc))
 
 /** Une seule source, telle qu'elle apparaîtra dans la liste. */
-export async function formatSource(source: Source): Promise<Span[]> {
-  const { list } = await format({ sources: [usedFields(source)], citations: [[{ key: source.key, page: '' }]] })
+export async function formatSource(source: Source, style: CitationStyle): Promise<Span[]> {
+  const { list } = await format({ style, sources: [usedFields(source)], citations: [[{ key: source.key, page: '' }]] })
   return list[0]?.text ?? []
 }
 
@@ -89,15 +108,15 @@ export const referencesKey = new PluginKey<State>('references')
 /** Transmet leur texte aux vues des citations et de la liste. `undefined` tant qu'il n'est pas connu. */
 export interface ReferenceSpec {
   text?: Span[]
-  list?: References['list']
+  references?: References
 }
 
-function decorate(doc: Node, { citations, list }: References) {
+function decorate(doc: Node, references: References) {
   const decorations: Decoration[] = []
   doc.descendants((node, pos) => {
     let spec: ReferenceSpec
-    if (node.type.name === 'citation') spec = { text: citations.get(citationId(node.attrs.items)) }
-    else if (node.type.name === 'bibliography') spec = { list }
+    if (node.type.name === 'citation') spec = { text: references.citations.get(citationId(node.attrs.items)) }
+    else if (node.type.name === 'bibliography') spec = { references }
     else return
     decorations.push(Decoration.node(pos, pos + 1, {}, spec))
   })

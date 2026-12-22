@@ -1,6 +1,6 @@
 import type { Mark, Node } from 'prosemirror-model'
 import { columnWidth, figureSize, IMAGE_SOURCE } from './image'
-import { citationId, MISSING, NO_REFERENCES, URL_BREAKS, type References, type Span } from './references'
+import { citationId, labelWidth, MISSING, NO_REFERENCES, URL_BREAKS, type References, type Span } from './references'
 import type { EquationAlign, SideAlign } from './schema'
 import { columnShares, isLongTable } from './table-layout'
 import { FONTS, lineHeightOf, NOTE_SCALE, PX_PER_PT, type FontId } from './typography'
@@ -163,10 +163,13 @@ class LatexWriter {
     return `\\otexequation{${fill}}{${numbered ? `\\hskip${px(12)}\\refstepcounter{equation}(\\theequation)` : ''}}{${latex}}`
   }
 
-  /** Une référence reste entière sur sa page. Ses lignes sont en retrait, sauf la première. */
+  /** Une référence reste entière sur sa page. */
   #bibliography(): string {
-    return this.#references.list
-      .map(({ text }) => `{\\hangindent${px(HANGING_INDENT)}\\hangafter1\\interlinepenalty10000{}${spansToLatex(text)}\\par}`)
+    const { list, hanging } = this.#references
+    const width = labelWidth(list)
+    const indent = width ? `${width}em` : hanging ? px(HANGING_INDENT) : '0pt'
+    return list
+      .map(({ label, text }) => `{\\hangindent${indent}\\hangafter1\\interlinepenalty10000{}${width ? `\\makebox[${indent}][l]{${spansToLatex(label)}}` : ''}${spansToLatex(text)}\\par}`)
       .join('\n')
   }
 

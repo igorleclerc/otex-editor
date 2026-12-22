@@ -285,10 +285,20 @@
     }
     .reference {
       margin: 0 0 12px;
-      padding-left: 32px;
       text-align: justify;
-      text-indent: -32px;
       cursor: default;
+    }
+    .hanging .reference {
+      padding-left: 32px;
+      text-indent: -32px;
+    }
+    .numbered .reference {
+      padding-left: var(--label-width);
+      text-indent: 0;
+    }
+    .reference .number {
+      float: left;
+      margin-left: calc(-1 * var(--label-width));
     }
     .bibliography.empty::before {
       display: block;

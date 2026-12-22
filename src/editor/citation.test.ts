@@ -6,7 +6,7 @@ import { parseDocument, serializeDocument } from './file'
 import { toLatex } from './latex'
 import { citationId, type CitedItem } from './references'
 import { schema } from './schema'
-import { matches, readDate, suggestKey, type Source } from './sources'
+import { matches, mergeSources, readDate, suggestKey, type Source } from './sources'
 
 const lamport: Source = { key: 'lamport1994', type: 'book', author: 'Lamport, Leslie', title: 'LaTeX', date: '1994' }
 const hugo: Source = { key: 'hugo', type: 'book', author: 'Hugo, Victor' }
@@ -100,6 +100,14 @@ describe('sources', () => {
     expect(matches(hugo, 'zola')).toBe(false)
   })
 
+  it("n'importe pas deux fois la même source", () => {
+    const again: Source = { ...lamport, key: 'autre', title: 'latex.', publisher: 'X' }
+    const other: Source = { key: 'hugo', type: 'book', title: 'Les Misérables' }
+    const merged = mergeSources([lamport, hugo], [again, other, { ...other, key: 'encore' }])
+    expect(merged.map(({ key }) => key)).toEqual(['lamport1994', 'hugo', 'hugo-2'])
+    expect(merged[0]).toBe(lamport)
+  })
+
   it('les enregistre dans le fichier et refuse deux clés identiques', () => {
     const { doc } = run(start(p('a')), cite('hugo'))
     expect(parseDocument(serializeDocument(doc)).eq(doc)).toBe(true)
@@ -111,7 +119,8 @@ it('écrit les citations et la liste des références en LaTeX', () => {
   const { doc } = run(start(p('Selon')), cite('hugo'))
   const { source } = toLatex(doc, {
     citations: new Map([[citationId([{ key: 'hugo', page: '' }]), [{ text: '(Hugo & Cie)' }]]]),
-    list: [{ key: 'hugo', text: [{ text: 'Titre_', italic: true }, { text: 'https://a.fr/b_%20c', url: 'https://a.fr/b_%20c' }] }],
+    hanging: true,
+    list: [{ key: 'hugo', label: [], text: [{ text: 'Titre_', italic: true }, { text: 'https://a.fr/b_%20c', url: 'https://a.fr/b_%20c' }] }],
   })
   expect(source).toContain('{}Selon (Hugo \\& Cie)\\par')
   expect(source).toContain('\\textit{Titre\\_}\\href{https://a.fr/b\\_\\%20c}{https://\\allowbreak{}a.\\allowbreak{}fr/\\allowbreak{}b\\_\\allowbreak{}\\%20c}')

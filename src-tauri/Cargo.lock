@@ -2162,6 +2162,7 @@ name = "otex-editor"
 version = "0.1.0"
 dependencies = [
  "base64 0.23.1",
+ "biblatex",
  "flate2",
  "hayagriva",
  "serde",
