@@ -18,6 +18,13 @@ export interface Sketch {
   setup: string
 }
 
+/** `null` pour un bloc qui ne dessine rien, `failed` pour un bloc que LaTeX refuse. */
+export type DrawingResult = Drawing | null | 'failed'
+
+/** La page de garde d'un fichier `.tex` occupe une page entière, et le texte reprend sur la suivante. */
+export const isFullPage = (node: Node) =>
+  node.type === schema.nodes.latex_block && /^\s*\\begin\{titlepage\}/.test(node.textContent)
+
 /** Elles ne dessinent rien, mais les blocs suivants peuvent en dépendre. */
 const DEFINITION =
   /^\\(newcommand|renewcommand|providecommand|DeclareMathOperator|def|let|newenvironment|renewenvironment|definecolor|colorlet|tikzset|usetikzlibrary|pgfplotsset|setlength|newlength|newcolumntype|captionsetup|newtheorem|setcounter|graphicspath)\b/
@@ -63,7 +70,7 @@ export function sketchesToLatex(preamble: string, sketches: Sketch[], labels: Re
   const pages = sketches.map(
     ({ latex, setup }) => `\\begingroup
 ${setup}
-\\begin{lrbox}{\\otexsketch}\\begin{minipage}{\\textwidth}
+\\begin{lrbox}{\\otexsketch}\\begin{minipage}${/^\\begin\{titlepage\}/.test(latex) ? '[t][\\textheight][s]' : ''}{\\textwidth}
 ${latex}
 \\end{minipage}\\end{lrbox}
 \\otexship
@@ -75,6 +82,9 @@ ${latex}
 \\begin{document}
 \\makeatletter
 \\newsavebox{\\otexsketch}
+\\let\\titlepage\\relax\\let\\endtitlepage\\relax
+\\let\\newpage\\relax\\let\\clearpage\\relax\\let\\cleardoublepage\\relax
+\\let\\thispagestyle\\@gobble\\let\\pagestyle\\@gobble\\let\\pagenumbering\\@gobble
 \\def\\otexfloat#1{\\@ifnextchar[{\\otex@float{#1}}{\\otex@float{#1}[]}}
 \\def\\otex@float#1[#2]{\\def\\@captype{#1}\\ignorespaces}
 \\@for\\otexname:=figure,table\\do{%
@@ -96,8 +106,9 @@ ${pages.join('\n')}
 const keyOf = ({ latex, setup }: Sketch) => `${setup}\n${latex}`
 
 interface State {
-  /** `null` pour un bloc qui ne dessine rien ou que LaTeX refuse. */
-  drawings: ReadonlyMap<string, Drawing | null>
+  drawings: ReadonlyMap<string, DrawingResult>
+  /** LaTeX dessine les blocs qui n'ont pas encore de résultat. */
+  isWaiting: boolean
   sketches: Map<number, Sketch>
   decorations: DecorationSet
 }
@@ -108,14 +119,17 @@ export const previewsChanged = (before: EditorState, after: EditorState) =>
   key.getState(before)?.decorations !== key.getState(after)?.decorations
 
 /** Montre les schémas et les autres blocs LaTeX comme dans le PDF. Leur code revient quand le curseur y entre. */
-export function latexPreviews(draw: (sketches: Sketch[]) => Promise<(Drawing | null)[] | null>): Plugin<State> {
-  const decorate = (doc: Node, sketches: State['sketches'], drawings: State['drawings'], from: number) =>
+export function latexPreviews(draw: (sketches: Sketch[]) => Promise<DrawingResult[] | null>): Plugin<State> {
+  const decorate = (doc: Node, sketches: State['sketches'], drawings: State['drawings'], isWaiting: boolean, from: number) =>
     DecorationSet.create(
       doc,
       [...sketches].flatMap(([pos, sketch]) => {
         const end = pos + doc.nodeAt(pos)!.nodeSize
-        const drawing = from > pos && from < end ? null : drawings.get(keyOf(sketch))
-        return drawing ? [Decoration.node(pos, end, {}, { drawing })] : []
+        const result = drawings.get(keyOf(sketch))
+        if (result === undefined) return isWaiting ? [Decoration.node(pos, end, { class: 'waiting' }, { state: 'waiting' })] : []
+        if (result === 'failed') return [Decoration.node(pos, end, { class: 'failed' }, { state: 'failed' })]
+        // Le code revient quand le curseur y entre.
+        return result && !(from > pos && from < end) ? [Decoration.node(pos, end, {}, { drawing: result })] : []
       }),
     )
   return new Plugin<State>({
@@ -123,20 +137,21 @@ export function latexPreviews(draw: (sketches: Sketch[]) => Promise<(Drawing | n
     state: {
       init: (_, { doc, selection }) => {
         const sketches = findSketches(doc)
-        return { drawings: new Map(), sketches, decorations: decorate(doc, sketches, new Map(), selection.from) }
+        return { drawings: new Map(), isWaiting: false, sketches, decorations: decorate(doc, sketches, new Map(), false, selection.from) }
       },
       apply: (tr, value) => {
-        const added = tr.getMeta(key) as State['drawings'] | undefined
-        if (!added && !tr.docChanged && !tr.selectionSet) return value
-        const drawings = added ? new Map([...value.drawings, ...added]) : value.drawings
+        const news = tr.getMeta(key) as { isWaiting: boolean; drawings?: State['drawings'] } | undefined
+        if (!news && !tr.docChanged && !tr.selectionSet) return value
+        const drawings = news?.drawings ? new Map([...value.drawings, ...news.drawings]) : value.drawings
+        const isWaiting = news?.isWaiting ?? value.isWaiting
         const sketches = tr.docChanged ? findSketches(tr.doc) : value.sketches
-        const decorations = decorate(tr.doc, sketches, drawings, tr.selection.from)
+        const decorations = decorate(tr.doc, sketches, drawings, isWaiting, tr.selection.from)
         const [before, after] = [value.decorations.find(), decorations.find()]
         const isSame =
           !tr.docChanged &&
           before.length === after.length &&
-          before.every(({ from, spec }, index) => from === after[index].from && spec.drawing === after[index].spec.drawing)
-        return { drawings, sketches, decorations: isSame ? value.decorations : decorations }
+          before.every(({ from, spec }, index) => from === after[index].from && spec.drawing === after[index].spec.drawing && spec.state === after[index].spec.state)
+        return { drawings, isWaiting, sketches, decorations: isSame ? value.decorations : decorations }
       },
     },
     props: { decorations: (state) => key.getState(state)!.decorations },
@@ -150,10 +165,13 @@ export function latexPreviews(draw: (sketches: Sketch[]) => Promise<(Drawing | n
         if (!missing.size) return
         isDrawing = true
         const doc = view.state.doc
+        const tell = (news: { isWaiting: boolean; drawings?: State['drawings'] }) =>
+          view.dispatch(view.state.tr.setMeta(key, news).setMeta('addToHistory', false))
+        tell({ isWaiting: true })
         const results = await draw([...missing.values()]).catch(() => null)
         isDrawing = false
-        if (view.isDestroyed || !results) return
-        view.dispatch(view.state.tr.setMeta(key, new Map([...missing.keys()].map((name, index) => [name, results[index]]))))
+        if (view.isDestroyed) return
+        tell({ isWaiting: false, drawings: results ? new Map([...missing.keys()].map((name, index) => [name, results[index]])) : undefined })
         if (view.state.doc !== doc) schedule()
       }
       const schedule = () => {
@@ -173,6 +191,7 @@ export function latexPreviews(draw: (sketches: Sketch[]) => Promise<(Drawing | n
 
 export function latexBlockView(node: Node, view: EditorView, getPos: () => number | undefined, decorations: readonly Decoration[]): NodeView {
   const dom = document.createElement('div')
+  dom.className = 'latex-block'
   const code = document.createElement('pre')
   const image = document.createElement('img')
   code.dataset.latexCode = ''
@@ -185,7 +204,7 @@ export function latexBlockView(node: Node, view: EditorView, getPos: () => numbe
 
   const show = (decorations: readonly Decoration[]) => {
     const drawing = decorations.map(({ spec }) => spec.drawing as Drawing | undefined).find(Boolean)
-    dom.className = `latex-block${drawing ? ' drawn' : ''}`
+    dom.classList.toggle('drawn', !!drawing)
     if (!drawing || image.src === drawing.src) return
     image.src = drawing.src
     image.style.aspectRatio = String(1 / drawing.ratio)

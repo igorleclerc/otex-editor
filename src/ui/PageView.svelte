@@ -688,6 +688,12 @@
       color: #767676;
       font: 400 11px/18px var(--sans);
     }
+    .waiting > pre[data-latex-code]::after {
+      content: 'Aperçu en cours…';
+    }
+    .failed > pre[data-latex-code]::after {
+      content: 'Aperçu impossible';
+    }
     .latex-inline input {
       max-width: 100%;
       padding: 1px 4px;

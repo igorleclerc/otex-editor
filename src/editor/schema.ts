@@ -361,6 +361,8 @@ const nodes = {
       kind: { validate: checkListKind },
       /** Dernier niveau de titre montré par une table des matières. */
       depth: { default: 3, validate: checkDepth },
+      /** Le titre que LaTeX écrit de lui-même dans un fichier `.tex`. Sinon, c'est un titre ordinaire. */
+      title: { default: '', validate: 'string' },
     },
     parseDOM: [{ tag: 'div[data-contents]', getAttrs: parseContents }],
     toDOM: ({ attrs: { kind, depth } }): DOMOutputSpec => ['div', { 'data-contents': kind, 'data-depth': depth }],

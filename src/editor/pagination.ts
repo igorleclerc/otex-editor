@@ -2,7 +2,7 @@ import type { Node } from 'prosemirror-model'
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
 import { describe, targetsById, withWord } from './targets'
-import { previewsChanged } from './latex-preview'
+import { isFullPage, previewsChanged } from './latex-preview'
 import { listEntries } from './outline'
 import { referencesKey } from './references'
 import { sheetOf, sheetTop } from './sheet'
@@ -288,6 +288,7 @@ function findBreaks(view: EditorView): Break[] {
       })
     }
     titles = isTitle ? (titles ?? { pos, top }) : null
+    if (isFullPage(node)) forced = true
     return false
   })
   return breaks

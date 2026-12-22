@@ -75,6 +75,15 @@ async function readClipboard(): Promise<ClipboardContents> {
   return isTauri() ? invoke<ClipboardContents>('read_clipboard') : { text: await navigator.clipboard.readText() }
 }
 
+/** Le premier texte à écrire. Un bloc LaTeX au début du document montrerait son code au lieu de son aperçu. */
+function firstCursor(doc: Node) {
+  let start: number | null = null
+  doc.forEach((node, pos) => {
+    if (node.isTextblock && node.type !== schema.nodes.latex_block) start ??= pos + 1
+  })
+  return start === null ? undefined : TextSelection.create(doc, start)
+}
+
 /**
  * Relie ProseMirror à l'interface. ProseMirror garde le document ; le ruban, le plan et
  * les panneaux lisent les valeurs dérivées et agissent par `run`.
@@ -205,7 +214,7 @@ class Editor {
   /** Remplace le document. L'historique repart de zéro. */
   load(doc: Node, isTex = false) {
     this.isTex = isTex
-    this.#state = EditorState.create({ doc, plugins: this.#state.plugins })
+    this.#state = EditorState.create({ doc, plugins: this.#state.plugins, selection: firstCursor(doc) })
     this.#saved = doc
     this.#view?.updateState(this.#state)
     this.#view?.dom.closest('main')?.scrollTo(0, 0)

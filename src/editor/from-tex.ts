@@ -205,14 +205,27 @@ class TexReader {
     if (this.#firstLevel) return isFrench ? 'Références' : 'References'
     return isFrench ? 'Bibliographie' : 'Bibliography'
   }
+  /** OTex écrit ce titre à part dans ses propres fichiers. */
+  #contentsTitle(kind: 'headings' | 'figures' | 'tables'): string {
+    if (this.#isNative) return ''
+    const [command, french, english] = {
+      headings: ['contentsname', 'Table des matières', 'Contents'],
+      figures: ['listfigurename', 'Table des figures', 'List of Figures'],
+      tables: ['listtablename', 'Liste des tableaux', 'List of Tables'],
+    }[kind]
+    const chosen = new RegExp(`\\\\${command}\\}?\\s*\\{([^{}\\\\]+)\\}`).exec(this.#source)?.[1]
+    return chosen ?? (/^[^%\n]*(french|francais)/m.test(this.#source) ? french : english)
+  }
   readonly #ids = new Map<string, string>()
 
+  readonly #isNative: boolean
   readonly #ligatures: typeof LIGATURES
 
   constructor(source: string, files: TexFiles, firstLevel: number, items: TexNode[], isNative: boolean) {
     // OTex écrit les apostrophes courbes telles quelles : une droite l'est restée exprès.
     this.#ligatures = isNative ? LIGATURES.slice(0, -2) : LIGATURES
     this.#source = source
+    this.#isNative = isNative
     this.#files = files
     this.#firstLevel = firstLevel
     this.#findLabels(items)
@@ -496,11 +509,11 @@ class TexReader {
         if (cursor.isText('[')) unsupported()
         return nodes.page_break.create()
       case 'tableofcontents':
-        return nodes.contents.create({ kind: 'headings' })
+        return nodes.contents.create({ kind: 'headings', title: this.#contentsTitle('headings') })
       case 'listoffigures':
-        return nodes.contents.create({ kind: 'figures' })
+        return nodes.contents.create({ kind: 'figures', title: this.#contentsTitle('figures') })
       case 'listoftables':
-        return nodes.contents.create({ kind: 'tables' })
+        return nodes.contents.create({ kind: 'tables', title: this.#contentsTitle('tables') })
       case 'bibliography':
         cursor.argument()
         return nodes.bibliography.create({ title: this.#bibliographyTitle })

@@ -1,5 +1,5 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
-import { sketchesToLatex, type Drawing, type Sketch } from '../editor/latex-preview'
+import { sketchesToLatex, type DrawingResult, type Sketch } from '../editor/latex-preview'
 import { toLatex } from '../editor/latex'
 import { listTargets } from '../editor/targets'
 import { forTectonic } from '../editor/tectonic'
@@ -13,7 +13,7 @@ const EMPTY = 7
 const SCALE = 3
 
 /** Renvoie `null` si l'auteur n'est pas de confiance ou si LaTeX échoue. */
-async function compile(sketches: Sketch[]): Promise<(Drawing | null)[] | null> {
+async function compile(sketches: Sketch[]): Promise<DrawingResult[] | null> {
   const { tex, path } = session
   if (!tex) return null
   const doc = editor.document
@@ -34,7 +34,7 @@ async function compile(sketches: Sketch[]): Promise<(Drawing | null)[] | null> {
   const pdf = await openPdf(new Uint8Array(data))
   // Une erreur dans un bloc peut en avaler un autre : on ne saurait plus lequel est lequel.
   if (pdf.numPages !== sketches.length) return null
-  const drawings: (Drawing | null)[] = []
+  const drawings: DrawingResult[] = []
   for (let number = 1; number <= pdf.numPages; number++) {
     const page = await pdf.getPage(number)
     const viewport = page.getViewport({ scale: SCALE })
@@ -54,17 +54,21 @@ async function compile(sketches: Sketch[]): Promise<(Drawing | null)[] | null> {
 /** Les dossiers que l'utilisateur a refusés : la question ne revient que s'il demande le PDF. */
 const refused = new Set<string>()
 
-export async function drawLatex(sketches: Sketch[]): Promise<(Drawing | null)[] | null> {
+/** Un bloc fautif peut faire échouer les autres : le groupe est partagé en deux jusqu'à le trouver. */
+async function compileApart(sketches: Sketch[]): Promise<DrawingResult[]> {
+  const together = await compile(sketches)
+  if (together) return together
+  if (sketches.length === 1) return ['failed']
+  const middle = sketches.length >> 1
+  return [...(await compileApart(sketches.slice(0, middle))), ...(await compileApart(sketches.slice(middle)))]
+}
+
+export async function drawLatex(sketches: Sketch[]): Promise<DrawingResult[] | null> {
   const { tex, origin } = session
   if (!isTauri() || !tex || (origin && refused.has(origin))) return null
   if (!(await isTrusted(origin, tex, editor.document))) {
     if (origin) refused.add(origin)
     return null
   }
-  const together = await compile(sketches)
-  if (together || sketches.length === 1) return together ?? [null]
-  // Un bloc fait échouer les autres : chacun est essayé seul.
-  const drawings: (Drawing | null)[] = []
-  for (const sketch of sketches) drawings.push((await compile([sketch]))?.[0] ?? null)
-  return drawings
+  return compileApart(sketches)
 }
