@@ -44,6 +44,17 @@ h1 {
 p {
   margin: var(--space-2) 0 0;
 }
+button {
+  margin: var(--space-4) 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: var(--ui-label);
+}
+button:hover {
+  text-decoration: underline;
+}
 .version {
   color: var(--ink-muted);
   font: 400 11px/16px var(--sans);

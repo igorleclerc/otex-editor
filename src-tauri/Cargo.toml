@@ -3,6 +3,7 @@ name = "otex-editor"
 version = "0.1.0"
 description = "Éditeur LaTeX moderne et simple"
 authors = ["igorleclerc"]
+license = "GPL-3.0-only"
 edition = "2021"
 rust-version = "1.94"
 
@@ -31,6 +32,8 @@ tempfile = "3.27.0"
 arboard = "3"
 png = "0.18.1"
 tauri-plugin-opener = "2"
+tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["native-tls", "system-proxy", "zip"] }
+tokio = { version = "1", default-features = false, features = ["macros", "sync", "time"] }
 
 # Sans optimisation, décompresser les fichiers LaTeX ralentit le premier démarrage en développement.
 [profile.dev.package]

@@ -298,6 +298,7 @@ export async function showAbout() {
     [
       ['Version', version],
       ['Auteur', 'igorleclerc, avec Claude'],
+      ['Licence', 'Logiciel libre, GPL version 3'],
       ['Moteur LaTeX', 'Tectonic'],
       ['Équations', 'MathLive'],
       ['Polices', 'Latin Modern et TeX Gyre'],

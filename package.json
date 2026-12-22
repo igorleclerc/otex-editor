@@ -1,6 +1,7 @@
 {
   "name": "otex-editor",
   "private": true,
+  "license": "GPL-3.0-only",
   "author": "igorleclerc",
   "contributors": ["Claude (Anthropic)"],
   "version": "0.1.0",
