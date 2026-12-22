@@ -206,6 +206,13 @@ const nodes = {
       /** Tout ce que l'auteur peut citer. Le fichier `.otex` se suffit à lui-même. */
       sources: { default: [], validate: checkSources },
       citationStyle: { default: 'apa', validate: checkCitationStyle },
+      /** Le modèle dont le document est parti. Un nom inconnu vient d'une autre version de l'application. */
+      template: {
+        default: null,
+        validate: (value: unknown) => {
+          if (value !== null && (typeof value !== 'string' || value.length > 40)) throw new RangeError('Modèle incorrect')
+        },
+      },
       /** Le format, les marges et l'orientation de la feuille. */
       sheet: { default: DEFAULT_SHEET, validate: checkSheet },
       /** L'en-tête et le pied de page, sauf sur la page de garde. */

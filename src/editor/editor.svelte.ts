@@ -24,7 +24,7 @@ import { activeLink, linkDraft, pasteUrl, placeLink } from './link'
 import { countWords, documentTitle, getNumbers, getOutline } from './outline'
 import { pageAt, type Layout } from './pagination'
 import { createPlugins } from './plugins'
-import { sampleDocument } from './sample'
+import { emptyDocument } from './sample'
 import { currentMatch, matchesOf, selectedText } from './search'
 import { schema, type EquationAlign, type SideAlign, type MarkName, type TableBorders } from './schema'
 import { sheetOf, type SheetSettings } from './sheet'
@@ -83,7 +83,7 @@ class Editor {
   layout = $state.raw<Layout>({ pages: 1, page: 1 })
   #state = $state.raw(
     EditorState.create({
-      doc: sampleDocument,
+      doc: emptyDocument,
       plugins: createPlugins({
         onLayout: (layout) => (this.layout = layout),
         onError: showImageError,
@@ -99,7 +99,7 @@ class Editor {
   #doc = $derived(this.#state.doc)
 
   /** Le document tel qu'il a été enregistré ou ouvert pour la dernière fois. */
-  #saved = $state.raw(sampleDocument)
+  #saved = $state.raw(emptyDocument)
   readonly modified = $derived(!this.#doc.eq(this.#saved))
 
   /** `null` si le document n'a pas de page de garde. */
@@ -113,7 +113,7 @@ class Editor {
   readonly font = $derived(activeFont(this.#state))
   readonly fontSize = $derived(activeFontSize(this.#state))
   /** Réglages de tout le document. */
-  readonly settings = $derived(this.#doc.attrs as { font: FontId; fontSize: number; lineSpacing: number; citationStyle: CitationStyle; sheet: SheetSettings; bands: Bands })
+  readonly settings = $derived(this.#doc.attrs as { font: FontId; fontSize: number; lineSpacing: number; citationStyle: CitationStyle; template: string | null; sheet: SheetSettings; bands: Bands })
   /** Les dimensions d'une feuille, à 100 %. */
   readonly sheet = $derived(sheetOf(this.#doc.attrs))
   /** Le titre où se trouve le curseur : `null` hors d'un titre. */

@@ -5,6 +5,7 @@
 
 use std::{
     collections::HashSet,
+    ffi::OsString,
     fs::{self, File},
     io::{self, ErrorKind, Write},
     path::{Path, PathBuf},
@@ -36,7 +37,7 @@ impl ChosenPaths {
         self.0.lock().unwrap().insert(path.to_owned());
     }
 
-    fn contains(&self, path: &Path) -> bool {
+    pub fn contains(&self, path: &Path) -> bool {
         self.0.lock().unwrap().contains(path)
     }
 }
@@ -64,12 +65,37 @@ pub async fn open_document(
         return Ok(None);
     };
     let path = picked.into_path().map_err(|error| error.to_string())?;
+    read_document(path, &chosen).map(Some)
+}
+
+/// Lit un document que l'utilisateur a choisi, et permet de l'enregistrer.
+pub fn read_document(path: PathBuf, chosen: &ChosenPaths) -> Result<OpenedDocument, String> {
     let contents = fs::read_to_string(&path).map_err(describe)?;
+    let text = to_text(&path)?;
     chosen.allow(&path);
-    Ok(Some(OpenedDocument {
-        path: to_text(&path)?,
+    Ok(OpenedDocument {
+        path: text,
         contents,
-    }))
+    })
+}
+
+/// Le document sur lequel l'utilisateur a double-cliqué pour lancer l'application, s'il y en a un.
+#[tauri::command]
+pub async fn open_startup_document(
+    chosen: State<'_, ChosenPaths>,
+) -> Result<Option<OpenedDocument>, String> {
+    let Some(path) = document_argument(std::env::args_os().skip(1)) else {
+        return Ok(None);
+    };
+    let path = std::path::absolute(path).map_err(describe)?;
+    read_document(path, &chosen).map(Some)
+}
+
+fn document_argument(arguments: impl Iterator<Item = OsString>) -> Option<PathBuf> {
+    arguments.map(PathBuf::from).find(|path| {
+        path.extension()
+            .is_some_and(|extension| extension.eq_ignore_ascii_case(OTEX.extension))
+    })
 }
 
 /// Enregistre dans `path`, ou demande où enregistrer si `path` est absent.
@@ -213,6 +239,14 @@ mod tests {
             with_extension(Path::new("a/B.OTEX"), "otex"),
             Path::new("a/B.OTEX")
         );
+    }
+
+    #[test]
+    fn trouve_le_document_a_ouvrir_au_demarrage() {
+        let find = |arguments: &[&str]| document_argument(arguments.iter().map(OsString::from));
+        assert_eq!(find(&["--option", "a/é b.OTEX"]), Some("a/é b.OTEX".into()));
+        assert_eq!(find(&["a.txt"]), None);
+        assert_eq!(find(&[]), None);
     }
 
     #[test]

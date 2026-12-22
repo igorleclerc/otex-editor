@@ -1,12 +1,17 @@
 export type Theme = 'light' | 'dark'
 export type RibbonTab = 'home' | 'insert' | 'references' | 'layout' | 'view'
 
+export type HomeView = 'home' | 'templates' | 'recent'
+
 const THEME_KEY = 'otex.theme'
 
 /** État de l'interface partagé entre le ruban, les panneaux et la barre d'état. */
 class UiState {
   theme = $state<Theme>(localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light')
   ribbonTab = $state<RibbonTab>('home')
+  /** L'écran d'accueil occupe la fenêtre. */
+  homeOpen = $state(true)
+  homeView = $state<HomeView>('home')
   /** Le PDF occupe la place du document. */
   previewOpen = $state(false)
   outlineOpen = $state(true)

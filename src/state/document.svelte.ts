@@ -1,17 +1,28 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
+import { tick } from 'svelte'
+import type { Node } from 'prosemirror-model'
 import { editor } from '../editor/editor.svelte'
 import { parseDocument, serializeDocument } from '../editor/file'
-import { emptyDocument } from '../editor/sample'
+import { createDocument, type TemplateId } from '../editor/templates'
 import { dialog } from './dialog.svelte'
 import { messageOf } from './error'
 import { suggestName } from './file-name'
+import { recent } from './recent.svelte'
+import { ui, type HomeView } from './ui.svelte'
+
+interface OpenedFile {
+  path: string
+  contents: string
+}
 
 /** Le fichier du document ouvert : nouveau, ouvrir, enregistrer, fermer. */
 class DocumentSession {
   path = $state<string | null>(null)
+  /** Un document a été créé ou ouvert : l'écran d'accueil peut y revenir. */
+  isActive = $state(false)
   readonly name = $derived(this.path?.split(/[\\/]/).at(-1) ?? 'Sans titre')
-  readonly title = $derived(`${this.name}${editor.modified ? ' (modifié)' : ''} — OTex Editor`)
+  readonly title = $derived(ui.homeOpen ? 'OTex Editor' : `${this.name}${editor.modified ? ' (modifié)' : ''} — OTex Editor`)
   /** Une seule opération à la fois : une fenêtre de choix est peut-être déjà ouverte. */
   #busy = false
 
@@ -23,7 +34,9 @@ class DocumentSession {
       else await dialog.notify('Fichiers', "Les fichiers ne sont accessibles que dans l'application.")
     } finally {
       this.#busy = false
-      editor.focus()
+      // La page ne peut pas reprendre le clavier derrière l'écran d'accueil.
+      await tick()
+      if (!ui.homeOpen) editor.focus()
     }
   }
 
@@ -40,6 +53,7 @@ class DocumentSession {
       this.path = saved
       // Le texte a pu changer pendant l'écriture : seul ce qui a été écrit est enregistré.
       editor.markSaved(doc)
+      void recent.note(saved, doc.attrs.template)
       return true
     } catch (error) {
       await dialog.notify("Le document n'a pas été enregistré", messageOf(error))
@@ -63,25 +77,80 @@ class DocumentSession {
     return answer === 'save' ? this.#save(this.path) : answer === 'discard'
   }
 
-  create = () =>
+  #show(doc: Node, path: string | null) {
+    editor.load(doc)
+    this.path = path
+    this.isActive = true
+    ui.closePreview()
+    ui.homeOpen = false
+  }
+
+  #showFile({ path, contents }: OpenedFile) {
+    const doc = parseDocument(contents)
+    this.#show(doc, path)
+    void recent.note(path, doc.attrs.template)
+  }
+
+  /** Commence un document d'après un modèle, vierge par défaut. */
+  createFrom = (template: TemplateId) =>
     this.#exclusive(async () => {
-      if (!(await this.#canLeave())) return
-      editor.load(emptyDocument)
-      this.path = null
+      if (await this.#canLeave()) this.#show(createDocument(template), null)
     })
+  create = () => this.createFrom('blank')
 
   open = () =>
     this.#exclusive(async () => {
       if (!(await this.#canLeave())) return
       try {
-        const file = await invoke<{ path: string; contents: string } | null>('open_document')
-        if (!file) return
-        editor.load(parseDocument(file.contents))
-        this.path = file.path
+        const file = await invoke<OpenedFile | null>('open_document')
+        if (file) this.#showFile(file)
       } catch (error) {
         await dialog.notify("Le document n'a pas été ouvert", messageOf(error))
       }
     })
+
+  /** Ouvre un document de la liste des récents. */
+  openRecent = (path: string) =>
+    this.#exclusive(async () => {
+      if (!(await this.#canLeave())) return
+      try {
+        this.#showFile(await invoke<OpenedFile>('open_recent', { path }))
+      } catch (error) {
+        const answer = await dialog.ask({
+          title: "Le document n'a pas été ouvert",
+          message: messageOf(error),
+          actions: [
+            { id: 'forget', label: 'Retirer de la liste' },
+            { id: 'close', label: 'Fermer' },
+          ],
+          cancel: 'close',
+        })
+        if (answer === 'forget') await recent.forget(path)
+      }
+    })
+
+  /** Ouvre le document sur lequel l'utilisateur a double-cliqué, s'il y en a un. */
+  openStartupDocument = async () => {
+    if (!isTauri()) return
+    try {
+      const file = await invoke<OpenedFile | null>('open_startup_document')
+      if (file) this.#showFile(file)
+    } catch (error) {
+      void dialog.notify("Le document n'a pas été ouvert", messageOf(error))
+    }
+  }
+
+  showHome = (view: HomeView = 'home') => {
+    void recent.load()
+    ui.homeView = view
+    ui.homeOpen = true
+  }
+
+  leaveHome = async () => {
+    ui.homeOpen = false
+    await tick()
+    editor.focus()
+  }
 
   save = () => this.#exclusive(async () => void (await this.#save(this.path)))
   saveAs = () => this.#exclusive(async () => void (await this.#save(null)))

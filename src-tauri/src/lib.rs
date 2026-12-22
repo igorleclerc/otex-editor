@@ -5,6 +5,7 @@ mod documents;
 mod links;
 mod lookup;
 mod pdf;
+mod recent;
 mod startup;
 
 use tauri::{Manager, RunEvent};
@@ -20,6 +21,7 @@ pub fn run() {
                 .build(),
         )
         .manage(documents::ChosenPaths::default())
+        .manage(recent::Recent::default())
         .manage(startup::Startup::default())
         .setup(|app| {
             let paths = app.path();
@@ -39,9 +41,15 @@ pub fn run() {
             clipboard::read_clipboard,
             links::open_link,
             documents::open_document,
+            documents::open_startup_document,
             documents::save_document,
+            recent::list_recent,
+            recent::note_recent,
+            recent::forget_recent,
+            recent::open_recent,
             pdf::compile_pdf,
             pdf::cancel_pdf,
+            pdf::is_latex_ready,
             pdf::read_pdf,
             pdf::export_pdf
         ])
