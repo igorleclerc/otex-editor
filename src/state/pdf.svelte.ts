@@ -2,6 +2,7 @@ import { Channel, invoke, isTauri } from '@tauri-apps/api/core'
 import type { Node } from 'prosemirror-model'
 import { editor } from '../editor/editor.svelte'
 import { toLatex } from '../editor/latex'
+import { bibliographyFiles, forTectonic } from '../editor/tectonic'
 import { writeTex } from '../editor/to-tex'
 import { formatReferences } from '../editor/references'
 import { dialog } from './dialog.svelte'
@@ -94,7 +95,8 @@ class PdfState {
         ? writeTex(doc, tex)
         : await formatReferences(doc).then((references) => toLatex(doc, references))
       const { missing } = await invoke<{ missing: string[] }>('compile_pdf', {
-        latex: source,
+        latex: tex ? forTectonic(source) : source,
+        bibliographies: tex ? bibliographyFiles(source) : [],
         images: images.map((image) => ('path' in image ? { name: image.path, data: image.data } : image)),
         texFile: tex && path,
         onDownload: new Channel<number>((count) => (this.downloads = count)),

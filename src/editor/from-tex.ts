@@ -3,7 +3,8 @@ import { naturalWidth, type Picture } from './image'
 import { mathError } from './math'
 import { schema, type SideAlign } from './schema'
 import { DEFAULT_SHEET, sheetOf } from './sheet'
-import type { Source } from './sources'
+import type { CitationStyle, Source } from './sources'
+import { labelId } from './targets'
 import { TexError, tokenize, type TexNode } from './tex-tokens'
 import { isSafeUrl } from './url'
 
@@ -24,7 +25,7 @@ export interface TexDocument {
   /** Le nom que le fichier donne à chaque cible, d'après le nôtre. */
   labels: Map<string, string>
   /** Les réglages du fichier que la page peut suivre. */
-  settings: { hasChapters: boolean; fontSize: number; lineSpacing: number; sources: Source[] }
+  settings: { hasChapters: boolean; fontSize: number; lineSpacing: number; citationStyle: CitationStyle; sources: Source[] }
 }
 
 export interface TexFiles {
@@ -120,7 +121,7 @@ const LIGATURES: [RegExp, string][] = [
   [/'/g, '’'],
 ]
 
-const CITATIONS = /^(cite|citep|parencite|autocite)$/
+const CITATIONS = /^(cite|citep|parencite|autocite|citet|textcite)$/
 const REFERENCES: Record<string, 'label' | 'number' | 'page'> = {
   ref: 'number',
   eqref: 'number',
@@ -189,6 +190,12 @@ class TexReader {
   readonly #files: TexFiles
   /** Le premier niveau de titre du fichier : chapitre ou section, selon la classe. */
   readonly #firstLevel: number
+  /** Le titre que LaTeX écrit avant la liste des sources. */
+  get #bibliographyTitle() {
+    const isFrench = /^[^%\n]*(french|francais)/m.test(this.#source)
+    if (this.#firstLevel) return isFrench ? 'Références' : 'References'
+    return isFrench ? 'Bibliographie' : 'Bibliography'
+  }
   readonly #ids = new Map<string, string>()
 
   constructor(source: string, files: TexFiles, firstLevel: number, items: TexNode[]) {
@@ -209,12 +216,7 @@ class TexReader {
   /** Les renvois peuvent précéder leur cible : tous les noms sont lus d'abord. */
   #findLabels(items: TexNode[]) {
     const add = (label: string) => {
-      if (this.#ids.has(label)) return
-      const base = label.toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 28) || 'cible'
-      const taken = new Set(this.#ids.values())
-      let id = base
-      for (let count = 2; taken.has(id); count++) id = `${base}${count}`
-      this.#ids.set(label, id)
+      this.#ids.set(label, labelId(label))
     }
     items.forEach((item, index) => {
       const next = items[index + 1]
@@ -333,7 +335,7 @@ class TexReader {
       if (cursor.isText('[') || /[\\{}$]/.test(page)) unsupported()
       const keys = this.#text(cursor.argument().children).split(',').map((key) => key.trim())
       if (!keys.every((key) => this.#files.sources.some((source) => source.key === key))) unsupported()
-      const items = keys.map((key, index) => ({ key, page: index === keys.length - 1 ? page.replace(/^pp?\.[~ ]*/, '') : '' }))
+      const items = keys.map((key, index) => ({ key, page: index === keys.length - 1 ? page.replace(/^pp?\.[~ ]*/, '') : '', ...(/^(citet|textcite)$/.test(name) && { prose: true }) }))
       return [nodes.citation.create({ items }, null, active)]
     }
     switch (name) {
@@ -460,6 +462,15 @@ class TexReader {
         return nodes.contents.create({ kind: 'figures' })
       case 'listoftables':
         return nodes.contents.create({ kind: 'tables' })
+      case 'bibliography':
+        cursor.argument()
+        return nodes.bibliography.create({ title: this.#bibliographyTitle })
+      case 'printbibliography': {
+        const options = this.#text(cursor.option() ?? [])
+        // Une option de tri ou de filtre changerait la liste.
+        const [, title = this.#bibliographyTitle] = /^(?:title=\{?([^{}\\,]*)\}?|heading=bibintoc)?$/.exec(options.trim()) ?? unsupported()
+        return nodes.bibliography.create({ title })
+      }
     }
     return unsupported()
   }
@@ -685,6 +696,12 @@ export function readTex(source: string, files: TexFiles): TexDocument {
       hasChapters,
       fontSize: Number(/\b(1[0-2])pt\b/.exec(options)?.[1] ?? 10),
       lineSpacing: /^[^%\n]*\\doublespacing/m.test(preamble) ? 2 : /^[^%\n]*\\onehalfspacing/m.test(preamble) ? 1.5 : 1,
+      citationStyle:
+        /\\usepackage\s*\[[^\]]*style\s*=\s*(numeric|ieee|nature|science|chem|phys|trad)/.test(preamble) ||
+        /\\bibliographystyle\{(ieee|plain|unsrt|abbrv|acm)/i.test(source) ||
+        (/\\usepackage\s*(\[[^\]]*\])?\s*\{biblatex\}/.test(preamble) && !/style\s*=/.test(preamble))
+          ? 'ieee'
+          : 'apa',
       sources: files.sources,
     },
   }

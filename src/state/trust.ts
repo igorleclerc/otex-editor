@@ -31,9 +31,9 @@ export async function isTrusted(path: string | null, isTex: boolean, doc: Node):
   if (read().includes(place)) return true
   const answer = await dialog.ask({
     title: "Faites-vous confiance à l'auteur de ce document ?",
-    message: `Il contient des commandes LaTeX qui s'exécuteront pour créer le PDF. Un document malveillant pourrait modifier vos fichiers. ${isTex ? `Votre réponse vaut pour tout le dossier « ${place.split(/[\\/]/).at(-1)} ».` : ''}`.trim(),
+    message: `Il contient des commandes LaTeX, à exécuter pour afficher ses schémas et créer le PDF. Un document malveillant pourrait modifier vos fichiers. ${isTex ? `Votre réponse vaut pour tout le dossier « ${place.split(/[\\/]/).at(-1)} ».` : ''}`.trim(),
     actions: [
-      { id: 'cancel', label: 'Ne pas créer le PDF' },
+      { id: 'cancel', label: 'Ne pas les exécuter' },
       { id: 'trust', label: 'Faire confiance' },
     ],
     cancel: 'cancel',

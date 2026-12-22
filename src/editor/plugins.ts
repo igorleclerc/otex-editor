@@ -26,6 +26,7 @@ import {
   skipFootnote,
 } from './footnote'
 import { latexInlineView } from './latex-inline-view'
+import { latexBlockView, latexPreviews, type Drawing, type Sketch } from './latex-preview'
 import { links } from './link'
 import { getNumbers, getOutline } from './outline'
 import { pagesBefore, pagination, type Layout } from './pagination'
@@ -124,6 +125,8 @@ interface Handlers {
   onEditCrossReference: () => void
   /** L'utilisateur ouvre un lien. */
   onOpenLink: (href: string) => void
+  /** Dessine des blocs LaTeX avec les réglages du fichier. */
+  onDrawLatex: (sketches: Sketch[]) => Promise<(Drawing | null)[] | null>
 }
 
 export const createPlugins = ({
@@ -134,6 +137,7 @@ export const createPlugins = ({
   onGoTo,
   onEditCrossReference,
   onOpenLink,
+  onDrawLatex,
 }: Handlers) => [
   inputRules({
     rules: [
@@ -175,6 +179,7 @@ export const createPlugins = ({
         equation: equationView,
         inline_equation: equationView,
         latex_inline: latexInlineView,
+        latex_block: latexBlockView,
         citation: citationView,
         bibliography: bibliographyView,
         contents: contentsView,
@@ -184,6 +189,7 @@ export const createPlugins = ({
   }),
   references(),
   contents(),
+  latexPreviews(onDrawLatex),
   crossReferenceTexts(),
   links(onOpenLink),
   footnotes(),

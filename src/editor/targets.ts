@@ -18,12 +18,28 @@ export interface Target {
   /** Le LaTeX d'une équation. */
   latex: string
   level: number
+  /** Le nom écrit dans le code, pour un élément d'un bloc LaTeX. */
+  label?: string
+}
+
+/** Le nom que nos renvois donnent à un `\\label`. Le même nom donne toujours le même résultat. */
+export function labelId(label: string): string {
+  const base = label.toLowerCase().replace(/[^a-z0-9]/g, '')
+  if (base === label && base.length <= 32) return base
+  let hash = 0x811c9dc5
+  for (const character of label) hash = Math.imul(hash ^ character.codePointAt(0)!, 0x01000193)
+  return `${base.slice(0, 24)}${(hash >>> 0).toString(36)}`
 }
 
 export function listTargets(doc: Node): Target[] {
+  const raw: Target[] = []
   const numbers = new Map<number, string>([
     ...getOutline(doc).map(({ pos, number }) => [pos, number] as const),
-    ...(['figure', 'table_figure', 'equation'] as const).flatMap((type) => [...getNumbers(doc, type)]),
+    ...(['figure', 'table_figure', 'equation'] as const).flatMap((type) => [
+      ...getNumbers(doc, type, (labels, number, pos) => {
+        for (const label of labels) raw.push({ pos, kind: type, id: labelId(label), number, title: null, latex: '', level: 0, label })
+      }),
+    ]),
   ])
   const targets: Target[] = []
   doc.descendants((node, pos) => {
@@ -41,7 +57,7 @@ export function listTargets(doc: Node): Target[] {
     })
     return false
   })
-  return targets
+  return [...targets, ...raw].sort((a, b) => a.pos - b.pos)
 }
 
 export type Targets = ReadonlyMap<string, Target>

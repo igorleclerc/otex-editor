@@ -83,7 +83,7 @@ function checkCitation(value: unknown) {
 /** Relit une citation copiée depuis l'éditeur. */
 function parseCitation({ dataset }: HTMLElement) {
   try {
-    const items = (JSON.parse(dataset.citation ?? '') as CitedItem[]).map(({ key, page }) => ({ key, page }))
+    const items = (JSON.parse(dataset.citation ?? '') as CitedItem[]).map(({ key, page, prose }) => ({ key, page, ...(prose === true && { prose }) }))
     checkCitation(items)
     return { items }
   } catch {
@@ -348,6 +348,8 @@ const nodes = {
   bibliography: {
     group: 'block',
     atom: true,
+    /** Le titre que LaTeX écrit de lui-même dans un fichier `.tex`. Sinon, c'est un titre ordinaire. */
+    attrs: { title: { default: '', validate: 'string' } },
     parseDOM: [{ tag: 'div[data-bibliography]' }],
     toDOM: (): DOMOutputSpec => ['div', { 'data-bibliography': '' }],
   },

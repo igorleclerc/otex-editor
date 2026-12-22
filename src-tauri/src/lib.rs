@@ -62,6 +62,7 @@ pub fn run() {
             recent::forget_recent,
             recent::open_recent,
             pdf::compile_pdf,
+            pdf::draw_latex,
             pdf::cancel_pdf,
             pdf::is_latex_ready,
             pdf::read_pdf,

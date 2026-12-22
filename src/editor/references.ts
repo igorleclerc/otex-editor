@@ -8,6 +8,8 @@ import { usedFields, type CitationStyle, type Source } from './sources'
 export interface CitedItem {
   key: string
   page: string
+  /** L'auteur fait partie de la phrase : « Lamport (1994) ». */
+  prose?: boolean
 }
 
 /** Un morceau de texte mis en forme par le style de citation. */
@@ -43,7 +45,7 @@ export const MISSING: Span[] = [{ text: '(source absente)' }]
 /** Où couper une adresse web trop longue pour la ligne, à l'écran comme dans le PDF. */
 export const URL_BREAKS = /(?<=[/.?&=_-])(?=[^/])/
 
-export const citationId = (items: CitedItem[]) => JSON.stringify(items.map(({ key, page }) => [key, page]))
+export const citationId = (items: CitedItem[]) => JSON.stringify(items.map(({ key, page, prose }) => [key, page, ...(prose ? [prose] : [])]))
 
 /** Largeur de la marge où s'écrivent les numéros, en `em`. `0` si le style n'en a pas. */
 export const labelWidth = (list: Reference[]) => {

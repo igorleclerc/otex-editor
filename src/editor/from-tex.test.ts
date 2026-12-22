@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { labelId } from './targets'
 import { imagePaths, readTex, type TexFiles } from './from-tex'
 
 const PIXEL = { src: 'data:image/png;base64,iVBORw0KGgo=', pixelWidth: 100, pixelHeight: 50 }
@@ -31,11 +32,11 @@ describe('lecture d’un fichier .tex', () => {
   it('adapte les titres à la classe du document', () => {
     const body = String.raw`\section{Un}\label{sec:un} \subsection*{Deux} Voir \ref{sec:un}, page~\pageref{sec:un}.`
     const [section, subsection, paragraph] = nodesOf(body)
-    expect(section.attrs).toMatchObject({ level: 1, numbered: true, id: 'secun' })
+    expect(section.attrs).toMatchObject({ level: 1, numbered: true, id: expect.stringMatching(/^secun/) })
     expect(subsection.attrs).toMatchObject({ level: 2, numbered: false })
-    expect(paragraph.child(1).attrs).toMatchObject({ target: 'secun', form: 'number' })
+    expect(paragraph.child(1).attrs).toMatchObject({ target: labelId('sec:un'), form: 'number' })
     expect(nodesOf(body, 'report')[0].attrs.level).toBe(2)
-    expect(read(body).labels.get('secun')).toBe('sec:un')
+    expect(read(body).labels.get(labelId('sec:un'))).toBe('sec:un')
   })
 
   it('lit les listes, les citations et les équations', () => {
@@ -49,7 +50,7 @@ describe('lecture d’un fichier .tex', () => {
     const [numbered, plain, aligned] = nodesOf(
       String.raw`\begin{equation}\label{eq:a} a = b \end{equation} \[ c \] \begin{align*} a &= b \\ c &= d \end{align*}`,
     )
-    expect(numbered.attrs).toMatchObject({ latex: 'a = b', numbered: true, id: 'eqa' })
+    expect(numbered.attrs).toMatchObject({ latex: 'a = b', numbered: true, id: expect.stringMatching(/^eqa/) })
     expect(plain.attrs).toMatchObject({ latex: 'c', numbered: false })
     expect(aligned.type.name).toBe('equation')
   })
@@ -63,7 +64,7 @@ describe('lecture d’un fichier .tex', () => {
     \begin{table}\centering\caption{Prix}
       \begin{tabular}{|l|r|}\hline Nom & Prix \\ \hline Pain & 1 \\ \hline\end{tabular}
     \end{table}`)
-    expect(figure.attrs).toMatchObject({ width: 60, align: 'center', numbered: true, id: 'figa', pixelWidth: 100 })
+    expect(figure.attrs).toMatchObject({ width: 60, align: 'center', numbered: true, id: expect.stringMatching(/^figa/), pixelWidth: 100 })
     expect(figure.textContent).toBe('Une image')
     expect(table.attrs).toMatchObject({ borders: 'grid', header: true, numbered: true })
     expect(table.child(1).toString()).toBe(
@@ -114,5 +115,13 @@ Suite \textbf{ici}.
     expect(() => read('\n\n\\textbf{a')).toThrow('refermée (ligne 4)')
     expect(() => read('\\begin{itemize} a')).toThrow('manque (ligne 2)')
     expect(() => read('a}')).toThrow('fermée')
+  })
+
+  it('lit les citations dans la phrase et la liste des sources', () => {
+    const [text, list] = read(String.raw`Selon \textcite[p.~5]{lamport}.
+
+\printbibliography[title={Sources}]`).blocks.map(({ node }) => node)
+    expect(text.child(1).attrs.items).toEqual([{ key: 'lamport', page: '5', prose: true }])
+    expect(list.attrs.title).toBe('Sources')
   })
 })

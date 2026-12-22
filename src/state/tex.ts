@@ -4,6 +4,7 @@ import { imagePaths, readTex } from '../editor/from-tex'
 import { readImage, type Picture } from '../editor/image'
 import { schema } from '../editor/schema'
 import type { Source } from '../editor/sources'
+import { bibliographyFiles } from '../editor/tectonic'
 import type { TexFile } from '../editor/to-tex'
 
 interface TexFiles {
@@ -11,17 +12,13 @@ interface TexFiles {
   sources: Source[]
 }
 
-/** Les fichiers que cite une commande, comme `\bibliography{a,b}`. */
-const namesIn = (source: string, command: RegExp) =>
-  [...source.matchAll(command)].flatMap(([, names]) => names.split(',').map((name) => name.trim()))
-
 /** Lit un fichier `.tex`, avec ses images et ses sources. */
 export async function openTex(path: string, source: string): Promise<{ doc: Node; tex: TexFile }> {
   const files = await invoke<TexFiles>('read_tex_files', {
     path,
     images: imagePaths(source),
     folders: [...source.matchAll(/\\graphicspath\s*\{((?:\s*\{[^{}]*\})+)\s*\}/g)].flatMap(([, list]) => list.match(/[^{}\s][^{}]*/g) ?? []),
-    bibliographies: namesIn(source, /\\(?:bibliography|addbibresource)\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/g),
+    bibliographies: bibliographyFiles(source),
   })
   const pictures = new Map<string, Picture>()
   const images = new Map<string, string>()

@@ -649,9 +649,28 @@
     .small-caps {
       font-variant-caps: small-caps;
     }
+    .latex-block {
+      margin: 0 0 12px;
+    }
+    .latex-block > img {
+      display: none;
+      width: 100%;
+      cursor: pointer;
+      border-radius: var(--radius-sm);
+    }
+    .latex-block > img:hover {
+      outline: 1px solid var(--line-strong);
+      outline-offset: 4px;
+    }
+    .latex-block.drawn > img {
+      display: block;
+    }
+    .latex-block.drawn > pre {
+      display: none;
+    }
     pre[data-latex-code] {
       position: relative;
-      margin: 0 0 12px;
+      margin: 0;
       padding: 8px 56px 8px 12px;
       border-radius: var(--radius-sm);
       background: #f3f3f3;

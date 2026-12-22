@@ -9,7 +9,7 @@ use std::{
     ffi::OsString,
     fs::{self, File},
     io::{self, BufRead, BufReader, Read},
-    path::{Path, PathBuf},
+    path::{Component, Path, PathBuf},
     process::{Child, Command, Stdio},
     sync::{
         atomic::{AtomicBool, Ordering},
@@ -27,6 +27,7 @@ use tauri::{
 };
 use tempfile::TempDir;
 
+use crate::bib_file;
 use crate::documents::{
     choose_destination, describe, is_new_image, write_atomically, ChosenPaths, Format,
 };
@@ -60,6 +61,19 @@ pub struct Image {
     data: String,
 }
 
+/// Ce qu'il faut compiler.
+#[derive(Default)]
+struct Job<'a> {
+    latex: &'a str,
+    images: &'a [Image],
+    /// Le dossier du fichier `.tex`, si le document en est un.
+    folder: Option<&'a Path>,
+    /// Les fichiers `.bib` du document, d'après ce dossier.
+    bibliographies: &'a [String],
+    /// Des dessins pour l'écran, et non le PDF du document.
+    is_sketch: bool,
+}
+
 #[derive(Serialize)]
 pub struct Compiled {
     /// Caractères du document que sa police ne contient pas : ils manquent dans le PDF.
@@ -82,6 +96,10 @@ impl Compiler {
 
     fn pdf(&self) -> PathBuf {
         self.work.path().join("document.pdf")
+    }
+
+    fn sketch(&self) -> PathBuf {
+        self.work.path().join("sketch.pdf")
     }
 
     /// Installe les fichiers LaTeX livrés avec l'application, si ce n'est pas déjà fait.
@@ -150,6 +168,30 @@ impl Compiler {
         Ok(())
     }
 
+    /// BibTeX coupe les lettres accentuées en deux quand il abrège un prénom. Sur une copie, celles
+    /// qui commencent un mot sont écrites comme il les comprend. Renvoie ces copies, à supprimer ensuite.
+    fn copy_bibliographies(&self, folder: &Path, names: &[String]) -> Vec<PathBuf> {
+        let mut copies = Vec::new();
+        for name in names {
+            let mut name = PathBuf::from(name);
+            if name.extension().is_none_or(|extension| extension != "bib") {
+                name.as_mut_os_string().push(".bib");
+            }
+            let is_inside = name
+                .components()
+                .all(|part| matches!(part, Component::Normal(_)));
+            // Sans copie, Tectonic lira le fichier d'origine.
+            if let (true, Ok(contents)) = (is_inside, fs::read(folder.join(&name))) {
+                let copy = self.work.path().join(&name);
+                let _ = copy.parent().map(fs::create_dir_all);
+                if fs::write(&copy, protect_initials(&bib_file::decode(contents))).is_ok() {
+                    copies.push(copy);
+                }
+            }
+        }
+        copies
+    }
+
     /// Les notes que LaTeX se laisse d'une compilation à l'autre lui évitent une seconde passe,
     /// mais celles d'une compilation ratée feraient échouer la suivante.
     fn forget_notes(&self) {
@@ -161,16 +203,22 @@ impl Compiler {
     fn compile(
         &self,
         program: &Path,
-        latex: &str,
-        images: &[Image],
-        folder: Option<&Path>,
+        job: Job,
         mut on_download: impl FnMut(u32),
     ) -> Result<Compiled, String> {
         let _turn = self.turn.lock().unwrap();
         self.cancelled.store(false, Ordering::SeqCst);
-        fs::write(self.work.path().join("document.tex"), latex).map_err(describe)?;
-        self.write_images(images)?;
-        if folder.is_some() {
+        let main = if job.is_sketch {
+            "sketch.tex"
+        } else {
+            "document.tex"
+        };
+        fs::write(self.work.path().join(main), job.latex).map_err(describe)?;
+        self.write_images(job.images)?;
+        let bibliographies = job.folder.map_or(Vec::new(), |folder| {
+            self.copy_bibliographies(folder, job.bibliographies)
+        });
+        if job.folder.is_some() && !job.is_sketch {
             // Les extensions d'un fichier `.tex` laissent des notes que l'autre document ne comprend pas.
             self.forget_notes();
         }
@@ -178,8 +226,10 @@ impl Compiler {
 
         let mut command = Command::new(program);
         command
-            .args(["-X", "compile", "--keep-intermediates", "document.tex"])
-            .arg(match folder {
+            .args(["-X", "compile", "--keep-intermediates", main])
+            // Un dessin raté ne doit pas priver des autres.
+            .args(job.is_sketch.then_some("-Zcontinue-on-errors"))
+            .arg(match job.folder {
                 // Les images, les chapitres et la bibliographie sont restés à côté du fichier `.tex`.
                 // Cette option exclut `--untrusted` : l'interface a demandé si l'auteur est de confiance.
                 // Les commandes du système restent interdites, sauf option contraire.
@@ -224,6 +274,9 @@ impl Compiler {
             .expect("compilation en cours")
             .wait()
             .map_err(describe)?;
+        for copy in bibliographies {
+            let _ = fs::remove_file(copy);
+        }
         if !status.success() {
             self.forget_notes();
         }
@@ -278,6 +331,32 @@ fn is_image_name(name: &str) -> bool {
         })
 }
 
+fn protect_initials(contents: &str) -> String {
+    /// Chaque lettre, suivie de l'accent et de la lettre de base.
+    const LETTERS: &str =
+        "À`AÁ'AÂ^AÄ\"AÃ~AÉ'EÈ`EÊ^EË\"EÎ^IÏ\"IÍ'IÌ`IÔ^OÖ\"OÓ'OÒ`OÕ~OÙ`UÚ'UÛ^UÜ\"UÝ'YÑ~N";
+    let letters: Vec<char> = LETTERS.chars().collect();
+    let mut result = String::with_capacity(contents.len());
+    let mut starts_word = true;
+    for character in contents.chars() {
+        let known = letters
+            .chunks_exact(3)
+            .find(|known| starts_word && known[0] == character);
+        match (known, character) {
+            (Some(known), _) => {
+                result.push_str("{\\");
+                result.extend(&known[1..]);
+                result.push('}');
+            }
+            (_, 'Œ') if starts_word => result.push_str("{\\OE}"),
+            (_, 'Ç') if starts_word => result.push_str("{\\c C}"),
+            _ => result.push(character),
+        }
+        starts_word = character.is_whitespace() || "{\"-,".contains(character);
+    }
+    result
+}
+
 fn search_path(folder: &Path) -> OsString {
     let mut option = OsString::from("-Zsearch-path=");
     option.push(folder);
@@ -298,6 +377,7 @@ pub fn compile_pdf(
     chosen: State<'_, ChosenPaths>,
     latex: String,
     images: Vec<Image>,
+    bibliographies: Vec<String>,
     tex_file: Option<PathBuf>,
     on_download: Channel<u32>,
 ) -> Result<Compiled, String> {
@@ -307,13 +387,40 @@ pub fn compile_pdf(
     let folder = tex_file.as_deref().and_then(Path::parent);
     compiler.compile(
         &tectonic().map_err(describe)?,
-        &latex,
-        &images,
-        folder,
+        Job {
+            latex: &latex,
+            images: &images,
+            folder,
+            bibliographies: &bibliographies,
+            is_sketch: false,
+        },
         |count| {
             let _ = on_download.send(count);
         },
     )
+}
+
+/// Dessine des blocs LaTeX d'un fichier `.tex`, un par page, et renvoie le PDF.
+#[tauri::command(async)]
+pub fn draw_latex(
+    compiler: State<'_, Compiler>,
+    chosen: State<'_, ChosenPaths>,
+    latex: String,
+    tex_file: PathBuf,
+) -> Result<Response, String> {
+    if !chosen.contains(&tex_file) {
+        return Err("Ce fichier n'a pas été choisi dans l'application.".into());
+    }
+    let job = Job {
+        latex: &latex,
+        folder: tex_file.parent(),
+        is_sketch: true,
+        ..Job::default()
+    };
+    compiler.compile(&tectonic().map_err(describe)?, job, |_| ())?;
+    fs::read(compiler.sketch())
+        .map(Response::new)
+        .map_err(describe)
 }
 
 #[tauri::command]
@@ -382,7 +489,8 @@ fn missing_characters(log: &str) -> Vec<String> {
             .split_once("could not represent character \"")
             .and_then(|(_, rest)| rest.split_once("\" (0x"));
         if let Some((character, _)) = character {
-            if !missing.iter().any(|known| known == character) {
+            // Une espace de largeur nulle ne manque à personne.
+            if character != "\u{200b}" && !missing.iter().any(|known| known == character) {
                 missing.push(character.to_owned());
             }
         }
@@ -402,6 +510,15 @@ fn explain(log: &str) -> String {
                 Vérifiez votre connexion à Internet, puis réessayez."
             .into();
     }
+    if let Some((_, rest)) = log.split_once("! Undefined control sequence.\n") {
+        // LaTeX coupe la ligne juste après la commande qu'il ne connaît pas.
+        let place = rest.lines().find_map(|line| line.strip_prefix("l."));
+        if let Some((line, read)) = place.and_then(|place| place.split_once(' ')) {
+            if let Some(name) = read.rfind('\\').map(|start| read[start..].trim_end()) {
+                return format!("LaTeX ne connaît pas la commande « {name} », à la ligne {line} du fichier. Il manque peut-être une extension.");
+            }
+        }
+    }
     let cause = log
         .lines()
         .find_map(|line| line.strip_prefix("! "))
@@ -413,6 +530,14 @@ fn explain(log: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn protege_les_initiales_accentuees() {
+        assert_eq!(
+            protect_initials("author = {Lefèvre, Élodie and Œuvrard, Ève-Émile}, x = {TÉ}"),
+            r"author = {Lefèvre, {\'E}lodie and {\OE}uvrard, {\`E}ve-{\'E}mile}, x = {TÉ}"
+        );
+    }
 
     #[test]
     fn explique_une_panne_de_reseau() {
@@ -435,10 +560,14 @@ mod tests {
 
     #[test]
     fn donne_la_premiere_erreur_latex() {
-        let log = "(ts1cmr.fd)\n! Undefined control sequence.\nl.1 \\foo\nerror: halted";
+        let log =
+            "(ts1cmr.fd)\n! Undefined control sequence.\nl.3 a \\foo\n       b\nerror: halted";
+        assert!(
+            explain(log).starts_with("LaTeX ne connaît pas la commande « \\foo », à la ligne 3")
+        );
         assert_eq!(
-            explain(log),
-            "Le moteur PDF s'est arrêté : Undefined control sequence."
+            explain("! Missing $ inserted.\nl.3 a"),
+            "Le moteur PDF s'est arrêté : Missing $ inserted."
         );
     }
 
@@ -515,9 +644,15 @@ mod tests {
                 data: "UE5H".into(),
             }];
             let mut counts = Vec::new();
-            let result = compiler.compile(&program, "contenu", &images, None, |count| {
-                counts.push(count)
-            });
+            let result = compiler.compile(
+                &program,
+                Job {
+                    latex: "contenu",
+                    images: &images,
+                    ..Job::default()
+                },
+                |count| counts.push(count),
+            );
             assert!(result.unwrap().missing.is_empty());
             assert_eq!(counts, [1, 2]);
             assert_eq!(fs::read(compiler.pdf()).unwrap(), b"contenu");
@@ -531,7 +666,7 @@ mod tests {
             let compiler = compiler(folder.path());
             let program = engine(folder.path(), "exec sleep 20");
             thread::scope(|scope| {
-                let compiling = scope.spawn(|| compiler.compile(&program, "", &[], None, |_| ()));
+                let compiling = scope.spawn(|| compiler.compile(&program, Job::default(), |_| ()));
                 while compiler.running.lock().unwrap().is_none() {
                     thread::sleep(Duration::from_millis(5));
                 }

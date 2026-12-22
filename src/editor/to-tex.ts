@@ -3,6 +3,7 @@ import { ReplaceAroundStep, ReplaceStep, type Step, AddMarkStep, DocAttrStep, At
 import type { TexDocument } from './from-tex'
 import { IMAGE_SOURCE } from './image'
 import { escapeLatex, linkTarget } from './latex'
+import type { CitedItem } from './references'
 import { schema, type SideAlign } from './schema'
 import { describe, targetsById, type Targets } from './targets'
 import { columnShares } from './table-layout'
@@ -56,6 +57,8 @@ class TexWriter {
   readonly #headings: string[]
   /** La commande de citation que l'auteur emploie déjà. */
   readonly #cite: string
+  /** Celle qui cite l'auteur dans la phrase. */
+  readonly #citeInText: string
   readonly images: NewImage[] = []
   readonly #paths: Map<string, string>
 
@@ -64,11 +67,12 @@ class TexWriter {
     this.#targets = targetsById(doc)
     this.#headings = doc.attrs.hasChapters ? ['chapter', 'section', 'subsection'] : ['section', 'subsection', 'subsubsection']
     this.#cite = /\\(autocite|parencite|citep)\b/.exec(file.source)?.[1] ?? 'cite'
+    this.#citeInText = /\{biblatex\}/.test(file.source) ? 'textcite' : 'citet'
     this.#paths = new Map(file.images)
   }
 
   #labelName(id: string) {
-    return this.#file.labels.get(id) ?? id
+    return this.#file.labels.get(id) ?? this.#targets.get(id)?.label ?? id
   }
   #label({ attrs: { id } }: Node) {
     return id ? `\\label{${this.#labelName(id)}}` : ''
@@ -97,11 +101,11 @@ class TexWriter {
       case nodes.footnote:
         return `\\footnote{${this.inline(node)}}`
       case nodes.citation: {
-        const items = attrs.items as { key: string; page: string }[]
+        const items = attrs.items as CitedItem[]
         // Une page porte sur une seule source.
-        const groups = items.some(({ page }) => page) ? items.map((item) => [item]) : [items]
+        const groups = items.some(({ page, prose }) => page || prose) ? items.map((item) => [item]) : [items]
         return groups
-          .map((group) => `\\${this.#cite}${group[0].page ? `[p.~${escapeText(group[0].page)}]` : ''}{${group.map(({ key }) => key).join(',')}}`)
+          .map((group) => `\\${group[0].prose ? this.#citeInText : this.#cite}${group[0].page ? `[p.~${escapeText(group[0].page)}]` : ''}{${group.map(({ key }) => key).join(',')}}`)
           .join(' ')
       }
       case nodes.cross_reference: {
@@ -175,6 +179,8 @@ class TexWriter {
           ? `\\begin{equation}${this.#label(node)}\n${attrs.latex}\n\\end{equation}`
           : `\\[ ${attrs.latex} \\]`
       }
+      case nodes.bibliography:
+        return /^[^%\n]*?(\\(?:printbibliography(?:\[[^\]]*\])?|bibliography\{[^{}]*\}))/m.exec(this.#file.source)?.[1] ?? '\\printbibliography'
       case nodes.blockquote:
         return `\\begin{quote}\n${this.#blocks(node)}\n\\end{quote}`
       case nodes.bullet_list:
@@ -333,10 +339,10 @@ export function texRefusal(steps: readonly Step[]): string | null {
     let refusal = step instanceof AddMarkStep && step.mark.type === marks.font_family
     if (step instanceof ReplaceStep || step instanceof ReplaceAroundStep) {
       step.slice.content.descendants((node) => {
-        refusal ||= node.type === nodes.bibliography || node.marks.some((mark) => mark.type === marks.font_family)
+        refusal ||= node.marks.some((mark) => mark.type === marks.font_family)
       })
     }
-    if (refusal) return 'Un fichier .tex choisit ses polices et sa bibliographie par ses propres commandes : OTex ne les modifie pas encore.'
+    if (refusal) return 'Un fichier .tex choisit ses polices par ses propres commandes : OTex ne les modifie pas encore.'
   }
   return null
 }

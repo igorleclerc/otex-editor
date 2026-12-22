@@ -2,6 +2,7 @@ import type { Node } from 'prosemirror-model'
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
 import { describe, targetsById, withWord } from './targets'
+import { previewsChanged } from './latex-preview'
 import { listEntries } from './outline'
 import { referencesKey } from './references'
 import { sheetOf, sheetTop } from './sheet'
@@ -232,6 +233,7 @@ function findBreaks(view: EditorView): Break[] {
     if (!(dom instanceof HTMLElement)) return false
     const { top, bottom } = dom.getBoundingClientRect()
     const isTitle = node.type.name === 'heading'
+    const isWhole = isFigure || dom.classList.contains('drawn')
 
     if (forced) {
       startPage(pos, top)
@@ -239,7 +241,7 @@ function findBreaks(view: EditorView): Break[] {
     }
     const end = pos + node.nodeSize
     while (bottom > limitAt(end) + EPSILON) {
-      if (isFigure) {
+      if (isWhole) {
         // Une image ne se coupe pas : elle passe en entière à la page suivante, avec son titre.
         const start = titles && titles.top > pageTop + EPSILON ? titles : { pos, top }
         if (node.type.name === 'table_figure' && isLongTable(node.lastChild!)) {
@@ -405,6 +407,7 @@ export function pagination(onLayout: (layout: Layout) => void) {
           if (previous.doc !== view.state.doc) stale = true
           // Le texte des citations arrive après coup et change la longueur des lignes.
           if (referencesKey.getState(previous) !== referencesKey.getState(view.state)) stale = true
+          if (previewsChanged(previous, view.state)) stale = true
           schedule()
         },
         destroy: () => {

@@ -93,6 +93,8 @@ class Editor {
         onGoTo: (pos) => this.goTo(pos),
         onEditCrossReference: () => crossReference.open(),
         onOpenLink: (href) => this.openLink(href),
+        // Chargé à part : ce module a lui-même besoin de l'éditeur.
+        onDrawLatex: async (sketches) => (await import('../state/latex-previews')).drawLatex(sketches),
       }),
     }),
   )
