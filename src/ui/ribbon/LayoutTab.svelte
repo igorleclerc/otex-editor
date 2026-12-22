@@ -2,16 +2,22 @@
   import Hash from '@lucide/svelte/icons/hash'
   import LayoutTemplate from '@lucide/svelte/icons/layout-template'
   import PanelTop from '@lucide/svelte/icons/panel-top'
-  import SlidersHorizontal from '@lucide/svelte/icons/sliders-horizontal'
   import { hasPageNumbers, togglePageNumbers } from '../../editor/bands'
-  import { setDocumentAttr } from '../../editor/commands'
+  import { setDocumentAttr, setDocumentAttrs } from '../../editor/commands'
   import { editor } from '../../editor/editor.svelte'
   import { FORMATS, MARGINS, ORIENTATIONS, type SheetSettings } from '../../editor/sheet'
+  import { isTemplate, lookOf, templateOf, TEMPLATES, type TemplateId } from '../../editor/templates'
   import { fontByLabel, fontLabels, FONTS } from '../../editor/typography'
   import { bandsDialog } from '../../state/bands.svelte'
+  import { session } from '../../state/document.svelte'
   import Select from '../Select.svelte'
   import RibbonButton from './RibbonButton.svelte'
   import RibbonGroup from './RibbonGroup.svelte'
+
+  // La visite guidée a la même allure qu'un document vierge.
+  const templates = (Object.keys(TEMPLATES) as TemplateId[]).filter((id) => id !== 'tour')
+  /** Prend la police, la feuille et l'en-tête du modèle, sans toucher au texte. */
+  const applyLook = (id: TemplateId) => editor.run(setDocumentAttrs({ ...lookOf(id), template: id }))
 
   const labelsOf = <K extends string>(choices: Record<K, { label: string }>) =>
     Object.fromEntries(Object.entries<{ label: string }>(choices).map(([key, { label }]) => [key, label]))
@@ -28,10 +34,18 @@
 </script>
 
 <RibbonGroup label="Modèle">
-  <RibbonButton large label="Modèle" icon={LayoutTemplate} />
+  <RibbonButton large label="Modèles" icon={LayoutTemplate} onclick={() => session.showHome('templates')} />
   <div class="col">
-    <Select label="Modèle du document" width="170px" options={['Rapport', 'Article', 'Mémoire ou thèse', 'Lettre']} />
-    <RibbonButton label="Personnaliser" icon={SlidersHorizontal} />
+    <span class="caption">Allure du document</span>
+    <Select
+      label="Allure du document"
+      width="190px"
+      options={templates.map((id) => templateOf(id).label)}
+      bind:value={
+        () => templateOf(isTemplate(editor.settings.template) ? editor.settings.template : 'blank').label,
+        (label) => applyLook(templates.find((id) => templateOf(id).label === label) ?? 'blank')
+      }
+    />
   </div>
 </RibbonGroup>
 
@@ -102,6 +116,10 @@
 </RibbonGroup>
 
 <style>
+  .caption {
+    padding: 4px 0 0 2px;
+    font: var(--ui-label);
+  }
   .field {
     display: flex;
     align-items: center;

@@ -64,7 +64,7 @@
         {/each}
         {#if editor.titlePage}
           <button type="button" class="title-page" aria-label="Modifier la page de garde" onclick={titlePageWizard.open}>
-            <TitlePageView page={editor.titlePage} font={editor.settings.font} {sheet} />
+            <TitlePageView page={editor.titlePage} font={editor.settings.font} {sheet} samples={!editor.titlePage.fields.title} />
           </button>
         {/if}
         <div class="content" {@attach (element) => editor.mount(element)}></div>

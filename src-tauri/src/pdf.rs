@@ -85,7 +85,7 @@ impl Compiler {
     /// `on_progress` reçoit la part de l'archive déjà lue, de 0 à 1.
     pub fn install_files(&self, on_progress: impl FnMut(f32)) -> io::Result<()> {
         let _turn = self.turn.lock().unwrap();
-        if self.cache.join(INSTALLED).exists() {
+        if self.is_ready() {
             return Ok(());
         }
         // Préparés à part puis renommés : une installation interrompue ne laisse rien à moitié fait.
@@ -106,6 +106,11 @@ impl Compiler {
         fs::rename(&temporary, &self.cache)?;
         self.remove_older_files();
         Ok(())
+    }
+
+    /// Vrai si un PDF peut se produire sans connexion.
+    fn is_ready(&self) -> bool {
+        self.cache.join(INSTALLED).exists()
     }
 
     fn remove_older_files(&self) {
@@ -280,6 +285,11 @@ pub fn compile_pdf(
     compiler.compile(&tectonic().map_err(describe)?, &latex, &images, |count| {
         let _ = on_download.send(count);
     })
+}
+
+#[tauri::command]
+pub fn is_latex_ready(compiler: State<'_, Compiler>) -> bool {
+    compiler.is_ready()
 }
 
 #[tauri::command]

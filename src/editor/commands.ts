@@ -297,6 +297,16 @@ export const setFontSize =
   (state, dispatch) =>
     setMark(marks.font_size, size === state.doc.attrs.fontSize ? null : { size })(state, dispatch)
 
+/** Change plusieurs réglages du document à la fois. */
+export const setDocumentAttrs =
+  (attrs: Attrs): Command =>
+  (state, dispatch) => {
+    const { tr } = state
+    for (const [name, value] of Object.entries(attrs)) tr.setDocAttribute(name, value)
+    dispatch?.(tr)
+    return true
+  }
+
 /** Change un réglage de tout le document : police, taille, interligne, style de citation, feuille, en-tête et pied, ou page de garde. */
 export function setDocumentAttr(
   name: 'font' | 'fontSize' | 'lineSpacing' | 'citationStyle' | 'sheet' | 'bands' | 'titlePage',

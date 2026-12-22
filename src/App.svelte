@@ -4,6 +4,7 @@
   import { onMount } from 'svelte'
   import { editor } from './editor/editor.svelte'
   import { session } from './state/document.svelte'
+  import { recent } from './state/recent.svelte'
   import { searchPanel } from './state/search.svelte'
   import { ui } from './state/ui.svelte'
   import { zoom } from './state/zoom.svelte'
@@ -12,6 +13,7 @@
   import Dialog from './ui/Dialog.svelte'
   import CrossReferenceDialog from './ui/CrossReferenceDialog.svelte'
   import EquationEditor from './ui/EquationEditor.svelte'
+  import Home from './ui/home/Home.svelte'
   import LinkDialog from './ui/LinkDialog.svelte'
   import MenuBar from './ui/MenuBar.svelte'
   import Outline from './ui/Outline.svelte'
@@ -25,7 +27,9 @@
 
   onMount(() => {
     // La fenêtre reste cachée derrière l'écran d'accueil jusqu'à cet appel.
-    if (isTauri()) void invoke('finish_startup')
+    void Promise.all([recent.load(), session.openStartupDocument()]).then(() => {
+      if (isTauri()) void invoke('finish_startup')
+    })
     return session.watchWindow()
   })
 
@@ -33,9 +37,10 @@
     if (isTauri()) void getCurrentWindow().setTitle(session.title)
   })
 
+  /** Les raccourcis qui marchent aussi sur l'écran d'accueil. */
+  const everywhere: Record<string, () => void> = { n: session.create, o: session.open }
   const shortcuts: Record<string, () => void> = {
-    n: session.create,
-    o: session.open,
+    ...everywhere,
     s: session.save,
     'shift+s': session.saveAs,
     f: searchPanel.find,
@@ -53,7 +58,8 @@
     if (mod) {
       // Sur un clavier français, le zéro du haut demande la touche Maj.
       const isZero = event.code === 'Digit0' || event.code === 'Numpad0'
-      const action = isZero ? zoom.reset : shortcuts[event.shiftKey ? `shift+${key}` : key]
+      const available = ui.homeOpen ? everywhere : isZero ? { [key]: zoom.reset } : shortcuts
+      const action = available[event.shiftKey && !isZero ? `shift+${key}` : key]
       if (action) {
         event.preventDefault()
         if (!event.repeat && !document.querySelector('dialog[open]')) action()
@@ -77,17 +83,23 @@
 
 <div class="app">
   <TitleBar />
-  <MenuBar />
-  <Ribbon />
-  <div class="workspace">
-    <div class="body" inert={ui.previewOpen}>
-      {#if ui.outlineOpen}<Outline />{/if}
-      <PageView />
-      {#if ui.sidePanelOpen}<SidePanel />{/if}
+  <!-- L'écran d'accueil recouvre l'éditeur, qui garde sa place dans le document. -->
+  <div class="content">
+    <div class="editor" inert={ui.homeOpen}>
+      <MenuBar />
+      <Ribbon />
+      <div class="workspace">
+        <div class="body" inert={ui.previewOpen}>
+          {#if ui.outlineOpen}<Outline />{/if}
+          <PageView />
+          {#if ui.sidePanelOpen}<SidePanel />{/if}
+        </div>
+        {#if ui.previewOpen}<PdfPreview />{/if}
+      </div>
+      {#if ui.statusBarOpen}<StatusBar />{/if}
     </div>
-    {#if ui.previewOpen}<PdfPreview />{/if}
+    {#if ui.homeOpen}<Home />{/if}
   </div>
-  {#if ui.statusBarOpen}<StatusBar />{/if}
 </div>
 <BandsDialog />
 <Bibliography />
@@ -99,6 +111,16 @@
 
 <style>
   .app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  .content {
+    position: relative;
+    flex: 1;
+    min-height: 0;
+  }
+  .editor {
     display: flex;
     flex-direction: column;
     height: 100%;

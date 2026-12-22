@@ -7,7 +7,7 @@ const li = (text: string) => schema.node('list_item', null, p(text))
 /** Un nouveau document : un paragraphe vide. */
 export const emptyDocument = schema.node('doc', null, schema.node('paragraph'))
 
-/** Document d'exemple affiché au démarrage, en attendant l'écran d'accueil. */
+/** Le modèle « Visite guidée ». */
 export const sampleDocument = schema.node('doc', null, [
   h(1, 'Introduction'),
   h(2, 'Contexte'),

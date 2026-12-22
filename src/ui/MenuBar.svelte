@@ -9,7 +9,9 @@
     {
       label: 'Fichier',
       items: [
+        { label: 'Accueil', action: () => session.showHome() },
         { label: 'Nouveau', shortcut: 'Ctrl+N', action: session.create },
+        { label: "Nouveau d'après un modèle…", action: () => session.showHome('templates') },
         { label: 'Ouvrir…', shortcut: 'Ctrl+O', action: session.open },
         'separator',
         { label: 'Enregistrer', shortcut: 'Ctrl+S', action: session.save },

@@ -10,6 +10,7 @@
   import X from '@lucide/svelte/icons/x'
   import { editor } from '../editor/editor.svelte'
   import { session } from '../state/document.svelte'
+  import { ui } from '../state/ui.svelte'
   import IconButton from './IconButton.svelte'
 
   const isMac = navigator.userAgent.includes('Mac OS')
@@ -19,17 +20,21 @@
 
 <header class={{ mac: isMac }} data-tauri-drag-region>
   <div class="left" data-tauri-drag-region>
-    <span class="logo" aria-hidden="true">OT</span>
-    <IconButton label="Enregistrer (Ctrl+S)" onclick={session.save}><Save size={16} strokeWidth={1.5} /></IconButton>
-    <IconButton label="Annuler (Ctrl+Z)" disabled={!editor.canUndo} onclick={editor.undo}><Undo size={16} strokeWidth={1.5} /></IconButton>
-    <IconButton label="Rétablir (Ctrl+Y)" disabled={!editor.canRedo} onclick={editor.redo}><Redo size={16} strokeWidth={1.5} /></IconButton>
+    <button type="button" class="logo" aria-label="Accueil" title="Accueil" disabled={ui.homeOpen} onclick={() => session.showHome()}>OT</button>
+    {#if !ui.homeOpen}
+      <IconButton label="Enregistrer (Ctrl+S)" onclick={session.save}><Save size={16} strokeWidth={1.5} /></IconButton>
+      <IconButton label="Annuler (Ctrl+Z)" disabled={!editor.canUndo} onclick={editor.undo}><Undo size={16} strokeWidth={1.5} /></IconButton>
+      <IconButton label="Rétablir (Ctrl+Y)" disabled={!editor.canRedo} onclick={editor.redo}><Redo size={16} strokeWidth={1.5} /></IconButton>
+    {/if}
   </div>
   <div class="title" data-tauri-drag-region>{session.title}</div>
-  <label class="search">
-    <Search size={14} strokeWidth={1.5} aria-hidden="true" />
-    <input aria-label="Rechercher une commande" placeholder="Rechercher une commande" />
-    <span aria-hidden="true">Ctrl+K</span>
-  </label>
+  {#if !ui.homeOpen}
+    <label class="search">
+      <Search size={14} strokeWidth={1.5} aria-hidden="true" />
+      <input aria-label="Rechercher une commande" placeholder="Rechercher une commande" />
+      <span aria-hidden="true">Ctrl+K</span>
+    </label>
+  {/if}
   <div class="right" data-tauri-drag-region>
     {#if !isMac}
       <button type="button" aria-label="Réduire" onclick={() => win?.minimize()}>
@@ -82,7 +87,6 @@
     background: var(--ink);
     color: var(--bg-chrome);
     font: 600 10px/1 var(--sans);
-    pointer-events: none;
   }
   .title {
     overflow: hidden;
