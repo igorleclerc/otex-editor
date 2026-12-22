@@ -14,6 +14,7 @@ crate-type = ["staticlib", "cdylib", "rlib"]
 tauri-build = { version = "2", features = [] }
 
 [dependencies]
+biblatex = "0.12"
 base64 = "0.23"
 flate2 = "1"
 hayagriva = "0.10.1"

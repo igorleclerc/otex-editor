@@ -1,4 +1,13 @@
-/** Les sources du document, telles que l'auteur les a saisies. */
+/** Les sources du document, telles que l'auteur les a saisies, et le style qui les met en forme. */
+
+export const CITATION_STYLES = {
+  apa: 'APA 7',
+  ieee: 'IEEE',
+  'iso690-author-date': 'ISO 690 (auteur-date)',
+  'iso690-numeric': 'ISO 690 (numérique)',
+  'chicago-author-date': 'Chicago (auteur-date)',
+}
+export type CitationStyle = keyof typeof CITATION_STYLES
 
 export const SOURCE_TYPES = {
   book: 'Livre',
@@ -16,6 +25,7 @@ const FIELDS = [
   'title',
   'date',
   'publisher',
+  'place',
   'edition',
   'container',
   'editor',
@@ -49,13 +59,14 @@ interface FieldSpec {
 const title: FieldSpec = { field: 'title', label: 'Titre' }
 const year: FieldSpec = { field: 'date', label: 'Année', placeholder: '2024', half: true }
 const pages: FieldSpec = { field: 'pages', label: 'Pages', placeholder: '10-25', half: true }
-const publisher: FieldSpec = { field: 'publisher', label: 'Éditeur' }
+const publisher: FieldSpec = { field: 'publisher', label: 'Éditeur', half: true }
+const place: FieldSpec = { field: 'place', label: 'Lieu', placeholder: 'Paris', half: true }
 const doi: FieldSpec = { field: 'doi', label: 'DOI', placeholder: '10.xxxx/…' }
 const url: FieldSpec = { field: 'url', label: 'Adresse web', placeholder: 'https://…' }
 
 /** Les champs à remplir pour chaque type, après les auteurs. */
 export const SOURCE_FIELDS: Record<SourceType, FieldSpec[]> = {
-  book: [title, year, { field: 'edition', label: 'Édition', placeholder: '2', half: true }, publisher, { field: 'isbn', label: 'ISBN' }, doi],
+  book: [title, year, { field: 'edition', label: 'Édition', placeholder: '2', half: true }, publisher, place, { field: 'isbn', label: 'ISBN' }, doi],
   chapter: [
     title,
     { field: 'container', label: 'Titre du livre' },
@@ -63,6 +74,7 @@ export const SOURCE_FIELDS: Record<SourceType, FieldSpec[]> = {
     year,
     pages,
     publisher,
+    place,
   ],
   article: [
     title,
@@ -73,7 +85,7 @@ export const SOURCE_FIELDS: Record<SourceType, FieldSpec[]> = {
     { field: 'number', label: 'Numéro', half: true },
     doi,
   ],
-  conference: [title, { field: 'container', label: 'Titre des actes' }, year, pages, publisher, doi],
+  conference: [title, { field: 'container', label: 'Titre des actes' }, year, pages, publisher, place, doi],
   thesis: [title, { field: 'genre', label: 'Nature', placeholder: 'Thèse de doctorat' }, { field: 'publisher', label: 'Université' }, year, url],
   report: [title, { field: 'publisher', label: 'Organisme' }, year, { field: 'number', label: 'Numéro', half: true }, url],
   web: [
@@ -83,6 +95,10 @@ export const SOURCE_FIELDS: Record<SourceType, FieldSpec[]> = {
     url,
     { field: 'accessed', label: 'Consultée le', isDay: true },
   ],
+}
+
+export function checkCitationStyle(value: unknown) {
+  if (typeof value !== 'string' || !Object.hasOwn(CITATION_STYLES, value)) throw new RangeError('Style de citation inconnu')
 }
 
 export function checkSources(value: unknown) {
@@ -140,6 +156,25 @@ export function suggestKey(source: Source, others: Source[]): string {
   let key = base
   for (let i = 2; taken.has(key); i++) key = `${base}-${i}`
   return key
+}
+
+const isSame = (a?: string, b?: string) => !!a?.trim() && plain(a).replace(/\W+/g, ' ').trim() === plain(b ?? '').replace(/\W+/g, ' ').trim()
+
+/** Ajoute les sources qui manquent. Une source déjà là garde ce que l'auteur y a corrigé. */
+export function mergeSources(present: Source[], imported: Source[]): Source[] {
+  const all = [...present]
+  for (const source of imported) {
+    const isKnown = all.some(
+      (other) =>
+        isSame(source.doi, other.doi) ||
+        (isSame(source.title, other.title) && source.date?.slice(0, 4) === other.date?.slice(0, 4) && source.type === other.type),
+    )
+    if (isKnown) continue
+    let { key } = source
+    for (let i = 2; all.some((other) => other.key === key); i++) key = `${source.key}-${i}`
+    all.push({ ...source, key })
+  }
+  return all
 }
 
 /** Cherche tous les mots demandés, sans tenir compte des accents ni des majuscules. */

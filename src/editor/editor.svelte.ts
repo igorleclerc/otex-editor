@@ -19,7 +19,7 @@ import type { Layout } from './pagination'
 import { createPlugins } from './plugins'
 import { sampleDocument } from './sample'
 import { schema, type EquationAlign, type SideAlign, type MarkName, type TableBorders } from './schema'
-import type { Source } from './sources'
+import type { CitationStyle, Source } from './sources'
 import { activeCellAlign, activeTable } from './table'
 import { messageOf } from '../state/error'
 import type { FontId } from './typography'
@@ -105,7 +105,7 @@ class Editor {
   readonly font = $derived(activeFont(this.#state))
   readonly fontSize = $derived(activeFontSize(this.#state))
   /** Réglages de tout le document. */
-  readonly settings = $derived(this.#doc.attrs as { font: FontId; fontSize: number; lineSpacing: number })
+  readonly settings = $derived(this.#doc.attrs as { font: FontId; fontSize: number; lineSpacing: number; citationStyle: CitationStyle })
   /** Le titre où se trouve le curseur : `null` hors d'un titre. */
   readonly heading = $derived.by(() => {
     const { parent } = this.#state.selection.$from

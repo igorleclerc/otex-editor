@@ -3,7 +3,7 @@ import { DOMParser, Fragment, Schema, type DOMOutputSpec, type MarkSpec, type No
 import { figureSize, IMAGE_SOURCE } from './image'
 import { mathError } from './math'
 import type { CitedItem } from './references'
-import { checkSources } from './sources'
+import { checkCitationStyle, checkSources } from './sources'
 import { DEFAULT_FONT, FONTS, isFont, PX_PER_PT } from './typography'
 
 export type Align = 'justify' | 'left' | 'center'
@@ -161,6 +161,7 @@ const nodes = {
       lineSpacing: { default: 1.5, validate: 'number' },
       /** Tout ce que l'auteur peut citer. Le fichier `.otex` se suffit à lui-même. */
       sources: { default: [], validate: checkSources },
+      citationStyle: { default: 'apa', validate: checkCitationStyle },
     },
   },
   paragraph: {

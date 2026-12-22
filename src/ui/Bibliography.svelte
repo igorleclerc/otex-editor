@@ -1,4 +1,5 @@
 <script lang="ts">
+  import Import from '@lucide/svelte/icons/import'
   import Plus from '@lucide/svelte/icons/plus'
   import Search from '@lucide/svelte/icons/search'
   import X from '@lucide/svelte/icons/x'
@@ -7,6 +8,7 @@
   import { editor } from '../editor/editor.svelte'
   import { formatSource, type Span } from '../editor/references'
   import {
+    CITATION_STYLES,
     familyNames,
     isBlank,
     matches,
@@ -37,7 +39,7 @@
       return
     }
     let current = true
-    void formatSource(source).then((text) => {
+    void formatSource(source, editor.settings.citationStyle).then((text) => {
       if (current) preview = text
     })
     return () => (current = false)
@@ -125,6 +127,7 @@
             <input type="text" aria-label="Rechercher une source" placeholder="Rechercher une source" bind:value={query} />
           </label>
           <button type="button" class="add" onclick={add}><Plus size={14} strokeWidth={1.5} /> Nouvelle source</button>
+          <button type="button" class="add" onclick={bibliography.import}><Import size={14} strokeWidth={1.5} /> Importer un .bib</button>
         </div>
         <div class="scroll">
           {#if editor.sources.length}
@@ -163,6 +166,7 @@
           {:else}
             <p class="nothing">
               Aucune source pour l'instant. Ajoutez un livre, un article ou une page web, puis citez-le dans le texte.
+              Depuis Zotero, exportez vos sources au format BibTeX, puis importez le fichier.
             </p>
           {/if}
         </div>
@@ -231,7 +235,7 @@
         </div>
         {#if preview.length}
           <div class="preview">
-            <span>Rendu (APA 7)</span>
+            <span>Rendu : {CITATION_STYLES[editor.settings.citationStyle]}</span>
             <div>
               {#each preview as { text, italic, bold, superscript }, i (i)}
                 <svelte:element this={superscript ? 'sup' : 'span'} class={{ italic, bold }}>{text}</svelte:element>

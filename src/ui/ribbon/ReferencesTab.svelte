@@ -8,13 +8,12 @@
   import Note from '@lucide/svelte/icons/panel-bottom'
   import NotebookText from '@lucide/svelte/icons/notebook-text'
   import Plus from '@lucide/svelte/icons/plus'
-  import RefreshCw from '@lucide/svelte/icons/refresh-cw'
   import ScanSearch from '@lucide/svelte/icons/scan-search'
   import Table from '@lucide/svelte/icons/table'
   import { editor } from '../../editor/editor.svelte'
   import { insertFootnote, nextFootnote } from '../../editor/footnote'
   import { bibliography } from '../../state/bibliography.svelte'
-  import Select from '../Select.svelte'
+  import CitationStyle from '../CitationStyle.svelte'
   import RibbonButton from './RibbonButton.svelte'
   import RibbonGroup from './RibbonGroup.svelte'
 </script>
@@ -22,12 +21,8 @@
 <RibbonGroup label="Citer">
   <RibbonButton large label="Insérer une citation" icon={BookMarked} onclick={() => bibliography.open()} />
   <div class="col">
-    <Select
-      label="Style de citation"
-      width="150px"
-      options={['Style : APA 7', 'Style : IEEE', 'Style : ISO 690', 'Style : Chicago']}
-    />
-    <RibbonButton label="Tout mettre à jour" icon={RefreshCw} />
+    <span class="style">Style de citation</span>
+    <CitationStyle width="170px" />
   </div>
 </RibbonGroup>
 
@@ -36,7 +31,7 @@
   <div class="col">
     <RibbonButton label="Ajouter une source" icon={Plus} onclick={bibliography.openNew} />
     <RibbonButton label="Ajouter par DOI ou ISBN" icon={ScanSearch} />
-    <RibbonButton label="Importer (.bib, Zotero)" icon={Import} />
+    <RibbonButton label="Importer (.bib, Zotero)" icon={Import} onclick={bibliography.import} />
   </div>
 </RibbonGroup>
 
@@ -55,3 +50,10 @@
     <RibbonButton label="Note suivante" icon={ArrowDown} onclick={() => editor.run(nextFootnote)} />
   </div>
 </RibbonGroup>
+
+<style>
+  .style {
+    padding: 4px 0 0 2px;
+    font: var(--ui-label);
+  }
+</style>

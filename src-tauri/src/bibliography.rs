@@ -1,7 +1,7 @@
 //! Met en forme les citations et la liste des références, selon un style CSL.
 
 use std::str::FromStr;
-use std::sync::LazyLock;
+use std::sync::{LazyLock, OnceLock};
 
 use hayagriva::archive::{locales, ArchivedStyle};
 use hayagriva::citationberg::taxonomy::Locator;
@@ -18,17 +18,49 @@ use hayagriva::{
 use serde::{Deserialize, Serialize};
 
 static LOCALES: LazyLock<Vec<Locale>> = LazyLock::new(locales);
-static STYLE: LazyLock<IndependentStyle> =
-    LazyLock::new(
-        || match ArchivedStyle::AmericanPsychologicalAssociation.get() {
-            Style::Independent(style) => style,
-            Style::Dependent(_) => unreachable!("APA est un style complet"),
-        },
-    );
+/// Un style de citation, sous le nom que lui donne l'interface.
+#[derive(Clone, Copy, Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum StyleName {
+    Apa,
+    Ieee,
+    Iso690AuthorDate,
+    Iso690Numeric,
+    ChicagoAuthorDate,
+}
 
-#[derive(Deserialize)]
+impl StyleName {
+    /// Lire un style prend du temps : chacun n'est lu qu'une fois.
+    fn load(self) -> &'static IndependentStyle {
+        static STYLES: [OnceLock<IndependentStyle>; 5] = [const { OnceLock::new() }; 5];
+        STYLES[self as usize].get_or_init(|| {
+            let archived = match self {
+                Self::Apa => ArchivedStyle::AmericanPsychologicalAssociation,
+                Self::Ieee => ArchivedStyle::InstituteOfElectricalAndElectronicsEngineers,
+                Self::ChicagoAuthorDate => ArchivedStyle::ChicagoAuthorDate,
+                // Hayagriva n'a que la version anglaise d'ISO 690.
+                Self::Iso690AuthorDate => {
+                    return parse_style(include_str!("../styles/iso690-author-date-fr.csl"))
+                }
+                Self::Iso690Numeric => {
+                    return parse_style(include_str!("../styles/iso690-numeric-fr.csl"))
+                }
+            };
+            match archived.get() {
+                Style::Independent(style) => style,
+                Style::Dependent(_) => unreachable!("ces styles sont complets"),
+            }
+        })
+    }
+}
+
+fn parse_style(xml: &str) -> IndependentStyle {
+    IndependentStyle::from_xml(xml).expect("les styles livrés avec l'application sont valides")
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
-enum SourceType {
+pub enum SourceType {
     Book,
     Chapter,
     Article,
@@ -39,34 +71,35 @@ enum SourceType {
 }
 
 /// Une source, telle que l'interface la garde. Un champ laissé vide est absent de la référence.
-#[derive(Deserialize)]
+#[derive(Debug, Deserialize, PartialEq, Serialize)]
 pub struct Source {
-    key: String,
+    pub key: String,
     #[serde(rename = "type")]
-    kind: SourceType,
+    pub kind: SourceType,
     #[serde(flatten)]
-    fields: Fields,
+    pub fields: Fields,
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(default)]
-struct Fields {
-    author: String,
-    title: String,
-    date: String,
-    publisher: String,
-    edition: String,
+pub struct Fields {
+    pub author: String,
+    pub title: String,
+    pub date: String,
+    pub publisher: String,
+    pub place: String,
+    pub edition: String,
     /// L'ouvrage, la revue, les actes ou le site qui contient la source.
-    container: String,
-    editor: String,
-    volume: String,
-    number: String,
-    pages: String,
-    genre: String,
-    url: String,
-    accessed: String,
-    doi: String,
-    isbn: String,
+    pub container: String,
+    pub editor: String,
+    pub volume: String,
+    pub number: String,
+    pub pages: String,
+    pub genre: String,
+    pub url: String,
+    pub accessed: String,
+    pub doi: String,
+    pub isbn: String,
 }
 
 #[derive(Deserialize)]
@@ -98,6 +131,8 @@ fn is_false(value: &bool) -> bool {
 #[derive(Serialize)]
 pub struct Reference {
     key: String,
+    /// Le numéro de la référence, pour les styles qui l'écrivent dans la marge.
+    label: Vec<Span>,
     text: Vec<Span>,
 }
 
@@ -107,12 +142,22 @@ pub struct References {
     citations: Vec<Vec<Span>>,
     /// Les sources citées, dans l'ordre du style.
     list: Vec<Reference>,
+    /// Les lignes d'une référence sont en retrait, sauf la première.
+    hanging: bool,
 }
 
 /// `citations` contient les citations du document, dans l'ordre. Les sources inconnues sont ignorées.
 #[tauri::command(async)]
-pub fn format_references(sources: Vec<Source>, citations: Vec<Vec<CitedItem>>) -> References {
-    let entries: Vec<Entry> = sources.iter().map(to_entry).collect();
+pub fn format_references(
+    style: StyleName,
+    sources: Vec<Source>,
+    citations: Vec<Vec<CitedItem>>,
+) -> References {
+    let entries: Vec<Entry> = sources
+        .iter()
+        .map(|source| to_entry(source, style))
+        .collect();
+    let csl = style.load();
     let locale = || Some(LocaleCode("fr-FR".into()));
     let mut driver = BibliographyDriver::new();
     for citation in &citations {
@@ -126,49 +171,62 @@ pub fn format_references(sources: Vec<Source>, citations: Vec<Vec<CitedItem>>) -
                 Some(CitationItem::with_locator(entry, locator))
             })
             .collect();
-        driver.citation(CitationRequest::new(
-            items,
-            &STYLE,
-            locale(),
-            &LOCALES,
-            None,
-        ));
+        driver.citation(CitationRequest::new(items, csl, locale(), &LOCALES, None));
     }
     let rendered = driver.finish(BibliographyRequest {
-        style: &STYLE,
+        style: csl,
         locale: locale(),
         locale_files: &LOCALES,
     });
+    let citations = rendered
+        .citations
+        .iter()
+        .map(|item| to_spans(&item.citation))
+        .collect();
+    let Some(bibliography) = rendered.bibliography else {
+        return References {
+            citations,
+            list: Vec::new(),
+            hanging: false,
+        };
+    };
+    let list = bibliography
+        .items
+        .into_iter()
+        .map(|item| {
+            let mut text = to_spans(&item.content);
+            if let Some(source) = sources.iter().find(|source| source.key == item.key) {
+                reorder_date(&mut text, &source.fields.date);
+            }
+            for span in &mut text {
+                // Le style ISO 690 ajoute un point à une abréviation qui en a déjà un.
+                span.text = span.text.replace("éd..", "éd.");
+            }
+            let label = match (item.first_field, style) {
+                (Some(field), _) => to_spans(&ElemChildren(vec![field])),
+                (None, StyleName::Iso690Numeric) => split_number(&mut text).into_iter().collect(),
+                _ => Vec::new(),
+            };
+            Reference {
+                key: item.key,
+                label,
+                text,
+            }
+        })
+        .collect();
     References {
-        citations: rendered
-            .citations
-            .iter()
-            .map(|item| to_spans(&item.citation))
-            .collect(),
-        list: rendered
-            .bibliography
-            .into_iter()
-            .flat_map(|bibliography| bibliography.items)
-            .map(|item| {
-                let mut text = to_spans(&item.content);
-                if let Some(source) = sources.iter().find(|source| source.key == item.key) {
-                    reorder_date(&mut text, &source.fields.date);
-                }
-                Reference {
-                    text,
-                    key: item.key,
-                }
-            })
-            .collect(),
+        citations,
+        list,
+        hanging: bibliography.hanging_indent,
     }
 }
 
-fn to_entry(source: &Source) -> Entry {
+fn to_entry(source: &Source, style: StyleName) -> Entry {
     let fields = &source.fields;
     let kind = match source.kind {
         SourceType::Book => EntryType::Book,
-        SourceType::Chapter => EntryType::Chapter,
-        SourceType::Article | SourceType::Conference => EntryType::Article,
+        SourceType::Chapter | SourceType::Conference => EntryType::Chapter,
+        SourceType::Article => EntryType::Article,
         SourceType::Thesis => EntryType::Thesis,
         SourceType::Report => EntryType::Report,
         SourceType::Web => EntryType::Web,
@@ -201,15 +259,22 @@ fn to_entry(source: &Source) -> Entry {
         entry.set_url(url);
     }
 
+    // Chicago écrirait le nom du site après l'auteur, entre parenthèses.
+    if source.kind == SourceType::Web && matches!(style, StyleName::ChicagoAuthorDate) {
+        if let Some(site) = text(&fields.container) {
+            entry.set_publisher(Publisher::new(Some(site), None));
+        }
+        return entry;
+    }
+
     let container = match source.kind {
-        SourceType::Chapter => Some(EntryType::Book),
+        SourceType::Chapter | SourceType::Conference => Some(EntryType::Book),
         SourceType::Article => Some(EntryType::Periodical),
-        SourceType::Conference => Some(EntryType::Proceedings),
         SourceType::Web => Some(EntryType::Web),
         SourceType::Book | SourceType::Thesis | SourceType::Report => None,
     };
     let Some(kind) = container else {
-        set_publication(&mut entry, fields);
+        set_publication(&mut entry, fields, style);
         if let Some(number) = filled(&fields.number) {
             entry.set_keyed_serial_number("serial", number.to_string());
         }
@@ -229,17 +294,32 @@ fn to_entry(source: &Source) -> Entry {
     if let Some(number) = filled(&fields.number) {
         parent.set_issue(typed(number));
     }
-    set_publication(&mut parent, fields);
+    set_publication(&mut parent, fields, style);
     entry.set_parents(vec![parent]);
     entry
 }
 
-fn set_publication(entry: &mut Entry, fields: &Fields) {
-    if let Some(name) = text(&fields.publisher) {
-        entry.set_publisher(Publisher::new(Some(name), None));
+fn set_publication(entry: &mut Entry, fields: &Fields, style: StyleName) {
+    let (name, place) = (text(&fields.publisher), text(&fields.place));
+    if name.is_some() || place.is_some() {
+        entry.set_publisher(Publisher::new(name, place));
     }
     if let Some(edition) = filled(&fields.edition) {
-        entry.set_edition(typed(edition));
+        entry.set_edition(match edition.parse::<u32>() {
+            // Les versions françaises d'ISO 690 reprennent l'édition telle quelle.
+            Ok(number)
+                if matches!(
+                    style,
+                    StyleName::Iso690AuthorDate | StyleName::Iso690Numeric
+                ) =>
+            {
+                MaybeTyped::String(format!(
+                    "{number}{} éd",
+                    if number == 1 { "ʳᵉ" } else { "ᵉ" }
+                ))
+            }
+            _ => typed(edition),
+        });
     }
 }
 
@@ -296,7 +376,7 @@ const MONTHS: [&str; 12] = [
     "décembre",
 ];
 
-/// APA garde l'ordre anglais, « (2020, mai 12) ». En français, le jour vient avant le mois.
+/// APA et Chicago gardent l'ordre anglais, « mai 12 ». En français, le jour vient avant le mois.
 fn reorder_date(spans: &mut [Span], date: &str) {
     let mut parts = date
         .trim()
@@ -309,14 +389,31 @@ fn reorder_date(spans: &mut [Span], date: &str) {
     let Some(month) = month.checked_sub(1).and_then(|index| MONTHS.get(index)) else {
         return;
     };
+    let english = format!("{month} {day}");
     let ordinal = if day == 1 { "er" } else { "" };
-    for span in spans {
-        span.text = span.text.replacen(
-            &format!(", {month} {day})"),
-            &format!(", {day}{ordinal} {month})"),
-            1,
-        );
+    for Span { text, .. } in spans {
+        // « mai 20 » se trouve aussi au début de « mai 2020 ».
+        let found = text
+            .match_indices(&english)
+            .map(|(start, _)| start..start + english.len())
+            .find(|range| !text[range.end..].starts_with(|next: char| next.is_ascii_digit()));
+        if let Some(range) = found {
+            text.replace_range(range, &format!("{day}{ordinal} {month}"));
+        }
     }
+}
+
+/// Le style ISO 690 numérique écrit « 1. » au début du texte : c'est un numéro à mettre dans la marge.
+fn split_number(text: &mut [Span]) -> Option<Span> {
+    let first = text.first_mut()?;
+    let (number, rest) = first.text.split_once(". ")?;
+    let label = Span {
+        text: format!("{number}."),
+        ..Span::default()
+    };
+    number.parse::<u32>().ok()?;
+    first.text = rest.to_string();
+    Some(label)
 }
 
 fn to_spans(children: &ElemChildren) -> Vec<Span> {
@@ -370,6 +467,11 @@ fn push_text(text: &str, model: &Span, spans: &mut Vec<Span>) {
             '\n' => (' ', false),
             other => (other, false),
         };
+        // Les styles laissent parfois deux espaces, là où une information manque.
+        let last = spans.last().and_then(|span| span.text.chars().last());
+        if character == ' ' && last == Some(' ') {
+            continue;
+        }
         let superscript = model.superscript || raised;
         match spans.last_mut() {
             Some(last)
@@ -397,6 +499,7 @@ mod tests {
 
     fn format(sources: &str, citations: &str) -> References {
         format_references(
+            StyleName::Apa,
             serde_json::from_str(sources).unwrap(),
             serde_json::from_str(citations).unwrap(),
         )
@@ -450,7 +553,7 @@ mod tests {
             ),
             (
                 r#""type":"conference","author":"Dupont, Éloïse","title":"Une communication","date":"2020","container":"Actes","pages":"3-9""#,
-                "Dupont, É. (2020). Une communication. *Actes*, 3–9.",
+                "Dupont, É. (2020). Une communication. In *Actes* (p. 3–9).",
             ),
         ];
         for (source, expected) in cases {
@@ -485,6 +588,98 @@ mod tests {
                 .map(|r| r.key.as_str())
                 .collect::<Vec<_>>(),
             ["a", "b"]
+        );
+    }
+
+    /// Sans distinguer les espaces insécables, illisibles dans un test.
+    fn spaced(spans: &[Span]) -> String {
+        plain(spans).replace('\u{a0}', " ")
+    }
+
+    fn formatted(style: StyleName) -> (Vec<String>, Vec<String>) {
+        let sources = r#"[
+            {"key":"a","type":"book","author":"Lamport, Leslie","title":"LaTeX","date":"1994","edition":"2","publisher":"Addison-Wesley","place":"Reading"},
+            {"key":"b","type":"article","author":"Dupont, Éloïse\nMartin, Jean","title":"Écrire","date":"2020","container":"Revue","volume":"12","number":"3","pages":"10-25"},
+            {"key":"c","type":"chapter","author":"Zola, Émile","title":"Un chapitre","date":"2021","container":"Un livre","editor":"Martin, Jean","publisher":"Seuil"},
+            {"key":"d","type":"web","author":"Sand, George","title":"Une page","date":"2020-05-20","container":"Le Monde","url":"https://a.fr/b","accessed":"2026-12-22"}
+        ]"#;
+        let citations = r#"[[{"key":"b","page":""}],[{"key":"a","page":"12"}],[{"key":"c","page":""},{"key":"d","page":""}]]"#;
+        let references = format_references(
+            style,
+            serde_json::from_str(sources).unwrap(),
+            serde_json::from_str(citations).unwrap(),
+        );
+        let list = references
+            .list
+            .iter()
+            .map(|item| format!("{}|{}", spaced(&item.label), spaced(&item.text)));
+        (
+            references
+                .citations
+                .iter()
+                .map(|citation| spaced(citation))
+                .collect(),
+            list.collect(),
+        )
+    }
+
+    #[test]
+    fn numbers_references_in_ieee() {
+        let (citations, list) = formatted(StyleName::Ieee);
+        assert_eq!(citations, ["[1]", "[2, p. 12]", "[3], [4]"]);
+        assert_eq!(
+            list,
+            [
+                "[1]|É. Dupont et J. Martin, « Écrire », *Revue*, vol. 12, n^o 3, p. 10–25, 2020.",
+                "[2]|L. Lamport, *LaTeX*, 2^e éd. Reading: Addison-Wesley, 1994.",
+                "[3]|É. Zola, « Un chapitre », in *Un livre*, J. Martin, Éd., Seuil, 2021.",
+                "[4]|G. Sand, « Une page », Le Monde. Consulté le: 22 décembre 2026. [En ligne]. Disponible sur: https://a.fr/b",
+            ]
+        );
+    }
+
+    #[test]
+    fn writes_iso_690_in_french() {
+        let (citations, list) = formatted(StyleName::Iso690AuthorDate);
+        assert_eq!(
+            citations,
+            [
+                "(Dupont, Martin 2020)",
+                "(Lamport 1994, p. 12)",
+                "(Zola 2021; Sand 2020)"
+            ]
+        );
+        assert_eq!(
+            list[1],
+            "|LAMPORT, Leslie, 1994. *LaTeX*. 2^e éd. Reading : Addison-Wesley."
+        );
+        assert_eq!(
+            list[3],
+            "|ZOLA, Émile, 2021. Un chapitre. In : MARTIN, Jean (éd.), *Un livre*. Seuil."
+        );
+
+        let (citations, list) = formatted(StyleName::Iso690Numeric);
+        assert_eq!(citations, ["(1)", "(2, p. 12)", "(3, 4)"]);
+        assert_eq!(
+            list[0],
+            "1.|DUPONT, Éloïse et MARTIN, Jean. Écrire. *Revue*. 2020. Vol. 12, n° 3, pp. 10–25."
+        );
+    }
+
+    #[test]
+    fn writes_chicago_dates_in_french() {
+        let (citations, list) = formatted(StyleName::ChicagoAuthorDate);
+        assert_eq!(
+            citations,
+            [
+                "(Dupont et Martin 2020)",
+                "(Lamport 1994, 12)",
+                "(Zola 2021; Sand 2020)"
+            ]
+        );
+        assert_eq!(
+            list[2],
+            "|Sand, George. 2020. « Une page ». Le Monde, 20 mai. https://a.fr/b."
         );
     }
 }

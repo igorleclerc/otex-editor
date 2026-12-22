@@ -24,6 +24,7 @@ const references: References = {
   list: [
     {
       key: 'a',
+      label: [{ text: '[1]' }],
       text: [
         { text: 'Essai', bold: true },
         { text: 'Essai', italic: true },
@@ -33,6 +34,7 @@ const references: References = {
       ],
     },
   ],
+  hanging: true,
 }
 
 const list = (type: 'bullet_list' | 'ordered_list') =>
