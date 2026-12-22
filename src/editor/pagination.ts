@@ -4,12 +4,9 @@ import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
 import { describe, targetsById, withWord } from './targets'
 import { listEntries } from './outline'
 import { referencesKey } from './references'
+import { sheetOf, sheetTop } from './sheet'
 import { isLongTable } from './table-layout'
 
-/** Feuille A4 à 100 %, en pixels, avec des marges de 2,5 cm. */
-export const PAGE = { width: 744, height: 1052, margin: 89, gap: 24 }
-
-const CONTENT_HEIGHT = PAGE.height - 2 * PAGE.margin
 /** Tolérance pour les arrondis de mesure. */
 const EPSILON = 1
 
@@ -122,10 +119,11 @@ const heightOf = (notes: Note[]) =>
 function placeNotes(view: EditorView) {
   const starts = key.getState(view.state)!.find().map((spacer) => spacer.from)
   const before = pagesBefore(view.state.doc)
+  const sheet = sheetOf(view.state.doc.attrs)
   const pages: Note[][] = []
   for (const note of findNotes(view)) (pages[starts.filter((start) => start <= note.pos).length + before] ??= []).push(note)
   pages.forEach((notes, page) => {
-    let top = page * (PAGE.height + PAGE.gap) + PAGE.height - PAGE.margin - heightOf(notes) + NOTES_GAP
+    let top = sheetTop(sheet, page) + sheet.height - sheet.margin - heightOf(notes) + NOTES_GAP
     notes.forEach(({ body, height }, i) => {
       body.style.top = `${top}px`
       body.classList.toggle('first', i === 0)
@@ -138,8 +136,11 @@ function placeNotes(view: EditorView) {
 export const pagesBefore = (doc: Node) => (doc.attrs.titlePage ? 1 : 0)
 
 /** Haut du texte de la première feuille qui en contient, à l'écran. */
-const textTop = (view: EditorView) =>
-  view.dom.getBoundingClientRect().top + PAGE.margin + pagesBefore(view.state.doc) * (PAGE.height + PAGE.gap)
+function textTop(view: EditorView) {
+  const { doc } = view.state
+  const sheet = sheetOf(doc.attrs)
+  return view.dom.getBoundingClientRect().top + sheet.margin + sheetTop(sheet, pagesBefore(doc))
+}
 
 /** La page où commence l'élément placé à `pos`. */
 export function pageAt(state: EditorState, pos: number): number {
@@ -180,13 +181,14 @@ function writePageNumbers(view: EditorView): boolean {
 /** Calcule où couper le document. À appeler quand les espaces entre pages sont masqués. */
 function findBreaks(view: EditorView): Break[] {
   const { doc } = view.state
+  const { textHeight } = sheetOf(doc.attrs)
   const breaks: Break[] = []
   let pageTop = textTop(view)
   let pageStart = 0
   const notes = findNotes(view)
   /** Bas de la zone de texte, si la page va de son début jusqu'à cette position. */
   const limitAt = (pos: number) =>
-    pageTop + CONTENT_HEIGHT - heightOf(notes.filter((note) => note.pos >= pageStart && note.pos < pos))
+    pageTop + textHeight - heightOf(notes.filter((note) => note.pos >= pageStart && note.pos < pos))
   let forced = false
   /** Premier titre d'une suite de titres : il doit rester avec le texte qui suit. */
   let titles: { pos: number; top: number } | null = null
@@ -302,6 +304,7 @@ const sameBreaks = (set: DecorationSet, breaks: Break[]) => {
 /** Donne à chaque espace la hauteur qui amène la suite en haut de la feuille suivante. */
 function sizeSpacers(view: EditorView) {
   const origin = textTop(view)
+  const sheet = sheetOf(view.state.doc.attrs)
   const measures = [...view.dom.querySelectorAll<HTMLElement>('.page-spacer')].map((spacer) => {
     const { bottom, height } = spacer.getBoundingClientRect()
     const next = spacer.dataset.inline === 'true' ? null : spacer.nextElementSibling
@@ -309,7 +312,7 @@ function sizeSpacers(view: EditorView) {
   })
   let shift = 0
   measures.forEach(({ spacer, height, top }, i) => {
-    const target = origin + (i + 1) * (PAGE.height + PAGE.gap)
+    const target = origin + sheetTop(sheet, i + 1)
     const next = Math.max(0, height + target - top - shift)
     shift += next - height
     spacer.style.height = `${next}px`
@@ -382,7 +385,7 @@ export function pagination(onLayout: (layout: Layout) => void) {
         const pages = key.getState(view.state)!.find().length + 1 + pagesBefore(view.state.doc)
         let y = 0
         unscaled(() => (y = view.coordsAtPos(view.state.selection.head, 1).top - view.dom.getBoundingClientRect().top))
-        const page = Math.min(pages, Math.max(1, Math.floor(y / (PAGE.height + PAGE.gap)) + 1))
+        const page = Math.min(pages, Math.max(1, Math.floor(y / sheetTop(sheetOf(view.state.doc.attrs), 1)) + 1))
         if (pages !== last?.pages || page !== last.page) onLayout((last = { pages, page }))
       }
       const schedule = () => {

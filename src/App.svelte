@@ -7,6 +7,7 @@
   import { searchPanel } from './state/search.svelte'
   import { ui } from './state/ui.svelte'
   import { zoom } from './state/zoom.svelte'
+  import BandsDialog from './ui/BandsDialog.svelte'
   import Bibliography from './ui/Bibliography.svelte'
   import Dialog from './ui/Dialog.svelte'
   import CrossReferenceDialog from './ui/CrossReferenceDialog.svelte'
@@ -88,6 +89,7 @@
   </div>
   {#if ui.statusBarOpen}<StatusBar />{/if}
 </div>
+<BandsDialog />
 <Bibliography />
 <Dialog />
 <CrossReferenceDialog />

@@ -10,7 +10,7 @@ const textsOf = (items: Item[]): string[] =>
   items.flatMap((item) =>
     item.type === 'text' ? [item.text] : item.type === 'row' ? [item.label, item.value] : item.type === 'band' ? textsOf(item.items) : [],
   )
-const texts = (value: TitlePage, samples = false) => textsOf(composeTitlePage(value, samples))
+const texts = (value: TitlePage, samples = false) => textsOf(composeTitlePage(value, 89, samples))
 const documentWith = (titlePage: TitlePage | null) => schema.node('doc', { titlePage }, schema.node('paragraph', null, schema.text('Texte')))
 
 describe('page de garde', () => {

@@ -5,7 +5,6 @@
   import type { PDFDocumentProxy } from 'pdfjs-dist'
   import { onMount, tick } from 'svelte'
   import { editor } from '../editor/editor.svelte'
-  import { PAGE } from '../editor/pagination'
   import { dialog } from '../state/dialog.svelte'
   import { pdf } from '../state/pdf.svelte'
   import { ui } from '../state/ui.svelte'
@@ -20,7 +19,7 @@
   let page = $state(1)
   let pages = $state<HTMLElement>()
 
-  const width = $derived((PAGE.width * zoom.value) / 100)
+  const width = $derived((editor.sheet.width * zoom.value) / 100)
   const count = $derived(source?.numPages ?? 0)
 
   onMount(() => {

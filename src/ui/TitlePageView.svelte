@@ -1,6 +1,6 @@
 <script lang="ts">
-  import { PAGE } from '../editor/pagination'
-  import { composeTitlePage, isCentered, LABEL_WIDTH, LINE_HEIGHT, type Item, type TitlePage } from '../editor/title-page'
+  import type { Sheet } from '../editor/sheet'
+  import { composeTitlePage, isCentered, LABEL_WIDTH, LINE_HEIGHT, titleScale, type Item, type TitlePage } from '../editor/title-page'
   import { FONTS, PX_PER_PT, type FontId } from '../editor/typography'
 
   interface Props {
@@ -8,12 +8,16 @@
     font: FontId
     /** Montre un exemple à la place de chaque champ vide. */
     samples?: boolean
+    sheet: Sheet
     /** Largeur affichée, en pixels. */
     width?: number
   }
-  const { page, font, samples = false, width = PAGE.width }: Props = $props()
+  const { page, font, samples = false, sheet, width = sheet.width }: Props = $props()
 
-  const scale = $derived(width / PAGE.width)
+  /** La page est composée à l'échelle 1, puis réduite. */
+  const reduction = $derived(titleScale(sheet))
+  const scale = $derived((width / sheet.width) * reduction)
+  const margin = $derived(sheet.margin / reduction)
 </script>
 
 {#snippet list(items: Item[])}
@@ -50,18 +54,18 @@
   {/each}
 {/snippet}
 
-<div class="frame" style:width="{width}px" style:height="{PAGE.height * scale}px">
+<div class="frame" style:width="{width}px" style:height="{(sheet.height * width) / sheet.width}px">
   <div
     class={['page', { centered: isCentered(page) }]}
-    style:width="{PAGE.width}px"
-    style:height="{PAGE.height}px"
-    style:--margin="{PAGE.margin}px"
+    style:width="{sheet.width / reduction}px"
+    style:height="{sheet.height / reduction}px"
+    style:--margin="{margin}px"
     style:--color="#{page.color}"
     style:font-family={FONTS[font].css}
     style:line-height={LINE_HEIGHT}
     style:transform="scale({scale})"
   >
-    {@render list(composeTitlePage(page, samples))}
+    {@render list(composeTitlePage(page, margin, samples))}
   </div>
 </div>
 

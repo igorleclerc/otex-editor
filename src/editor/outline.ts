@@ -10,7 +10,7 @@ export interface OutlineItem {
 }
 
 /** Le texte d'un titre pour le plan : sans ses notes de bas de page, et avec « … » à la place d'un renvoi. */
-const outlineText = (node: Node) =>
+export const outlineText = (node: Node) =>
   node.children
     .map((child) => (child.type.name === 'footnote' ? '' : child.type.name === 'cross_reference' ? '…' : child.textContent))
     .join('')
@@ -35,6 +35,10 @@ export function getOutline(doc: Node): OutlineItem[] {
   })
   return items
 }
+
+/** Le titre du document : celui de sa page de garde, ou son premier titre. */
+export const documentTitle = (doc: Node): string | undefined =>
+  doc.attrs.titlePage?.fields.title ?? getOutline(doc).find((item) => item.title)?.title
 
 /** Ce que réunit une table : les titres, les figures ou les tableaux. */
 export type ListKind = 'headings' | 'figures' | 'tables'

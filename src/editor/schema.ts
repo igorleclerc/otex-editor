@@ -1,11 +1,13 @@
 import { DOMParser, Fragment, Schema, type Node, type DOMOutputSpec, type MarkSpec, type NodeSpec } from 'prosemirror-model'
 
 import type { CrossReferenceForm } from './targets'
-import { figureSize, IMAGE_SOURCE } from './image'
+import { checkBands, DEFAULT_BANDS } from './bands'
+import { IMAGE_SOURCE } from './image'
 import { mathError } from './math'
 import type { ListKind } from './outline'
 import type { CitedItem } from './references'
 import { checkCitationStyle, checkSources } from './sources'
+import { checkSheet, DEFAULT_SHEET } from './sheet'
 import { checkTitlePage } from './title-page'
 import { isSafeUrl } from './url'
 import { DEFAULT_FONT, FONTS, isFont, PX_PER_PT } from './typography'
@@ -204,8 +206,10 @@ const nodes = {
       /** Tout ce que l'auteur peut citer. Le fichier `.otex` se suffit à lui-même. */
       sources: { default: [], validate: checkSources },
       citationStyle: { default: 'apa', validate: checkCitationStyle },
-      /** Le numéro de chaque page, en bas au centre. */
-      pageNumbers: { default: true, validate: 'boolean' },
+      /** Le format, les marges et l'orientation de la feuille. */
+      sheet: { default: DEFAULT_SHEET, validate: checkSheet },
+      /** L'en-tête et le pied de page, sauf sur la page de garde. */
+      bands: { default: DEFAULT_BANDS, validate: checkBands },
       /** La page de garde, avant le texte. Elle se modifie dans son assistant. */
       titlePage: { default: null, validate: checkTitlePage },
     },
@@ -360,7 +364,6 @@ const nodes = {
     parseDOM: [{ tag: 'figure', getAttrs: parseFigure }],
     toDOM: (node): DOMOutputSpec => {
       const { src, pixelWidth, pixelHeight, width, align, numbered } = node.attrs
-      const size = figureSize(node)
       return [
         'figure',
         {
@@ -370,7 +373,7 @@ const nodes = {
           'data-pixels': `${pixelWidth} ${pixelHeight}`,
           ...idAttribute(node),
         },
-        ['img', { src, alt: '', contenteditable: 'false', style: `width: ${size.width}px; aspect-ratio: ${pixelWidth} / ${pixelHeight}` }],
+        ['img', { src, alt: '', contenteditable: 'false', style: `--share: ${width / 100}; --ratio: ${pixelHeight / pixelWidth}; aspect-ratio: ${pixelWidth} / ${pixelHeight}` }],
         ['div', 0],
       ]
     },

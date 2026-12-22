@@ -10,6 +10,7 @@ import { equationEditor } from '../state/equation.svelte'
 import { crossReference } from '../state/cross-reference.svelte'
 import { linkDialog } from '../state/link.svelte'
 import { bibliography } from '../state/bibliography.svelte'
+import type { Bands } from './bands'
 import { activeCitation, countCitations, isBibliographySelected } from './citation'
 import { activeAlign, activeFont, activeFontSize, activeList, activeStyle, isMarkActive } from './commands'
 import { activeContents } from './contents'
@@ -20,12 +21,13 @@ import { activeFootnote, findClicksInNotes } from './footnote'
 import { columnsAt } from './figure-row'
 import { pickImages, readImage } from './image'
 import { activeLink, linkDraft, pasteUrl, placeLink } from './link'
-import { countWords, getNumbers, getOutline } from './outline'
+import { countWords, documentTitle, getNumbers, getOutline } from './outline'
 import { pageAt, type Layout } from './pagination'
 import { createPlugins } from './plugins'
 import { sampleDocument } from './sample'
 import { currentMatch, matchesOf, selectedText } from './search'
 import { schema, type EquationAlign, type SideAlign, type MarkName, type TableBorders } from './schema'
+import { sheetOf, type SheetSettings } from './sheet'
 import type { CitationStyle, Source } from './sources'
 import type { TitlePage } from './title-page'
 import { activeCellAlign, activeTable } from './table'
@@ -103,8 +105,7 @@ class Editor {
   /** `null` si le document n'a pas de page de garde. */
   readonly titlePage = $derived(this.#doc.attrs.titlePage as TitlePage | null)
   readonly outline = $derived(getOutline(this.#doc))
-  /** Le titre du document : celui de sa page de garde, ou son premier titre. */
-  readonly title = $derived(this.titlePage?.fields.title ?? this.outline.find((item) => item.title)?.title)
+  readonly title = $derived(documentTitle(this.#doc))
   readonly words = $derived(countWords(this.#doc))
   readonly style = $derived(activeStyle(this.#state))
   readonly list = $derived(activeList(this.#state))
@@ -112,7 +113,9 @@ class Editor {
   readonly font = $derived(activeFont(this.#state))
   readonly fontSize = $derived(activeFontSize(this.#state))
   /** Réglages de tout le document. */
-  readonly settings = $derived(this.#doc.attrs as { font: FontId; fontSize: number; lineSpacing: number; citationStyle: CitationStyle; pageNumbers: boolean })
+  readonly settings = $derived(this.#doc.attrs as { font: FontId; fontSize: number; lineSpacing: number; citationStyle: CitationStyle; sheet: SheetSettings; bands: Bands })
+  /** Les dimensions d'une feuille, à 100 %. */
+  readonly sheet = $derived(sheetOf(this.#doc.attrs))
   /** Le titre où se trouve le curseur : `null` hors d'un titre. */
   readonly heading = $derived.by(() => {
     const { parent } = this.#state.selection.$from

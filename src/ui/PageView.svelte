@@ -1,14 +1,28 @@
 <script lang="ts">
   import 'prosemirror-view/style/prosemirror.css'
   import { editor } from '../editor/editor.svelte'
-  import { PAGE } from '../editor/pagination'
+  import { chapterStarts } from '../editor/bands'
+  import { SHEET_GAP, sheetTop } from '../editor/sheet'
+  import { MAX_HEIGHT } from '../editor/image'
+  import { bandsDialog } from '../state/bands.svelte'
   import { titlePageWizard } from '../state/title-page.svelte'
   import { zoom } from '../state/zoom.svelte'
   import SearchPanel from './SearchPanel.svelte'
   import TitlePageView from './TitlePageView.svelte'
-  import { FONTS, PX_PER_PT } from '../editor/typography'
+  import PageBands from './PageBands.svelte'
 
-  const height = $derived(editor.layout.pages * (PAGE.height + PAGE.gap) - PAGE.gap)
+  const sheet = $derived(editor.sheet)
+  const height = $derived(sheetTop(sheet, editor.layout.pages) - SHEET_GAP)
+  const chapters = $derived(chapterStarts(editor.document, editor.pageOf))
+
+  /** Un double clic dans la marge du haut ou du bas règle l'en-tête et le pied de page. */
+  function editBands(event: MouseEvent & { currentTarget: HTMLElement }) {
+    const y = ((event.clientY - event.currentTarget.getBoundingClientRect().top) * 100) / zoom.value
+    const page = Math.floor(y / sheetTop(sheet, 1))
+    const inSheet = y - sheetTop(sheet, page)
+    const isInMargin = inSheet < sheet.margin || (inSheet > sheet.height - sheet.margin && inSheet < sheet.height)
+    if (isInMargin && !(page === 0 && editor.titlePage)) bandsDialog.open()
+  }
 
   let area: HTMLElement
   let shown = zoom.value
@@ -28,31 +42,29 @@
   <main bind:this={area} {@attach zoom.watch}>
     <div
       class="scaled"
-      style:width="{(PAGE.width * zoom.value) / 100}px"
+      style:width="{(sheet.width * zoom.value) / 100}px"
       style:height="{(height * zoom.value) / 100}px"
     >
       <div
         class="document"
+        role="presentation"
+        ondblclick={editBands}
         style:transform="scale({zoom.value / 100})"
-        style:--page-width="{PAGE.width}px"
-        style:--page-height="{PAGE.height}px"
-        style:--page-margin="{PAGE.margin}px"
+        style:--page-width="{sheet.width}px"
+        style:--page-height="{sheet.height}px"
+        style:--page-margin="{sheet.margin}px"
+        style:--text-width="{sheet.textWidth}px"
+        style:--max-image-height="{sheet.textHeight * MAX_HEIGHT}px"
         style:height="{height}px"
       >
         {#each { length: editor.layout.pages }, i (i)}
-          <div class="sheet" style:top="{i * (PAGE.height + PAGE.gap)}px">
-            {#if editor.settings.pageNumbers && !(i === 0 && editor.titlePage)}
-              <span
-                class="page-number"
-                style:font-family={FONTS[editor.settings.font].css}
-                style:font-size="{editor.settings.fontSize * PX_PER_PT}px">{i + 1}</span
-              >
-            {/if}
+          <div class="sheet" style:top="{sheetTop(sheet, i)}px">
+            {#if !(i === 0 && editor.titlePage)}<PageBands page={i + 1} {chapters} />{/if}
           </div>
         {/each}
         {#if editor.titlePage}
           <button type="button" class="title-page" aria-label="Modifier la page de garde" onclick={titlePageWizard.open}>
-            <TitlePageView page={editor.titlePage} font={editor.settings.font} />
+            <TitlePageView page={editor.titlePage} font={editor.settings.font} {sheet} />
           </button>
         {/if}
         <div class="content" {@attach (element) => editor.mount(element)}></div>
@@ -126,14 +138,6 @@
     transform: translateX(-50%);
     content: 'Cliquez pour modifier la page de garde';
   }
-  /* La même place que dans le PDF : la base du chiffre est à 30 pt sous le texte. */
-  .page-number {
-    position: absolute;
-    bottom: calc(var(--page-margin) - 32px);
-    width: 100%;
-    line-height: 0;
-    text-align: center;
-  }
   .content {
     position: relative;
     height: 100%;
@@ -143,7 +147,6 @@
   .content :global {
     .ProseMirror {
       min-height: 100%;
-      padding: var(--page-margin);
       outline: none;
       cursor: text;
       /* `break-spaces`, posé par ProseMirror, décale les lignes justifiées. */
@@ -200,6 +203,7 @@
     }
     figure img {
       display: block;
+      width: min(var(--text-width) * var(--share), var(--max-image-height) / var(--ratio));
       max-width: 100%;
       margin: 0 auto;
       cursor: default;

@@ -152,7 +152,7 @@
                 {#each Object.entries(LAYOUTS) as [layout, label] (layout)}
                   <label class="choice layout">
                     <span class="thumbnail" aria-hidden="true">
-                      <TitlePageView page={{ ...draft, layout: layout as TitlePageLayout }} {font} samples width={70} />
+                      <TitlePageView page={{ ...draft, layout: layout as TitlePageLayout }} {font} sheet={editor.sheet} samples width={70} />
                     </span>
                     <span class="name">
                       <input type="radio" name="layout" value={layout} bind:group={draft.layout} />
@@ -247,7 +247,7 @@
 
         <div class="preview">
           Aperçu en direct
-          <div class="sheet"><TitlePageView page={draft} {font} samples={!isLast} width={250} /></div>
+          <div class="sheet"><TitlePageView page={draft} {font} sheet={editor.sheet} samples={!isLast} width={250} /></div>
         </div>
       </div>
       <footer>
