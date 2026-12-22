@@ -102,7 +102,7 @@ const HANGING_INDENT = 32
 
 // LaTeX n'ajoute l'espace entre paragraphes qu'après une figure, pas avant.
 /** L'adresse d'un lien ne garde que des caractères sûrs pour LaTeX. */
-const linkTarget = (url: string) =>
+export const linkTarget = (url: string) =>
   url.replace(/[^!-~]|[\\{}^~`"$]/gu, encodeURIComponent).replace(/[%#&_~]/g, '\\$&')
 
 /** Un texte mis en forme par le style de citation. */
@@ -257,7 +257,9 @@ class LatexWriter {
               ? spansToLatex(this.#citation(child))
               : child.type.name === 'cross_reference'
                 ? this.#crossReference(child)
-                : `$${child.attrs.latex}$`,
+                : child.type.name === 'latex_inline'
+                  ? child.attrs.latex
+                  : `$${child.attrs.latex}$`,
         )
         // Le lien entoure la mise en forme : LaTeX ne sait pas souligner un lien.
         const isLink = child.type.name === 'cross_reference' && describe(this.#targets.get(child.attrs.target), child.attrs.form)
@@ -282,6 +284,7 @@ class LatexWriter {
           // Un titre qui en cite un autre pourrait se citer lui-même sans fin.
           return shown.shows === 'title' ? '…' : `page~\\texorpdfstring{\\pageref*{${child.attrs.target}}}{…}`
         }
+        if (child.type.name === 'latex_inline') return ''
         const latex = child.attrs.latex
         return latex ? `\\texorpdfstring{$${latex}$}{${escapeLatex(latex)}}` : ' '
       })
@@ -448,6 +451,9 @@ class LatexWriter {
           break
         case 'ordered_list':
           blocks.push(this.#list(node, 'enumerate'))
+          break
+        case 'latex_block':
+          blocks.push(node.textContent)
           break
         case 'page_break':
           // Sans `\mbox{}`, LaTeX ignorerait un saut sur une page encore vide.

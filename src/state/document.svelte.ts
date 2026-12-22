@@ -4,11 +4,13 @@ import { tick } from 'svelte'
 import type { Node } from 'prosemirror-model'
 import { editor } from '../editor/editor.svelte'
 import { parseDocument, serializeDocument } from '../editor/file'
+import { writeTex, type TexFile } from '../editor/to-tex'
 import { createDocument, type TemplateId } from '../editor/templates'
 import { dialog } from './dialog.svelte'
 import { messageOf } from './error'
 import { suggestName } from './file-name'
 import { recent } from './recent.svelte'
+import { openTex } from './tex'
 import { ui, type HomeView } from './ui.svelte'
 
 interface OpenedFile {
@@ -19,6 +21,8 @@ interface OpenedFile {
 /** Le fichier du document ouvert : nouveau, ouvrir, enregistrer, fermer. */
 class DocumentSession {
   path = $state<string | null>(null)
+  /** Le fichier d'origine, si le document est un `.tex`. */
+  tex = $state.raw<TexFile | null>(null)
   /** Un document a été créé ou ouvert : l'écran d'accueil peut y revenir. */
   isActive = $state(false)
   readonly name = $derived(this.path?.split(/[\\/]/).at(-1) ?? 'Sans titre')
@@ -44,10 +48,13 @@ class DocumentSession {
   async #save(path: string | null): Promise<boolean> {
     const doc = editor.document
     try {
+      const { source, images } = this.tex ? writeTex(doc, this.tex) : { source: serializeDocument(doc), images: [] }
       const saved = await invoke<string | null>('save_document', {
         path,
         suggestedName: this.path ? this.name : suggestName(editor.title),
-        contents: serializeDocument(doc),
+        contents: source,
+        images,
+        texFolderOf: this.tex && this.path,
       })
       if (saved === null) return false
       this.path = saved
@@ -77,17 +84,18 @@ class DocumentSession {
     return answer === 'save' ? this.#save(this.path) : answer === 'discard'
   }
 
-  #show(doc: Node, path: string | null) {
-    editor.load(doc)
+  #show(doc: Node, path: string | null, tex: TexFile | null = null) {
+    editor.load(doc, !!tex)
+    this.tex = tex
     this.path = path
     this.isActive = true
     ui.closePreview()
     ui.homeOpen = false
   }
 
-  #showFile({ path, contents }: OpenedFile) {
-    const doc = parseDocument(contents)
-    this.#show(doc, path)
+  async #showFile({ path, contents }: OpenedFile) {
+    const { doc, tex } = /\.tex$/i.test(path) ? await openTex(path, contents) : { doc: parseDocument(contents), tex: null }
+    this.#show(doc, path, tex)
     void recent.note(path, doc.attrs.template)
   }
 
@@ -103,7 +111,7 @@ class DocumentSession {
       if (!(await this.#canLeave())) return
       try {
         const file = await invoke<OpenedFile | null>('open_document')
-        if (file) this.#showFile(file)
+        if (file) await this.#showFile(file)
       } catch (error) {
         await dialog.notify("Le document n'a pas été ouvert", messageOf(error))
       }
@@ -114,7 +122,7 @@ class DocumentSession {
     this.#exclusive(async () => {
       if (!(await this.#canLeave())) return
       try {
-        this.#showFile(await invoke<OpenedFile>('open_recent', { path }))
+        await this.#showFile(await invoke<OpenedFile>('open_recent', { path }))
       } catch (error) {
         const answer = await dialog.ask({
           title: "Le document n'a pas été ouvert",
@@ -134,7 +142,7 @@ class DocumentSession {
     if (!isTauri()) return
     try {
       const file = await invoke<OpenedFile | null>('open_requested_document')
-      if (file) this.#showFile(file)
+      if (file) await this.#showFile(file)
     } catch (error) {
       await dialog.notify("Le document n'a pas été ouvert", messageOf(error))
     }

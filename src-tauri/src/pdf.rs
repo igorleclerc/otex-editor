@@ -6,6 +6,7 @@
 
 use std::{
     env,
+    ffi::OsString,
     fs::{self, File},
     io::{self, BufRead, BufReader, Read},
     path::{Path, PathBuf},
@@ -26,7 +27,9 @@ use tauri::{
 };
 use tempfile::TempDir;
 
-use crate::documents::{choose_destination, describe, write_atomically, Format};
+use crate::documents::{
+    choose_destination, describe, is_new_image, write_atomically, ChosenPaths, Format,
+};
 
 const PDF: Format = Format {
     title: "Exporter en PDF",
@@ -134,13 +137,15 @@ impl Compiler {
 
     fn write_images(&self, images: &[Image]) -> Result<(), String> {
         for image in images {
-            if !is_image_name(&image.name) {
+            if !is_image_name(&image.name) && !is_new_image(&image.name) {
                 return Err("Le nom d'une image est incorrect.".into());
             }
             let contents = BASE64_STANDARD
                 .decode(&image.data)
                 .map_err(|_| "Une image du document est abîmée.")?;
-            fs::write(self.work.path().join(&image.name), contents).map_err(describe)?;
+            let path = self.work.path().join(&image.name);
+            fs::create_dir_all(path.parent().expect("dossier de travail")).map_err(describe)?;
+            fs::write(path, contents).map_err(describe)?;
         }
         Ok(())
     }
@@ -148,7 +153,7 @@ impl Compiler {
     /// Les notes que LaTeX se laisse d'une compilation à l'autre lui évitent une seconde passe,
     /// mais celles d'une compilation ratée feraient échouer la suivante.
     fn forget_notes(&self) {
-        for extension in ["aux", "out", "toc"] {
+        for extension in ["aux", "out", "toc", "lof", "lot", "bbl"] {
             let _ = fs::remove_file(self.pdf().with_extension(extension));
         }
     }
@@ -158,23 +163,29 @@ impl Compiler {
         program: &Path,
         latex: &str,
         images: &[Image],
+        folder: Option<&Path>,
         mut on_download: impl FnMut(u32),
     ) -> Result<Compiled, String> {
         let _turn = self.turn.lock().unwrap();
         self.cancelled.store(false, Ordering::SeqCst);
         fs::write(self.work.path().join("document.tex"), latex).map_err(describe)?;
         self.write_images(images)?;
+        if folder.is_some() {
+            // Les extensions d'un fichier `.tex` laissent des notes que l'autre document ne comprend pas.
+            self.forget_notes();
+        }
         fs::create_dir_all(&self.cache).map_err(describe)?;
 
         let mut command = Command::new(program);
         command
-            .args([
-                "-X",
-                "compile",
-                "--untrusted",
-                "--keep-intermediates",
-                "document.tex",
-            ])
+            .args(["-X", "compile", "--keep-intermediates", "document.tex"])
+            .arg(match folder {
+                // Les images, les chapitres et la bibliographie sont restés à côté du fichier `.tex`.
+                // Cette option exclut `--untrusted` : l'interface a demandé si l'auteur est de confiance.
+                // Les commandes du système restent interdites, sauf option contraire.
+                Some(folder) => search_path(folder),
+                None => "--untrusted".into(),
+            })
             .current_dir(self.work.path())
             .env("TECTONIC_CACHE_DIR", &self.cache)
             .stdin(Stdio::null())
@@ -267,6 +278,12 @@ fn is_image_name(name: &str) -> bool {
         })
 }
 
+fn search_path(folder: &Path) -> OsString {
+    let mut option = OsString::from("-Zsearch-path=");
+    option.push(folder);
+    option
+}
+
 fn remove_if_present(folder: &Path) -> io::Result<()> {
     match fs::remove_dir_all(folder) {
         Err(error) if error.kind() != io::ErrorKind::NotFound => Err(error),
@@ -278,13 +295,25 @@ fn remove_if_present(folder: &Path) -> io::Result<()> {
 #[tauri::command(async)]
 pub fn compile_pdf(
     compiler: State<'_, Compiler>,
+    chosen: State<'_, ChosenPaths>,
     latex: String,
     images: Vec<Image>,
+    tex_file: Option<PathBuf>,
     on_download: Channel<u32>,
 ) -> Result<Compiled, String> {
-    compiler.compile(&tectonic().map_err(describe)?, &latex, &images, |count| {
-        let _ = on_download.send(count);
-    })
+    if tex_file.as_ref().is_some_and(|path| !chosen.contains(path)) {
+        return Err("Ce fichier n'a pas été choisi dans l'application.".into());
+    }
+    let folder = tex_file.as_deref().and_then(Path::parent);
+    compiler.compile(
+        &tectonic().map_err(describe)?,
+        &latex,
+        &images,
+        folder,
+        |count| {
+            let _ = on_download.send(count);
+        },
+    )
 }
 
 #[tauri::command]
@@ -486,7 +515,9 @@ mod tests {
                 data: "UE5H".into(),
             }];
             let mut counts = Vec::new();
-            let result = compiler.compile(&program, "contenu", &images, |count| counts.push(count));
+            let result = compiler.compile(&program, "contenu", &images, None, |count| {
+                counts.push(count)
+            });
             assert!(result.unwrap().missing.is_empty());
             assert_eq!(counts, [1, 2]);
             assert_eq!(fs::read(compiler.pdf()).unwrap(), b"contenu");
@@ -500,7 +531,7 @@ mod tests {
             let compiler = compiler(folder.path());
             let program = engine(folder.path(), "exec sleep 20");
             thread::scope(|scope| {
-                let compiling = scope.spawn(|| compiler.compile(&program, "", &[], |_| ()));
+                let compiling = scope.spawn(|| compiler.compile(&program, "", &[], None, |_| ()));
                 while compiler.running.lock().unwrap().is_none() {
                     thread::sleep(Duration::from_millis(5));
                 }

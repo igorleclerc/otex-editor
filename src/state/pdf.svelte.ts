@@ -2,11 +2,13 @@ import { Channel, invoke, isTauri } from '@tauri-apps/api/core'
 import type { Node } from 'prosemirror-model'
 import { editor } from '../editor/editor.svelte'
 import { toLatex } from '../editor/latex'
+import { writeTex } from '../editor/to-tex'
 import { formatReferences } from '../editor/references'
 import { dialog } from './dialog.svelte'
 import { session } from './document.svelte'
 import { messageOf } from './error'
 import { suggestName } from './file-name'
+import { isTrusted } from './trust'
 
 export type PdfStatus = 'none' | 'compiling' | 'ready' | 'stale' | 'error'
 
@@ -61,7 +63,7 @@ class PdfState {
       if (this.error) throw this.error
       this.#exported = await invoke<string | null>('export_pdf', {
         suggestedName: session.path
-          ? session.name.replace(/\.otex$/i, '.pdf')
+          ? session.name.replace(/\.(otex|tex)$/i, '.pdf')
           : suggestName(editor.title, 'pdf'),
       })
     } catch (error) {
@@ -85,10 +87,16 @@ class PdfState {
     this.#exported = null
     try {
       if (!isTauri()) throw "Le PDF n'est disponible que dans l'application."
-      const { source, images } = toLatex(doc, await formatReferences(doc))
+      // Un fichier `.tex` a ses propres réglages : il est compilé tel qu'il serait enregistré.
+      const { tex, path } = session
+      if (!(await isTrusted(path, !!tex, doc))) throw "Le PDF n'a pas été créé, car vous n'avez pas fait confiance à l'auteur du document."
+      const { source, images } = tex
+        ? writeTex(doc, tex)
+        : await formatReferences(doc).then((references) => toLatex(doc, references))
       const { missing } = await invoke<{ missing: string[] }>('compile_pdf', {
         latex: source,
-        images,
+        images: images.map((image) => ('path' in image ? { name: image.path, data: image.data } : image)),
+        texFile: tex && path,
         onDownload: new Channel<number>((count) => (this.downloads = count)),
       })
       this.data = new Uint8Array(await invoke<ArrayBuffer>('read_pdf'))

@@ -9,6 +9,7 @@ mod mac_menu;
 mod pdf;
 mod recent;
 mod startup;
+mod tex_files;
 mod update;
 
 use tauri::{Manager, RunEvent};
@@ -55,6 +56,7 @@ pub fn run() {
             documents::open_document,
             documents::open_requested_document,
             documents::save_document,
+            tex_files::read_tex_files,
             recent::list_recent,
             recent::note_recent,
             recent::forget_recent,

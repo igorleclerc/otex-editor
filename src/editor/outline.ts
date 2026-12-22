@@ -81,7 +81,7 @@ export function getNumbers(doc: Node, type: 'figure' | 'table_figure' | 'equatio
   doc.descendants((node, pos) => {
     if (node.type.name === 'figure_row') return true
     if (!node.attrs.numbered) return false
-    if (node.type.name === 'heading' && node.attrs.level === 1) {
+    if (node.type.name === 'heading' && node.attrs.level === 1 && doc.attrs.hasChapters) {
       chapter++
       count = 0
     } else if (node.type.name === type) {

@@ -37,7 +37,7 @@ export function listTargets(doc: Node): Target[] {
       number: numbers.get(pos) ?? '',
       title: kind === 'equation' ? null : kind === 'heading' ? node : node.firstChild,
       latex: node.attrs.latex ?? '',
-      level: node.attrs.level ?? 0,
+      level: (node.attrs.level ?? 0) + (doc.attrs.hasChapters ? 0 : 1),
     })
     return false
   })

@@ -16,7 +16,7 @@ export const COMMANDS = new Set(
     longleftarrow longrightarrow longleftrightarrow Longleftarrow Longrightarrow Longleftrightarrow to gets iff implies
     mapsto longmapsto hookrightarrow hookleftarrow nearrow searrow swarrow nwarrow rightharpoonup rightharpoondown
     leftharpoonup leftharpoondown rightleftharpoons rightarrowtail twoheadrightarrow xrightarrow xleftarrow
-    partial nabla infty hbar ell Re Im aleph degree prime doubleprime ldots cdots vdots ddots colon
+    partial nabla infty hbar ell Re Im aleph degree prime doubleprime ldots cdots vdots ddots dots dotsb dotsc colon
     differentialD exponentialE imaginaryI imaginaryJ
     sin cos tan cot sec csc arcsin arccos arctan sinh cosh tanh coth exp ln log lg lim liminf limsup sup inf max min det
     dim ker deg gcd arg hom Pr bmod pmod operatorname

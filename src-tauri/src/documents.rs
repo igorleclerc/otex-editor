@@ -11,7 +11,8 @@ use std::{
     sync::Mutex,
 };
 
-use serde::Serialize;
+use base64::{prelude::BASE64_STANDARD, Engine};
+use serde::{Deserialize, Serialize};
 use tauri::{State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
@@ -27,6 +28,20 @@ const OTEX: Format = Format {
     name: "Document OTex",
     extension: "otex",
 };
+
+const TEX: Format = Format {
+    title: "Enregistrer le document",
+    name: "Document LaTeX",
+    extension: "tex",
+};
+
+/// Une image à écrire à côté d'un fichier `.tex`.
+#[derive(Deserialize)]
+pub struct NewImage {
+    path: String,
+    /// Contenu du fichier, en base64.
+    data: String,
+}
 
 #[derive(Default)]
 pub struct ChosenPaths(Mutex<HashSet<PathBuf>>);
@@ -58,7 +73,7 @@ pub async fn open_document(
         .file()
         .set_parent(&window)
         .set_title("Ouvrir un document")
-        .add_filter(OTEX.name, &[OTEX.extension])
+        .add_filter("Documents OTex et LaTeX", &[OTEX.extension, TEX.extension])
         .blocking_pick_file();
     let Some(picked) = picked else {
         return Ok(None);
@@ -69,7 +84,14 @@ pub async fn open_document(
 
 /// Lit un document que l'utilisateur a choisi, et permet de l'enregistrer.
 pub fn read_document(path: PathBuf, chosen: &ChosenPaths) -> Result<OpenedDocument, String> {
-    let contents = fs::read_to_string(&path).map_err(describe)?;
+    let contents = fs::read_to_string(&path).map_err(|error| {
+        let is_tex = has_extension(&path, TEX.extension);
+        if is_tex && error.kind() == ErrorKind::InvalidData {
+            "Ce fichier n'est pas en UTF-8. Convertissez-le, puis ouvrez-le de nouveau.".into()
+        } else {
+            describe(error)
+        }
+    })?;
     let text = to_text(&path)?;
     chosen.allow(&path);
     Ok(OpenedDocument {
@@ -113,14 +135,17 @@ pub async fn open_requested_document(
 }
 
 fn find_document(mut paths: impl Iterator<Item = PathBuf>) -> Option<PathBuf> {
-    paths.find(|path| {
-        path.extension()
-            .is_some_and(|extension| extension.eq_ignore_ascii_case(OTEX.extension))
-    })
+    paths.find(|path| has_extension(path, OTEX.extension) || has_extension(path, TEX.extension))
+}
+
+fn has_extension(path: &Path, extension: &str) -> bool {
+    path.extension()
+        .is_some_and(|current| current.eq_ignore_ascii_case(extension))
 }
 
 /// Enregistre dans `path`, ou demande où enregistrer si `path` est absent.
 /// Renvoie le chemin du fichier écrit, ou `None` si l'utilisateur annule.
+/// `tex_folder_of` est le fichier `.tex` d'origine, si le document en est un.
 #[tauri::command]
 pub async fn save_document(
     window: WebviewWindow,
@@ -128,7 +153,10 @@ pub async fn save_document(
     path: Option<String>,
     suggested_name: String,
     contents: String,
+    images: Vec<NewImage>,
+    tex_folder_of: Option<PathBuf>,
 ) -> Result<Option<String>, String> {
+    let format = if tex_folder_of.is_some() { &TEX } else { &OTEX };
     let path = match path {
         Some(path) => {
             let path = PathBuf::from(path);
@@ -137,12 +165,18 @@ pub async fn save_document(
             }
             path
         }
-        None => match choose_destination(&window, &suggested_name, &OTEX)? {
+        None => match choose_destination(&window, &suggested_name, format)? {
             Some(path) => path,
             None => return Ok(None),
         },
     };
     let text = to_text(&path)?;
+    if let Some(origin) = tex_folder_of {
+        if origin.parent() != path.parent() {
+            return Err("Ce fichier .tex utilise d'autres fichiers de son dossier : enregistrez-le dans le même dossier.".into());
+        }
+        write_images(path.parent().unwrap_or(Path::new("")), &images)?;
+    }
     write_atomically(&path, contents.as_bytes()).map_err(describe)?;
     chosen.allow(&path);
     Ok(Some(text))
@@ -192,10 +226,7 @@ pub fn choose_destination(
 
 /// Ajoute l'extension si besoin, sans retirer un point du nom : « rapport v1.2 » reste entier.
 fn with_extension(path: &Path, extension: &str) -> PathBuf {
-    let already = path
-        .extension()
-        .is_some_and(|current| current.eq_ignore_ascii_case(extension));
-    if already {
+    if has_extension(path, extension) {
         return path.to_owned();
     }
     let mut name = path.as_os_str().to_owned();
@@ -222,6 +253,36 @@ pub fn write_atomically(path: &Path, contents: &[u8]) -> io::Result<()> {
         let _ = fs::remove_file(&temporary);
     }
     written
+}
+
+/// Écrit les images avant le document qui les cite. Leur nom vient de leur contenu.
+fn write_images(folder: &Path, images: &[NewImage]) -> Result<(), String> {
+    for image in images {
+        if !is_new_image(&image.path) {
+            return Err("Le nom d'une image est incorrect.".into());
+        }
+        let path = folder.join(&image.path);
+        if path.exists() {
+            continue;
+        }
+        let contents = BASE64_STANDARD
+            .decode(&image.data)
+            .map_err(|_| "Une image du document est abîmée.")?;
+        fs::create_dir_all(path.parent().expect("dossier des images")).map_err(describe)?;
+        write_atomically(&path, &contents).map_err(describe)?;
+    }
+    Ok(())
+}
+
+/// N'accepte que « images/otex-0123abcd.png » : une image ne doit pas pouvoir s'écrire ailleurs.
+pub fn is_new_image(path: &str) -> bool {
+    path.strip_prefix("images/otex-")
+        .and_then(|rest| rest.split_once('.'))
+        .is_some_and(|(name, extension)| {
+            !name.is_empty()
+                && name.bytes().all(|byte| byte.is_ascii_hexdigit())
+                && matches!(extension, "png" | "jpg")
+        })
 }
 
 fn to_text(path: &Path) -> Result<String, String> {
@@ -263,9 +324,35 @@ mod tests {
     }
 
     #[test]
+    fn n_ecrit_les_images_que_dans_leur_dossier() {
+        assert!(is_new_image("images/otex-01ab.png"));
+        for path in [
+            "images/a.png",
+            "images/otex-../a.png",
+            "../images/otex-01.png",
+            "images/otex-01.sh",
+            "images/otex-.png",
+        ] {
+            assert!(!is_new_image(path), "{path}");
+        }
+        let folder = tempfile::tempdir().unwrap();
+        let image = |path: &str| NewImage {
+            path: path.into(),
+            data: "YQ==".into(),
+        };
+        write_images(folder.path(), &[image("images/otex-01.png")]).unwrap();
+        assert_eq!(
+            fs::read(folder.path().join("images/otex-01.png")).unwrap(),
+            b"a"
+        );
+        assert!(write_images(folder.path(), &[image("a.png")]).is_err());
+    }
+
+    #[test]
     fn trouve_le_document_a_ouvrir_au_demarrage() {
         let find = |arguments: &[&str]| find_document(arguments.iter().map(PathBuf::from));
         assert_eq!(find(&["--option", "a/é b.OTEX"]), Some("a/é b.OTEX".into()));
+        assert_eq!(find(&["a.txt", "b.tex"]), Some("b.tex".into()));
         assert_eq!(find(&["a.txt"]), None);
         assert_eq!(find(&[]), None);
     }
