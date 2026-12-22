@@ -9,7 +9,7 @@
 {#if question}
   <dialog
     aria-labelledby="dialog-title"
-    aria-describedby="dialog-message"
+    aria-describedby={question.message ? 'dialog-message' : undefined}
     {@attach (element) => {
       element.showModal()
       element.querySelector<HTMLButtonElement>('.primary')?.focus()
@@ -25,7 +25,14 @@
         <X size={14} strokeWidth={1.5} />
       </IconButton>
     </header>
-    <p id="dialog-message">{question.message}</p>
+    {#if question.message}<p id="dialog-message">{question.message}</p>{/if}
+    {#if question.rows}
+      <dl>
+        {#each question.rows as [name, value] (name)}
+          <div><dt>{name}</dt><dd>{value}</dd></div>
+        {/each}
+      </dl>
+    {/if}
     <footer>
       {#each question.actions as action, i (action.id)}
         <button
@@ -69,6 +76,32 @@
     margin: 0;
     padding: var(--space-5);
     overflow-wrap: anywhere;
+  }
+  dl {
+    max-height: 60vh;
+    margin: 0;
+    padding: var(--space-3) var(--space-5);
+    overflow-y: auto;
+  }
+  p + dl {
+    padding-top: 0;
+  }
+  dl div {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-5);
+    padding: 5px 0;
+    font: var(--ui-label);
+  }
+  dl div + div {
+    border-top: 1px solid var(--line);
+  }
+  dt {
+    color: var(--ink-muted);
+  }
+  dd {
+    margin: 0;
+    text-align: right;
   }
   footer {
     display: flex;

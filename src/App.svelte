@@ -3,6 +3,7 @@
   import { getCurrentWindow } from '@tauri-apps/api/window'
   import { onMount } from 'svelte'
   import { editor } from './editor/editor.svelte'
+  import { commandSearch } from './state/command-search.svelte'
   import { session } from './state/document.svelte'
   import { recent } from './state/recent.svelte'
   import { searchPanel } from './state/search.svelte'
@@ -45,6 +46,7 @@
     'shift+s': session.saveAs,
     f: searchPanel.find,
     h: searchPanel.replace,
+    k: commandSearch.open,
     'shift+k': editor.editLink,
     '-': zoom.out,
     '=': zoom.in,
@@ -74,6 +76,12 @@
   }
 </script>
 
+<!-- Le menu du navigateur propose de recharger la page, ce qui effacerait le document. -->
+<svelte:document
+  oncontextmenu={(event) => {
+    if (import.meta.env.PROD && !(event.target as Element).closest('input, textarea')) event.preventDefault()
+  }}
+/>
 <!-- Un fichier déposé hors de la page remplacerait toute l'interface. -->
 <svelte:window
   {onkeydown}

@@ -93,6 +93,34 @@ export function getNumbers(doc: Node, type: 'figure' | 'table_figure' | 'equatio
   return numbers
 }
 
+export interface Statistics {
+  words: number
+  characters: number
+  figures: number
+  tables: number
+  equations: number
+  footnotes: number
+}
+
+/** Ce que contient le document, sans sa page de garde ni ses listes automatiques. */
+export function countAll(doc: Node): Statistics {
+  const counts: Record<string, number> = {}
+  let characters = 0
+  doc.descendants((node) => {
+    counts[node.type.name] = (counts[node.type.name] ?? 0) + 1
+    characters += [...(node.text ?? '')].length
+  })
+  const count = (name: string) => counts[name] ?? 0
+  return {
+    words: countWords(doc),
+    characters,
+    figures: count('figure'),
+    tables: count('table_figure'),
+    equations: count('equation') + count('inline_equation'),
+    footnotes: count('footnote'),
+  }
+}
+
 /** Compte les mots comme un traitement de texte : « l'équation » compte pour un seul mot. */
 export function countWords(doc: Node): number {
   let words = 0

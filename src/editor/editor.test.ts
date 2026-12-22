@@ -3,6 +3,7 @@ import type { Node } from 'prosemirror-model'
 import { AllSelection, EditorState, TextSelection, type Command } from 'prosemirror-state'
 import { describe, expect, it } from 'vitest'
 import {
+  clearFormatting,
   activeFont,
   activeList,
   activeStyle,
@@ -165,6 +166,13 @@ describe('sauts de page et polices', () => {
     const times = run(stateAt(doc(p('un')), 'un'), setFont('tex-gyre-termes'))
     expect(activeFont(times)).toBe('tex-gyre-termes')
     expect(run(times, setFont('latin-modern-roman')).doc.eq(doc(p('un')))).toBe(true)
+  })
+
+  it('efface la mise en forme sans retirer les liens', () => {
+    const { link, strong, font_size } = schema.marks
+    const text = schema.text('un', [strong.create(), font_size.create({ size: 20 }), link.create({ href: 'https://a.fr' })])
+    const state = run(stateAt(doc(schema.node('paragraph', null, text)), 'un'), clearFormatting)
+    expect(state.doc.firstChild!.firstChild!.marks.map((mark) => mark.type)).toEqual([link])
   })
 
   it('change la police du document, et cela s\'annule', () => {

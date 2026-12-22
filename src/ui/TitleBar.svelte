@@ -4,13 +4,13 @@
   import Minus from '@lucide/svelte/icons/minus'
   import Redo from '@lucide/svelte/icons/redo-2'
   import Save from '@lucide/svelte/icons/save'
-  import Search from '@lucide/svelte/icons/search'
   import Square from '@lucide/svelte/icons/square'
   import Undo from '@lucide/svelte/icons/undo-2'
   import X from '@lucide/svelte/icons/x'
   import { editor } from '../editor/editor.svelte'
   import { session } from '../state/document.svelte'
   import { ui } from '../state/ui.svelte'
+  import CommandSearch from './CommandSearch.svelte'
   import IconButton from './IconButton.svelte'
 
   const isMac = navigator.userAgent.includes('Mac OS')
@@ -29,11 +29,7 @@
   </div>
   <div class="title" data-tauri-drag-region>{session.title}</div>
   {#if !ui.homeOpen}
-    <label class="search">
-      <Search size={14} strokeWidth={1.5} aria-hidden="true" />
-      <input aria-label="Rechercher une commande" placeholder="Rechercher une commande" />
-      <span aria-hidden="true">Ctrl+K</span>
-    </label>
+    <CommandSearch />
   {/if}
   <div class="right" data-tauri-drag-region>
     {#if !isMac}
@@ -94,36 +90,6 @@
     font: var(--ui-label);
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-  .search {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    width: 300px;
-    height: var(--size-control);
-    padding: 0 var(--space-3);
-    border: 1px solid var(--line);
-    border-radius: var(--radius-md);
-    background: var(--bg-raised);
-    color: var(--ink-muted);
-    font: var(--ui-label);
-  }
-  .search:focus-within {
-    outline: 2px solid var(--accent);
-    outline-offset: -1px;
-  }
-  .search input {
-    flex: 1;
-    min-width: 0;
-    padding: 0;
-    border: 0;
-    outline: 0;
-    background: none;
-    color: var(--ink);
-  }
-  .search input::placeholder {
-    color: var(--ink-muted);
-    opacity: 1;
   }
   .right button {
     display: flex;

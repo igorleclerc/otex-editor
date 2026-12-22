@@ -48,7 +48,23 @@
   },
   "bundle": {
     "active": true,
-    "targets": "all",
+    "targets": ["nsis", "app", "dmg", "deb", "appimage"],
+    "publisher": "igorleclerc",
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["French"]
+      }
+    },
+    "fileAssociations": [
+      {
+        "ext": ["otex"],
+        "name": "Document OTex",
+        "description": "Document OTex",
+        "mimeType": "application/x-otex",
+        "role": "Editor"
+      }
+    ],
     "category": "Productivity",
     "shortDescription": "Éditeur LaTeX moderne et simple",
     "externalBin": ["binaries/otex-tectonic"],

@@ -21,7 +21,7 @@ import { activeFootnote, findClicksInNotes } from './footnote'
 import { columnsAt } from './figure-row'
 import { pickImages, readImage } from './image'
 import { activeLink, linkDraft, pasteUrl, placeLink } from './link'
-import { countWords, documentTitle, getNumbers, getOutline } from './outline'
+import { countAll, countWords, documentTitle, getNumbers, getOutline } from './outline'
 import { pageAt, type Layout } from './pagination'
 import { createPlugins } from './plugins'
 import { emptyDocument } from './sample'
@@ -155,6 +155,7 @@ class Editor {
   readonly match = $derived(currentMatch(this.#state))
   /** Le texte sélectionné, s'il tient dans un paragraphe. */
   readonly selectedText = $derived(selectedText(this.#state))
+  readonly hasSelection = $derived(!this.#state.selection.empty)
   readonly selectionStart = $derived(this.#state.selection.from)
   readonly sources = $derived(this.#doc.attrs.sources as Source[])
   readonly citationCounts = $derived(countCitations(this.#doc))
@@ -163,6 +164,11 @@ class Editor {
     const { from } = this.#state.selection
     return this.outline.findLast((item) => item.pos <= from)?.pos
   })
+
+  /** À lire seulement au moment de les montrer : tout le document est parcouru. */
+  get statistics() {
+    return countAll(this.#doc)
+  }
 
   mount(place: HTMLElement) {
     const view = new EditorView(place, {
@@ -295,12 +301,19 @@ class Editor {
   cut = () => this.#clipboardCommand('cut')
   copy = () => this.#clipboardCommand('copy')
 
-  paste = async () => {
+  paste = () => this.#paste(false)
+  pastePlain = () => this.#paste(true)
+
+  async #paste(plain: boolean) {
     const view = this.#view
     if (!view) return
     try {
       const { html, text, image } = await readClipboard()
       view.focus()
+      if (plain) {
+        if (text) view.pasteText(text)
+        return
+      }
       if (text && pasteUrl(text)(view.state, view.dispatch)) return
       if (html) view.pasteHTML(html)
       else if (text) view.pasteText(text)
@@ -312,6 +325,18 @@ class Editor {
       await dialog.notify("Le contenu n'a pas été collé", messageOf(error))
       this.focus()
     }
+  }
+
+  /** Place la sélection où l'on a cliqué, sauf si on a cliqué dans ce qui est déjà sélectionné. */
+  selectAt({ clientX, clientY, target }: MouseEvent) {
+    const view = this.#view
+    const at = view?.posAtCoords({ left: clientX, top: clientY })
+    if (!view || !at) return
+    const { doc, selection, tr } = view.state
+    if (selection.ranges.some(({ $from, $to }) => $from.pos < $to.pos && $from.pos <= at.pos && at.pos <= $to.pos)) return
+    const node = at.inside < 0 ? null : doc.nodeAt(at.inside)
+    const isWhole = node && !node.isText && (node.isAtom || (node.type.name === 'figure' && target instanceof HTMLImageElement))
+    view.dispatch(tr.setSelection(isWhole ? NodeSelection.create(doc, at.inside) : TextSelection.near(doc.resolve(at.pos))))
   }
 
   can(command: Command) {

@@ -1,6 +1,8 @@
 interface Question<Id extends string = string> {
   title: string
   message: string
+  /** Un tableau sous le message : un nom et sa valeur par ligne. */
+  rows?: [string, string][]
   /** De gauche à droite. La dernière est l'action principale. */
   actions: { id: Id; label: string }[]
   /** Réponse donnée par Échap et par le bouton Fermer. */
@@ -23,8 +25,8 @@ class DialogState {
     })
   }
 
-  async notify(title: string, message: string) {
-    await this.ask({ title, message, actions: [{ id: 'close', label: 'Fermer' }], cancel: 'close' })
+  async notify(title: string, message: string, rows?: [string, string][]) {
+    await this.ask({ title, message, rows, actions: [{ id: 'close', label: 'Fermer' }], cancel: 'close' })
   }
 }
 
