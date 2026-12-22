@@ -18,6 +18,7 @@
   import BookMarked from '@lucide/svelte/icons/book-marked'
   import { setAlign, setFont, setFontSize, setStyle, toggleList, toggleQuote, type BlockStyle } from '../../editor/commands'
   import { editor } from '../../editor/editor.svelte'
+  import { bibliography } from '../../state/bibliography.svelte'
   import { setFigure } from '../../editor/figure'
   import type { Align, MarkName } from '../../editor/schema'
   import { fontByLabel, fontLabels, FONTS } from '../../editor/typography'
@@ -122,7 +123,7 @@
   <RibbonButton large label="Équation" icon={Sigma} onclick={editor.insertEquation} />
   <RibbonButton large label="Image" icon={Image} onclick={editor.insertImages} />
   <TableButton />
-  <RibbonButton large label="Citer" icon={BookMarked} />
+  <RibbonButton large label="Citer" icon={BookMarked} onclick={() => bibliography.open()} />
 </RibbonGroup>
 
 <RibbonGroup label="Édition">

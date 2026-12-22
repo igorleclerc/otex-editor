@@ -4,6 +4,8 @@
   import { joinPreviousFigure, leaveRow } from '../editor/figure-row'
   import { editor } from '../editor/editor.svelte'
   import type { Align, SideAlign } from '../editor/schema'
+  import BibliographyPanel from './BibliographyPanel.svelte'
+  import CitationPanel from './CitationPanel.svelte'
   import EquationPanel from './EquationPanel.svelte'
   import FootnotePanel from './FootnotePanel.svelte'
   import Select from './Select.svelte'
@@ -77,6 +79,10 @@
       <p class="more">Pour mettre des images côte à côte, faites glisser l'une sur la moitié gauche ou droite de l'autre.</p>
     {:else if editor.equation}
       <EquationPanel equation={editor.equation} />
+    {:else if editor.citation}
+      <CitationPanel items={editor.citation} />
+    {:else if editor.inBibliography}
+      <BibliographyPanel />
     {:else if editor.inFootnote}
       <FootnotePanel />
     {:else if editor.table}

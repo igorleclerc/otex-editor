@@ -2,6 +2,7 @@ import { Channel, invoke, isTauri } from '@tauri-apps/api/core'
 import type { Node } from 'prosemirror-model'
 import { editor } from '../editor/editor.svelte'
 import { toLatex } from '../editor/latex'
+import { formatReferences } from '../editor/references'
 import { dialog } from './dialog.svelte'
 import { session } from './document.svelte'
 import { messageOf } from './error'
@@ -84,7 +85,7 @@ class PdfState {
     this.#exported = null
     try {
       if (!isTauri()) throw "Le PDF n'est disponible que dans l'application."
-      const { source, images } = toLatex(doc)
+      const { source, images } = toLatex(doc, await formatReferences(doc))
       const { missing } = await invoke<{ missing: string[] }>('compile_pdf', {
         latex: source,
         images,

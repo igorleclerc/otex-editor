@@ -7,6 +7,7 @@ import type { Node } from 'prosemirror-model'
 import { liftListItem, sinkListItem, splitListItem } from 'prosemirror-schema-list'
 import { Plugin, type Command } from 'prosemirror-state'
 import { Decoration, DecorationSet } from 'prosemirror-view'
+import { citations } from './citation'
 import { deletePageBreakBefore, insertPageBreak } from './commands'
 import { equations } from './equation'
 import { equationView } from './equation-view'
@@ -22,6 +23,8 @@ import {
 } from './footnote'
 import { getNumbers, getOutline } from './outline'
 import { pagination, type Layout } from './pagination'
+import { bibliographyView, citationView } from './reference-views'
+import { references } from './references'
 import { schema } from './schema'
 import { breakCellLine, enterTable, nextCell, previousCell, tables } from './table'
 import { FONTS, isFont, lineHeightOf, NOTE_SCALE, PX_PER_PT } from './typography'
@@ -76,11 +79,11 @@ const numbering: Plugin<DecorationSet> = new Plugin({
   },
 })
 
-/** Garde de quoi écrire après une image, un tableau ou une équation à la fin du document. */
+/** Garde de quoi écrire après une image, un tableau, une équation ou la liste des références à la fin du document. */
 const lastParagraph = new Plugin({
   appendTransaction: (transactions, _, { doc, tr }) => {
-    const { figure, figure_row, table_figure, equation, paragraph } = nodes
-    const isStuck = [figure, figure_row, table_figure, equation].some((type) => type === doc.lastChild!.type)
+    const { figure, figure_row, table_figure, equation, bibliography, paragraph } = nodes
+    const isStuck = [figure, figure_row, table_figure, equation, bibliography].some((type) => type === doc.lastChild!.type)
     return isStuck && transactions.some((change) => change.docChanged) ? tr.insert(doc.content.size, paragraph.create()) : null
   },
 })
@@ -102,9 +105,11 @@ interface Handlers {
   onError: (message: string) => void
   /** L'utilisateur veut modifier l'équation sélectionnée. */
   onEditEquation: () => void
+  /** L'utilisateur veut voir une source, ou toutes. */
+  onOpenSource: (key?: string) => void
 }
 
-export const createPlugins = ({ onLayout, onError, onEditEquation }: Handlers) => [
+export const createPlugins = ({ onLayout, onError, onEditEquation, onOpenSource }: Handlers) => [
   inputRules({
     rules: [
       // « - » ou « * » puis espace : liste à puces. « 1. » puis espace : liste numérotée.
@@ -112,8 +117,9 @@ export const createPlugins = ({ onLayout, onError, onEditEquation }: Handlers) =
       wrappingInputRule(/^\s*1\.\s$/, nodes.ordered_list),
     ],
   }),
-  // Avant les raccourcis : Entrée ouvre l'équation sélectionnée.
+  // Avant les raccourcis : Entrée ouvre l'équation ou la citation sélectionnée.
   equations(onEditEquation),
+  citations(onOpenSource),
   keymap({
     'Mod-z': undo,
     'Mod-y': redo,
@@ -136,7 +142,17 @@ export const createPlugins = ({ onLayout, onError, onEditEquation }: Handlers) =
   keymap(baseKeymap),
   history(),
   numbering,
-  new Plugin({ props: { nodeViews: { equation: equationView, inline_equation: equationView } } }),
+  new Plugin({
+    props: {
+      nodeViews: {
+        equation: equationView,
+        inline_equation: equationView,
+        citation: citationView,
+        bibliography: bibliographyView,
+      },
+    },
+  }),
+  references(),
   footnotes(),
   figureRows(),
   figures(onError),

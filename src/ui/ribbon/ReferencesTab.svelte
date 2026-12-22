@@ -13,13 +13,14 @@
   import Table from '@lucide/svelte/icons/table'
   import { editor } from '../../editor/editor.svelte'
   import { insertFootnote, nextFootnote } from '../../editor/footnote'
+  import { bibliography } from '../../state/bibliography.svelte'
   import Select from '../Select.svelte'
   import RibbonButton from './RibbonButton.svelte'
   import RibbonGroup from './RibbonGroup.svelte'
 </script>
 
 <RibbonGroup label="Citer">
-  <RibbonButton large label="Insérer une citation" icon={BookMarked} />
+  <RibbonButton large label="Insérer une citation" icon={BookMarked} onclick={() => bibliography.open()} />
   <div class="col">
     <Select
       label="Style de citation"
@@ -31,9 +32,9 @@
 </RibbonGroup>
 
 <RibbonGroup label="Bibliographie">
-  <RibbonButton large label="Gérer les sources" icon={Library} />
+  <RibbonButton large label="Gérer les sources" icon={Library} onclick={() => bibliography.open()} />
   <div class="col">
-    <RibbonButton label="Ajouter une source" icon={Plus} />
+    <RibbonButton label="Ajouter une source" icon={Plus} onclick={bibliography.openNew} />
     <RibbonButton label="Ajouter par DOI ou ISBN" icon={ScanSearch} />
     <RibbonButton label="Importer (.bib, Zotero)" icon={Import} />
   </div>
