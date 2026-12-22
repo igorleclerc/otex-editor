@@ -71,7 +71,7 @@
         </button>
       {/if}
       <p>La largeur se mesure par rapport au texte. La légende s'écrit sous l'image, dans la page.</p>
-      <p class="more">Pour mettre des images côte à côte, faites glisser l'une sur le bord gauche ou droit de l'autre.</p>
+      <p class="more">Pour mettre des images côte à côte, faites glisser l'une sur la moitié gauche ou droite de l'autre.</p>
     {:else}
       <h2>{editor.heading ? 'Titre' : 'Paragraphe'}</h2>
       <div class="field">

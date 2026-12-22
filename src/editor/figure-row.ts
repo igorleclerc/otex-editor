@@ -87,12 +87,11 @@ export function sideAt(view: EditorView, event: DragEvent, count: number): SideD
   const element = event.target.closest('figure')
   if (!element || !view.dom.contains(element)) return null
   const target = view.state.doc.resolve(view.posAtDOM(element, 0)).before()
-  const isInRow = rowOf(view.state, target) !== null
-  const { left, right } = (isInRow ? element : element.querySelector('img')!).getBoundingClientRect()
-  // Au milieu d'une image seule, on garde le dépôt au-dessus ou au-dessous.
-  const edge = (right - left) * (isInRow ? 0.5 : 1 / 3)
-  const side = event.clientX < left + edge ? 'left' : event.clientX >= right - edge ? 'right' : null
-  if (!side) return null
+  const { left, right, top, bottom } = element.getBoundingClientRect()
+  // Tout en haut ou tout en bas d'une image seule, on garde le dépôt au-dessus ou au-dessous.
+  const edge = rowOf(view.state, target) ? 0 : Math.min(24, (bottom - top) / 6)
+  if (event.clientY < top + edge || event.clientY > bottom - edge) return null
+  const side = event.clientX < (left + right) / 2 ? 'left' : 'right'
   const source = draggedFigure(view)
   const figures = source ? [source.node] : Array<Node>(count).fill(view.state.doc.nodeAt(target)!)
   return placeBeside(target, side, figures, source?.pos)(view.state) ? { target, side } : null

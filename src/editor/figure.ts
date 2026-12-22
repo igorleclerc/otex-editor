@@ -103,7 +103,15 @@ export const figures = (onError: (message: string) => void) =>
         // Dès l'appui, pour que faire glisser l'image déplace la figure entière.
         mousedown: (view, event) => {
           const figure = event.target instanceof HTMLImageElement && event.target.closest('figure')
-          if (!figure) return false
+          if (!figure) {
+            // Une figure sélectionnée se fait glisser tout entière : dans sa légende, on veut choisir du texte.
+            const pos = view.posAtCoords({ left: event.clientX, top: event.clientY })
+            const $pos = pos && view.state.doc.resolve(pos.pos)
+            if (view.state.selection instanceof NodeSelection && $pos?.parent.type === nodes.caption) {
+              view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, $pos.pos)))
+            }
+            return false
+          }
           const { tr } = view.state
           const pos = view.state.doc.resolve(view.posAtDOM(figure, 0)).before()
           view.dispatch(tr.setSelection(NodeSelection.create(tr.doc, pos)))
