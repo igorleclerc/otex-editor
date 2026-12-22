@@ -33,7 +33,7 @@ class DocumentSession {
     try {
       const saved = await invoke<string | null>('save_document', {
         path,
-        suggestedName: this.path ? this.name : suggestName(editor.outline.find((item) => item.title)?.title),
+        suggestedName: this.path ? this.name : suggestName(editor.title),
         contents: serializeDocument(doc),
       })
       if (saved === null) return false

@@ -3,6 +3,7 @@ import { toLatex } from './latex'
 import { trialMath } from './math'
 import { citationId, type References } from './references'
 import { schema, type TableBorders } from './schema'
+import { LOGO_HEIGHTS, type TitlePage } from './title-page'
 import { FONTS, type FontId } from './typography'
 
 
@@ -60,13 +61,26 @@ const table = (borders: TableBorders) => {
   ])
 }
 
+const titlePage: TitlePage = {
+  kind: 'thesis',
+  layout: 'banner',
+  color: '1F3A5F',
+  fields: { title: 'Titre', subtitle: 'Sous-titre', author: 'Nom', institution: 'École' },
+  logos: (['png', 'jpeg'] as const).map((type) => ({
+    src: `data:image/${type};base64,${PIXEL[type]}`,
+    pixelWidth: 1,
+    pixelHeight: 1,
+  })),
+  logoHeight: LOGO_HEIGHTS.medium,
+}
+
 /**
  * Documents d'essai pour `scripts/collect-latex.mjs`. Ils doivent employer tout ce que le schéma
  * permet : un fichier LaTeX qu'ils n'utilisent pas ne serait pas livré avec l'application.
  * Il en faut un par taille de base, car LaTeX a un fichier de réglages pour chacune.
  */
 export const trialDocuments = [10, 11, 12].map((fontSize) =>
-  schema.node('doc', { fontSize }, [
+  schema.node('doc', { fontSize, titlePage }, [
     ...[1, 2, 3].flatMap((level) =>
       [true, false].map((numbered) =>
         schema.node('heading', { level, numbered, id: `titre${level}${numbered}` }, [

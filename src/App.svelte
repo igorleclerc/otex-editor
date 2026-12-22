@@ -17,6 +17,7 @@
   import SidePanel from './ui/SidePanel.svelte'
   import StatusBar from './ui/StatusBar.svelte'
   import TitleBar from './ui/TitleBar.svelte'
+  import TitlePageWizard from './ui/TitlePageWizard.svelte'
 
   onMount(() => {
     // La fenêtre reste cachée derrière l'écran d'accueil jusqu'à cet appel.
@@ -75,6 +76,7 @@
 <Dialog />
 <CrossReferenceDialog />
 <EquationEditor />
+<TitlePageWizard />
 
 <style>
   .app {

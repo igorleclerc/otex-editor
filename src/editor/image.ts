@@ -69,6 +69,26 @@ function toDataUrl(blob: Blob): Promise<string> {
   })
 }
 
+/** Demande des images à l'utilisateur. */
+export function pickImages(multiple: boolean): Promise<File[]> {
+  return new Promise((resolve) => {
+    const input = document.createElement('input')
+    input.type = 'file'
+    input.accept = 'image/*'
+    input.multiple = multiple
+    input.hidden = true
+    const finish = () => {
+      input.remove()
+      resolve([...input.files!])
+    }
+    input.onchange = finish
+    input.oncancel = finish
+    // Hors de la page, WebKit peut libérer le champ avant que l'utilisateur ait choisi.
+    document.body.append(input)
+    input.click()
+  })
+}
+
 /** Prépare une image pour le document. Les formats que LaTeX ne lit pas sont convertis. */
 export async function readImage(file: Blob): Promise<Picture> {
   if (file.size > MAX_BYTES) throw new Error("Cette image dépasse 30 Mo. Réduisez-la avant de l'insérer.")

@@ -26,7 +26,7 @@ import {
   skipFootnote,
 } from './footnote'
 import { getNumbers, getOutline } from './outline'
-import { pagination, type Layout } from './pagination'
+import { PAGE, pagesBefore, pagination, type Layout } from './pagination'
 import { bibliographyView, citationView } from './reference-views'
 import { references } from './references'
 import { schema } from './schema'
@@ -92,14 +92,15 @@ const lastParagraph = new Plugin({
   },
 })
 
-/** Applique la police, la taille et l'interligne du document à toute la page. */
+/** Applique la police, la taille et l'interligne du document à toute la page, et laisse la place de la page de garde. */
 const documentStyle = new Plugin({
   props: {
     attributes: ({ doc }) => {
       const { font, fontSize, lineSpacing } = doc.attrs
       const family = FONTS[isFont(font) ? font : 'latin-modern-roman'].css
       const size = fontSize * PX_PER_PT
-      return { style: `font-family: ${family}; font-size: ${size}px; line-height: ${lineHeightOf(lineSpacing)}; --note-size: ${size * NOTE_SCALE}px` }
+      const top = PAGE.margin + pagesBefore(doc) * (PAGE.height + PAGE.gap)
+      return { style: `font-family: ${family}; font-size: ${size}px; line-height: ${lineHeightOf(lineSpacing)}; --note-size: ${size * NOTE_SCALE}px; padding-top: ${top}px` }
     },
   },
 })

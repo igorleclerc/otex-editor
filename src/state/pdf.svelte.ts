@@ -62,7 +62,7 @@ class PdfState {
       this.#exported = await invoke<string | null>('export_pdf', {
         suggestedName: session.path
           ? session.name.replace(/\.otex$/i, '.pdf')
-          : suggestName(editor.outline.find((item) => item.title)?.title, 'pdf'),
+          : suggestName(editor.title, 'pdf'),
       })
     } catch (error) {
       await dialog.notify("Le PDF n'a pas été exporté", messageOf(error))

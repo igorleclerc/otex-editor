@@ -121,8 +121,9 @@ const heightOf = (notes: Note[]) =>
 /** Empile les notes en bas de la feuille où se trouve leur appel. */
 function placeNotes(view: EditorView) {
   const starts = key.getState(view.state)!.find().map((spacer) => spacer.from)
+  const before = pagesBefore(view.state.doc)
   const pages: Note[][] = []
-  for (const note of findNotes(view)) (pages[starts.filter((start) => start <= note.pos).length] ??= []).push(note)
+  for (const note of findNotes(view)) (pages[starts.filter((start) => start <= note.pos).length + before] ??= []).push(note)
   pages.forEach((notes, page) => {
     let top = page * (PAGE.height + PAGE.gap) + PAGE.height - PAGE.margin - heightOf(notes) + NOTES_GAP
     notes.forEach(({ body, height }, i) => {
@@ -133,9 +134,16 @@ function placeNotes(view: EditorView) {
   })
 }
 
+/** Nombre de feuilles avant le texte : la page de garde. */
+export const pagesBefore = (doc: Node) => (doc.attrs.titlePage ? 1 : 0)
+
+/** Haut du texte de la première feuille qui en contient, à l'écran. */
+const textTop = (view: EditorView) =>
+  view.dom.getBoundingClientRect().top + PAGE.margin + pagesBefore(view.state.doc) * (PAGE.height + PAGE.gap)
+
 /** La page où commence l'élément placé à `pos`. */
 export function pageAt(state: EditorState, pos: number): number {
-  return key.getState(state)!.find().filter((spacer) => spacer.from <= pos).length + 1
+  return key.getState(state)!.find().filter((spacer) => spacer.from <= pos).length + 1 + pagesBefore(state.doc)
 }
 
 /**
@@ -173,7 +181,7 @@ function writePageNumbers(view: EditorView): boolean {
 function findBreaks(view: EditorView): Break[] {
   const { doc } = view.state
   const breaks: Break[] = []
-  let pageTop = view.dom.getBoundingClientRect().top + PAGE.margin
+  let pageTop = textTop(view)
   let pageStart = 0
   const notes = findNotes(view)
   /** Bas de la zone de texte, si la page va de son début jusqu'à cette position. */
@@ -293,7 +301,7 @@ const sameBreaks = (set: DecorationSet, breaks: Break[]) => {
 
 /** Donne à chaque espace la hauteur qui amène la suite en haut de la feuille suivante. */
 function sizeSpacers(view: EditorView) {
-  const origin = view.dom.getBoundingClientRect().top + PAGE.margin
+  const origin = textTop(view)
   const measures = [...view.dom.querySelectorAll<HTMLElement>('.page-spacer')].map((spacer) => {
     const { bottom, height } = spacer.getBoundingClientRect()
     const next = spacer.dataset.inline === 'true' ? null : spacer.nextElementSibling
@@ -361,7 +369,7 @@ export function pagination(onLayout: (layout: Layout) => void) {
           stale = false
           paginate()
         }
-        const pages = key.getState(view.state)!.find().length + 1
+        const pages = key.getState(view.state)!.find().length + 1 + pagesBefore(view.state.doc)
         const y = view.coordsAtPos(view.state.selection.head, 1).top - view.dom.getBoundingClientRect().top
         const page = Math.min(pages, Math.max(1, Math.floor(y / (PAGE.height + PAGE.gap)) + 1))
         if (pages !== last?.pages || page !== last.page) onLayout((last = { pages, page }))

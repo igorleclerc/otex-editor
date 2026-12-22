@@ -4,6 +4,7 @@ import { NodeSelection, Selection, TextSelection, type Command, type EditorState
 import { CellSelection } from 'prosemirror-tables'
 import { findWrapping, liftTarget } from 'prosemirror-transform'
 import { schema, type Align, type MarkName, type SideAlign } from './schema'
+import type { TitlePage } from './title-page'
 import type { FontId } from './typography'
 
 const { nodes, marks } = schema
@@ -288,10 +289,10 @@ export const setFontSize =
   (state, dispatch) =>
     setMark(marks.font_size, size === state.doc.attrs.fontSize ? null : { size })(state, dispatch)
 
-/** Change un réglage de tout le document : police, taille, interligne, style de citation ou numéros de page. */
+/** Change un réglage de tout le document : police, taille, interligne, style de citation, numéros de page ou page de garde. */
 export function setDocumentAttr(
-  name: 'font' | 'fontSize' | 'lineSpacing' | 'citationStyle' | 'pageNumbers',
-  value: string | number | boolean,
+  name: 'font' | 'fontSize' | 'lineSpacing' | 'citationStyle' | 'pageNumbers' | 'titlePage',
+  value: string | number | boolean | TitlePage | null,
 ): Command {
   return (state, dispatch) => {
     dispatch?.(state.tr.setDocAttribute(name, value))
