@@ -6,6 +6,7 @@
   import type { Align, SideAlign } from '../editor/schema'
   import BibliographyPanel from './BibliographyPanel.svelte'
   import CitationPanel from './CitationPanel.svelte'
+  import ContentsPanel from './ContentsPanel.svelte'
   import EquationPanel from './EquationPanel.svelte'
   import FootnotePanel from './FootnotePanel.svelte'
   import Select from './Select.svelte'
@@ -83,6 +84,8 @@
       <CitationPanel items={editor.citation} />
     {:else if editor.inBibliography}
       <BibliographyPanel />
+    {:else if editor.contents}
+      <ContentsPanel contents={editor.contents} />
     {:else if editor.inFootnote}
       <FootnotePanel />
     {:else if editor.table}

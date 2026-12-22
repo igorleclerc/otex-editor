@@ -2,6 +2,7 @@
   import 'prosemirror-view/style/prosemirror.css'
   import { editor } from '../editor/editor.svelte'
   import { PAGE } from '../editor/pagination'
+  import { FONTS, PX_PER_PT } from '../editor/typography'
 </script>
 
 <main>
@@ -13,7 +14,15 @@
     style:height="{editor.layout.pages * (PAGE.height + PAGE.gap) - PAGE.gap}px"
   >
     {#each { length: editor.layout.pages }, i (i)}
-      <div class="sheet" style:top="{i * (PAGE.height + PAGE.gap)}px"></div>
+      <div class="sheet" style:top="{i * (PAGE.height + PAGE.gap)}px">
+        {#if editor.settings.pageNumbers}
+          <span
+            class="page-number"
+            style:font-family={FONTS[editor.settings.font].css}
+            style:font-size="{editor.settings.fontSize * PX_PER_PT}px">{i + 1}</span
+          >
+        {/if}
+      </div>
     {/each}
     <div class="content" {@attach (element) => editor.mount(element)}></div>
   </div>
@@ -36,6 +45,8 @@
     color-scheme: light;
 
     position: relative;
+    /* Rien de la page ne passe devant l'aperçu, qui la recouvre. */
+    isolation: isolate;
     width: var(--page-width);
     margin: 0 auto;
     color: var(--page-ink);
@@ -46,6 +57,14 @@
     height: var(--page-height);
     background: var(--page);
     box-shadow: var(--shadow-page);
+  }
+  /* La même place que dans le PDF : la base du chiffre est à 30 pt sous le texte. */
+  .page-number {
+    position: absolute;
+    bottom: calc(var(--page-margin) - 32px);
+    width: 100%;
+    line-height: 0;
+    text-align: center;
   }
   .content {
     position: relative;
@@ -307,6 +326,79 @@
       content: 'Les sources citées apparaîtront ici.';
     }
     .bibliography.ProseMirror-selectednode {
+      border-radius: var(--radius-md);
+      outline: 2px solid var(--accent);
+      outline-offset: 6px;
+    }
+    .contents {
+      margin: 0 0 12px;
+      cursor: default;
+    }
+    /* Un titre long passe à la ligne sous son début, et jamais sous le numéro de page. */
+    .contents-entry {
+      --indent: 0em;
+      --number: 2.8em;
+
+      position: relative;
+      padding: 0 2.55em 0 calc(var(--indent) + var(--number));
+      text-indent: calc(-1 * var(--number));
+    }
+    .contents-entry[data-level='1'] {
+      --number: 1.6em;
+
+      margin-top: 6px;
+      font-weight: bold;
+    }
+    .contents-entry[data-level='2'] {
+      --indent: 1.6em;
+      --number: 2.4em;
+    }
+    .contents-entry[data-level='3'] {
+      --indent: 4em;
+      --number: 3.2em;
+    }
+    .contents-entry .number {
+      display: inline-block;
+      min-width: var(--number);
+      text-indent: 0;
+    }
+    .contents-entry .page {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      text-indent: 0;
+    }
+    /* Les points de conduite passent sous le titre, qui les cache. */
+    .contents-entry .title {
+      position: relative;
+      z-index: 1;
+      margin-right: -0.3em;
+      padding-right: 0.3em;
+      background: var(--page);
+    }
+    .contents-entry:not([data-level='1'])::after {
+      position: absolute;
+      right: 1.8em;
+      bottom: 0;
+      left: calc(var(--indent) + var(--number));
+      display: flex;
+      justify-content: flex-end;
+      overflow: hidden;
+      text-indent: 0;
+      white-space: pre;
+      content: '. . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . . ';
+    }
+    .contents.empty::before {
+      color: var(--ink-muted);
+      content: 'Les titres du document apparaîtront ici.';
+    }
+    .contents.empty[data-kind='figures']::before {
+      content: 'Les images numérotées apparaîtront ici.';
+    }
+    .contents.empty[data-kind='tables']::before {
+      content: 'Les tableaux numérotés apparaîtront ici.';
+    }
+    .contents.ProseMirror-selectednode {
       border-radius: var(--radius-md);
       outline: 2px solid var(--accent);
       outline-offset: 6px;

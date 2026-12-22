@@ -1,5 +1,6 @@
 import type { Mark, Node } from 'prosemirror-model'
 import { columnWidth, figureSize, IMAGE_SOURCE } from './image'
+import { isContentsTitle, type ListKind } from './outline'
 import { citationId, labelWidth, MISSING, NO_REFERENCES, URL_BREAKS, type References, type Span } from './references'
 import type { EquationAlign, SideAlign } from './schema'
 import { columnShares, isLongTable } from './table-layout'
@@ -94,6 +95,18 @@ const spansToLatex = (spans: Span[]) =>
       return url && /^https?:/.test(url) ? `\\href{${linkTarget(url)}}{${result}}` : result
     })
     .join('')
+
+/** Extension du fichier où LaTeX note les lignes de chaque table. */
+const LIST_FILES: Record<ListKind, string> = { headings: 'toc', figures: 'lof', tables: 'lot' }
+
+/** Les fichiers à écrire à la fin de la compilation, pour les tables de la passe suivante. */
+function listFiles(doc: Node): string {
+  const kinds = new Set<ListKind>()
+  doc.forEach((node) => {
+    if (node.type.name === 'contents') kinds.add(node.attrs.kind)
+  })
+  return [...kinds].map((kind) => `\\otexlistfile{${LIST_FILES[kind]}}`).join('\n')
+}
 
 const float = (content: string) => `\\vspace{\\parskip}\n\\begin{figure}[H]\n${content}\n\\end{figure}`
 
@@ -193,12 +206,16 @@ class LatexWriter {
     return sizes.size === 1 ? [...sizes][0] : null
   }
 
-  #heading(node: Node): string {
+  #heading(node: Node, next: Node | null): string {
     const command = ['chapter', 'section', 'subsection'][node.attrs.level - 1]
     const plain = this.#plain(node)
     const title = this.#inline(node, ' ')
+    if (isContentsTitle(node, next)) {
+      return `\\${command}*{${title}}\n\\pdfbookmark[${node.attrs.level - 1}]{${plain}}{otexcontents}`
+    }
     if (node.attrs.numbered) return `\\${command}[{${plain}}]{${title}}`
-    return `\\${command}*{${title}}\n\\addcontentsline{toc}{${command}}{${plain}}`
+    // Sans `\phantomsection`, le lien de la table des matières mènerait au dernier titre numéroté.
+    return `\\${command}*{\\phantomsection{}${title}}\n\\addcontentsline{toc}{${command}}{${plain}}`
   }
 
   /** Le contenu d'une figure, quand `columns` images partagent la ligne. */
@@ -271,19 +288,22 @@ class LatexWriter {
   blocks(parent: Node): string {
     const blocks: string[] = []
     let pageIsEmpty = true
-    parent.forEach((node) => {
+    parent.forEach((node, _, index) => {
       switch (node.type.name) {
         case 'paragraph':
           blocks.push(this.#paragraph(node))
           break
         case 'heading':
-          blocks.push(this.#heading(node))
+          blocks.push(this.#heading(node, parent.maybeChild(index + 1)))
           break
         case 'equation':
           blocks.push(this.#equation(node))
           break
         case 'bibliography':
           blocks.push(this.#bibliography())
+          break
+        case 'contents':
+          blocks.push(`\\otexcontents{${LIST_FILES[node.attrs.kind as ListKind]}}{${node.attrs.depth}}`)
           break
         case 'figure':
           blocks.push(float(this.#figure(node)))
@@ -337,7 +357,12 @@ function usedFonts(doc: Node): FontId[] {
 
 /** Traduit le document en LaTeX. Les mesures reprennent celles de la page affichée. */
 export function toLatex(doc: Node, references: References = NO_REFERENCES): LatexDocument {
-  const { font, fontSize: size, lineSpacing } = doc.attrs as { font: FontId; fontSize: number; lineSpacing: number }
+  const { font, fontSize: size, lineSpacing, pageNumbers } = doc.attrs as {
+    font: FontId
+    fontSize: number
+    lineSpacing: number
+    pageNumbers: boolean
+  }
   const lineHeight = lineHeightOf(lineSpacing)
   const classSize = size <= 10 ? 10 : size >= 12 ? 12 : 11
   const title = (scale: number, height: number) => `\\bfseries\\raggedright${fontSize(size * scale, height)}`
@@ -345,7 +370,8 @@ export function toLatex(doc: Node, references: References = NO_REFERENCES): Late
   const writer = new LatexWriter(lineHeight, references)
   const body = writer.blocks(doc)
   const source = `\\documentclass[${classSize}pt,a4paper,openany]{report}
-\\usepackage[margin=25mm]{geometry}
+\\usepackage[margin=25mm,footskip=30pt]{geometry}
+\\pagestyle{${pageNumbers ? 'plain' : 'empty'}}
 \\usepackage{lmodern}
 \\usepackage{amsmath,amssymb}
 \\usepackage[no-math]{fontspec}
@@ -423,7 +449,23 @@ ${usedFonts(doc)
 \\DeclareCaptionFont{otex}{${fontSize(size * 0.9, lineHeight)}}
 \\DeclareCaptionLabelSeparator{otex}{ — }
 \\captionsetup{font=otex,labelsep=otex,justification=centering,singlelinecheck=false,skip=${px(8)}}
-\\usepackage[hidelinks,unicode,bookmarksnumbered]{hyperref}
+\\usepackage[hidelinks,linktoc=all,unicode,bookmarksnumbered]{hyperref}
+\\makeatletter
+% Une table garde les réglages de la page affichée. Plusieurs peuvent lire le même fichier.
+\\newcommand{\\otexcontents}[2]{\\par\\nobreak\\vskip\\parskip\\begingroup\\parskip0pt\\c@tocdepth#2\\relax\\let\\addvspace\\@gobble\\makeatletter\\@input{\\jobname.#1}\\endgroup}
+\\newcommand{\\otexlistfile}[1]{\\AtEndDocument{\\if@filesw\\expandafter\\newwrite\\csname tf@#1\\endcsname\\immediate\\expandafter\\openout\\csname tf@#1\\endcsname\\jobname.#1\\relax\\fi}}
+% Niveau, retrait, largeur du numéro, points de conduite, titre, page.
+\\newcommand{\\otexentry}[6]{\\ifnum#1>\\c@tocdepth\\else{\\parindent#2\\relax\\leftskip\\parindent\\rightskip2.55em plus 4em\\parfillskip-2.55em\\relax
+  \\interlinepenalty\\@M\\@tempdima#3\\relax\\advance\\leftskip\\@tempdima\\ifnum#1=1 \\bfseries\\fi
+  \\leavevmode\\null\\nobreak\\hskip-\\leftskip#5\\nobreak#4\\nobreak\\hb@xt@1.55em{\\hfil#6}\\par}\\fi}
+\\newcommand{\\otexdots}{\\leaders\\hbox{$\\m@th\\mkern4.5mu\\hbox{.}\\mkern4.5mu$}\\hfill}
+\\renewcommand{\\l@chapter}{\\vskip${px(6)}\\otexentry{1}{0em}{1.6em}{\\hfill}}
+\\renewcommand{\\l@section}{\\otexentry{2}{1.6em}{2.4em}{\\otexdots}}
+\\renewcommand{\\l@subsection}{\\otexentry{3}{4em}{3.2em}{\\otexdots}}
+\\renewcommand{\\l@figure}{\\otexentry{0}{0em}{2.8em}{\\otexdots}}
+\\let\\l@table\\l@figure
+\\makeatother
+${listFiles(doc)}
 \\begin{document}
 ${body}
 \\end{document}

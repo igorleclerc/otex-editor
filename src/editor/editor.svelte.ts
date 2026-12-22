@@ -9,6 +9,7 @@ import { equationEditor } from '../state/equation.svelte'
 import { bibliography } from '../state/bibliography.svelte'
 import { activeCitation, countCitations, isBibliographySelected } from './citation'
 import { activeAlign, activeFont, activeFontSize, activeList, activeStyle, isMarkActive } from './commands'
+import { activeContents } from './contents'
 import { activeEquation, placeEquation, type EquationDraft } from './equation'
 import { activeFigure, insertImageFiles, setFigure } from './figure'
 import { activeFootnote, findClicksInNotes } from './footnote'
@@ -87,6 +88,7 @@ class Editor {
         onError: showImageError,
         onEditEquation: () => this.editEquation(),
         onOpenSource: (key) => bibliography.open(key),
+        onGoTo: (pos) => this.goTo(pos),
       }),
     }),
   )
@@ -105,7 +107,7 @@ class Editor {
   readonly font = $derived(activeFont(this.#state))
   readonly fontSize = $derived(activeFontSize(this.#state))
   /** Réglages de tout le document. */
-  readonly settings = $derived(this.#doc.attrs as { font: FontId; fontSize: number; lineSpacing: number; citationStyle: CitationStyle })
+  readonly settings = $derived(this.#doc.attrs as { font: FontId; fontSize: number; lineSpacing: number; citationStyle: CitationStyle; pageNumbers: boolean })
   /** Le titre où se trouve le curseur : `null` hors d'un titre. */
   readonly heading = $derived.by(() => {
     const { parent } = this.#state.selection.$from
@@ -134,6 +136,8 @@ class Editor {
   /** Les sources de la citation sélectionnée. */
   readonly citation = $derived(activeCitation(this.#state)?.items ?? null)
   readonly inBibliography = $derived(isBibliographySelected(this.#state))
+  /** La table des matières ou la liste sélectionnée. */
+  readonly contents = $derived(activeContents(this.#state))
   readonly sources = $derived(this.#doc.attrs.sources as Source[])
   readonly citationCounts = $derived(countCitations(this.#doc))
   /** Position du titre de la section courante, pour le plan. */
@@ -262,12 +266,12 @@ class Editor {
   canUndo = $derived(undo(this.#state))
   canRedo = $derived(redo(this.#state))
 
-  /** Place le curseur à la fin d'un titre et l'amène en haut de la zone de travail. */
+  /** Place le curseur à la fin d'un titre ou d'une légende et amène l'élément en haut de la zone de travail. */
   goTo(pos: number) {
     const view = this.#view
     const node = view?.state.doc.nodeAt(pos)
     if (!view || !node) return
-    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, pos + node.nodeSize - 1)))
+    view.dispatch(view.state.tr.setSelection(TextSelection.create(view.state.doc, node.isTextblock ? pos + node.nodeSize - 1 : pos + 1 + node.firstChild!.nodeSize - 1)))
     view.focus()
     const dom = view.nodeDOM(pos)
     if (dom instanceof HTMLElement) dom.scrollIntoView({ block: 'start' })

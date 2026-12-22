@@ -13,6 +13,7 @@
   import TableOfContents from '@lucide/svelte/icons/table-of-contents'
   import TableProperties from '@lucide/svelte/icons/table-properties'
   import { insertPageBreak } from '../../editor/commands'
+  import { insertContents } from '../../editor/contents'
   import { editor } from '../../editor/editor.svelte'
   import { insertFootnote } from '../../editor/footnote'
   import RibbonButton from './RibbonButton.svelte'
@@ -44,10 +45,10 @@
 </RibbonGroup>
 
 <RibbonGroup label="Listes automatiques">
-  <RibbonButton large label="Table des matières" icon={TableOfContents} />
+  <RibbonButton large label="Table des matières" icon={TableOfContents} onclick={() => editor.run(insertContents('headings'))} />
   <div class="col">
-    <RibbonButton label="Table des figures" icon={Images} />
-    <RibbonButton label="Table des tableaux" icon={TableProperties} />
+    <RibbonButton label="Table des figures" icon={Images} onclick={() => editor.run(insertContents('figures'))} />
+    <RibbonButton label="Table des tableaux" icon={TableProperties} onclick={() => editor.run(insertContents('tables'))} />
     <RibbonButton label="Glossaire" icon={BookText} />
   </div>
 </RibbonGroup>

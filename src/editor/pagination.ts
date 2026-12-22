@@ -1,6 +1,7 @@
 import type { Node } from 'prosemirror-model'
 import { Plugin, PluginKey } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
+import { listEntries } from './outline'
 import { referencesKey } from './references'
 import { isLongTable } from './table-layout'
 
@@ -22,7 +23,7 @@ interface Break {
   inline: boolean
   /** Nombre de colonnes, quand la coupure tombe entre deux lignes d'un tableau. */
   columns?: number
-  /** Rang de la référence qui passe à la page suivante, quand la coupure tombe dans leur liste. */
+  /** Rang de la ligne qui passe à la page suivante, quand la coupure tombe dans une liste automatique. */
   entry?: number
 }
 
@@ -40,7 +41,7 @@ function spacersFor(doc: Node, breaks: Break[]) {
   return DecorationSet.create(
     doc,
     breaks.map(({ entry, ...at }, i) =>
-      // La liste des références place elle-même ses espaces : son contenu n'est pas dans le document.
+      // Une liste automatique place elle-même ses espaces : son contenu n'est pas dans le document.
       entry === undefined
         ? Decoration.widget(at.pos, () => createSpacer(at), {
             side: -1,
@@ -131,6 +132,19 @@ function placeNotes(view: EditorView) {
   })
 }
 
+/** Écrit les numéros de page dans la table des matières et les listes. */
+function writePageNumbers(view: EditorView) {
+  const starts = key.getState(view.state)!.find().map((spacer) => spacer.from)
+  const { doc } = view.state
+  doc.forEach((node, pos) => {
+    if (node.type.name !== 'contents') return
+    const cells = (view.nodeDOM(pos) as HTMLElement).querySelectorAll('.page')
+    listEntries(doc, node.attrs.kind, node.attrs.depth).forEach((entry, i) => {
+      cells[i].textContent = String(starts.filter((start) => start <= entry.pos).length + 1)
+    })
+  })
+}
+
 /** Calcule où couper le document. À appeler quand les espaces entre pages sont masqués. */
 function findBreaks(view: EditorView): Break[] {
   const { doc } = view.state
@@ -157,7 +171,7 @@ function findBreaks(view: EditorView): Break[] {
       titles = null
       return false
     }
-    if (node.type.name === 'bibliography') {
+    if (node.type.name === 'bibliography' || node.type.name === 'contents') {
       const { children } = view.nodeDOM(pos) as HTMLElement
       let entry = 0
       for (const child of children) {
@@ -306,6 +320,7 @@ export function pagination(onLayout: (layout: Layout) => void) {
         }
         sizeSpacers(view)
         placeNotes(view)
+        writePageNumbers(view)
         if (scroller) scroller.scrollTop = scrollTop
         if (follow) view.dispatch(view.state.tr.scrollIntoView().setMeta('addToHistory', false))
         follow = false

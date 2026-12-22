@@ -9,6 +9,8 @@ import { Plugin, type Command } from 'prosemirror-state'
 import { Decoration, DecorationSet } from 'prosemirror-view'
 import { citations } from './citation'
 import { deletePageBreakBefore, insertPageBreak } from './commands'
+import { contentsLinks } from './contents'
+import { contents, contentsView } from './contents-view'
 import { equations } from './equation'
 import { equationView } from './equation-view'
 import { figures, leaveCaption, stopAtCaptionEnd, stopAtCaptionStart } from './figure'
@@ -82,8 +84,8 @@ const numbering: Plugin<DecorationSet> = new Plugin({
 /** Garde de quoi écrire après une image, un tableau, une équation ou la liste des références à la fin du document. */
 const lastParagraph = new Plugin({
   appendTransaction: (transactions, _, { doc, tr }) => {
-    const { figure, figure_row, table_figure, equation, bibliography, paragraph } = nodes
-    const isStuck = [figure, figure_row, table_figure, equation, bibliography].some((type) => type === doc.lastChild!.type)
+    const { figure, figure_row, table_figure, equation, bibliography, contents, paragraph } = nodes
+    const isStuck = [figure, figure_row, table_figure, equation, bibliography, contents].some((type) => type === doc.lastChild!.type)
     return isStuck && transactions.some((change) => change.docChanged) ? tr.insert(doc.content.size, paragraph.create()) : null
   },
 })
@@ -107,9 +109,11 @@ interface Handlers {
   onEditEquation: () => void
   /** L'utilisateur veut voir une source, ou toutes. */
   onOpenSource: (key?: string) => void
+  /** L'utilisateur veut voir ce que désigne une ligne de la table des matières. */
+  onGoTo: (pos: number) => void
 }
 
-export const createPlugins = ({ onLayout, onError, onEditEquation, onOpenSource }: Handlers) => [
+export const createPlugins = ({ onLayout, onError, onEditEquation, onOpenSource, onGoTo }: Handlers) => [
   inputRules({
     rules: [
       // « - » ou « * » puis espace : liste à puces. « 1. » puis espace : liste numérotée.
@@ -120,6 +124,7 @@ export const createPlugins = ({ onLayout, onError, onEditEquation, onOpenSource 
   // Avant les raccourcis : Entrée ouvre l'équation ou la citation sélectionnée.
   equations(onEditEquation),
   citations(onOpenSource),
+  contentsLinks(onGoTo),
   keymap({
     'Mod-z': undo,
     'Mod-y': redo,
@@ -149,10 +154,12 @@ export const createPlugins = ({ onLayout, onError, onEditEquation, onOpenSource 
         inline_equation: equationView,
         citation: citationView,
         bibliography: bibliographyView,
+        contents: contentsView,
       },
     },
   }),
   references(),
+  contents(),
   footnotes(),
   figureRows(),
   figures(onError),
