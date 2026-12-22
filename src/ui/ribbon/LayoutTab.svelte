@@ -79,7 +79,13 @@
 
 <RibbonGroup label="En-têtes">
   <RibbonButton large label="En-tête et pied" icon={PanelTop} />
-  <RibbonButton large label="Numéros de page" icon={Hash} />
+  <RibbonButton
+    large
+    label="Numéros de page"
+    icon={Hash}
+    pressed={editor.settings.pageNumbers}
+    onclick={() => editor.run(setDocumentAttr('pageNumbers', !editor.settings.pageNumbers))}
+  />
 </RibbonGroup>
 
 <RibbonGroup label="Langue">

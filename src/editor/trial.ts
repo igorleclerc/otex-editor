@@ -93,6 +93,7 @@ export const trialDocuments = [10, 11, 12].map((fontSize) =>
     ]),
     schema.node('paragraph', null, schema.node('citation', { items: cited })),
     schema.node('bibliography'),
+    ...['headings', 'figures', 'tables'].map((kind) => schema.node('contents', { kind })),
     list('bullet_list'),
     list('ordered_list'),
     schema.node('blockquote', null, paragraph()),

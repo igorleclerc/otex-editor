@@ -2,6 +2,7 @@ import { DOMParser, Fragment, Schema, type DOMOutputSpec, type MarkSpec, type No
 
 import { figureSize, IMAGE_SOURCE } from './image'
 import { mathError } from './math'
+import type { ListKind } from './outline'
 import type { CitedItem } from './references'
 import { checkCitationStyle, checkSources } from './sources'
 import { DEFAULT_FONT, FONTS, isFont, PX_PER_PT } from './typography'
@@ -105,6 +106,23 @@ function checkBorders(value: unknown) {
   if (value !== 'rules' && value !== 'grid' && value !== 'none') throw new RangeError('Bordures inconnues')
 }
 
+const LIST_KINDS: ListKind[] = ['headings', 'figures', 'tables']
+
+function checkListKind(value: unknown) {
+  if (!LIST_KINDS.includes(value as ListKind)) throw new RangeError('Table inconnue')
+}
+
+function checkDepth(value: unknown) {
+  if (value !== 1 && value !== 2 && value !== 3) throw new RangeError('Niveau de titre incorrect')
+}
+
+/** Relit une table des matières ou une liste copiée depuis l'éditeur. */
+function parseContents({ dataset }: HTMLElement) {
+  const depth = Number(dataset.depth)
+  if (!LIST_KINDS.includes(dataset.contents as ListKind)) return false
+  return { kind: dataset.contents, depth: depth === 1 || depth === 2 ? depth : 3 }
+}
+
 /** prosemirror-tables sait fusionner des cellules ; l'application ne le propose pas encore. */
 function checkSpan(value: unknown) {
   if (value !== 1) throw new RangeError('Cellules fusionnées')
@@ -162,6 +180,8 @@ const nodes = {
       /** Tout ce que l'auteur peut citer. Le fichier `.otex` se suffit à lui-même. */
       sources: { default: [], validate: checkSources },
       citationStyle: { default: 'apa', validate: checkCitationStyle },
+      /** Le numéro de chaque page, en bas au centre. */
+      pageNumbers: { default: true, validate: 'boolean' },
     },
   },
   paragraph: {
@@ -240,6 +260,18 @@ const nodes = {
     atom: true,
     parseDOM: [{ tag: 'div[data-bibliography]' }],
     toDOM: (): DOMOutputSpec => ['div', { 'data-bibliography': '' }],
+  },
+  /** Une table des matières, ou la liste des figures ou des tableaux. Son titre est un titre ordinaire. */
+  contents: {
+    group: 'block',
+    atom: true,
+    attrs: {
+      kind: { validate: checkListKind },
+      /** Dernier niveau de titre montré par une table des matières. */
+      depth: { default: 3, validate: checkDepth },
+    },
+    parseDOM: [{ tag: 'div[data-contents]', getAttrs: parseContents }],
+    toDOM: ({ attrs: { kind, depth } }): DOMOutputSpec => ['div', { 'data-contents': kind, 'data-depth': depth }],
   },
   /**
    * Une note de bas de page, placée dans la phrase à l'endroit de son appel. Elle n'est pas du groupe

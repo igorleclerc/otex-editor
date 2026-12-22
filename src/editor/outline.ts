@@ -34,6 +34,36 @@ export function getOutline(doc: Node): OutlineItem[] {
   return items
 }
 
+/** Ce que réunit une table : les titres, les figures ou les tableaux. */
+export type ListKind = 'headings' | 'figures' | 'tables'
+
+export interface ListEntry {
+  /** Position du titre, de la figure ou du tableau. */
+  pos: number
+  level: number
+  number: string
+  /** Le titre ou la légende. */
+  title: Node
+}
+
+/** Le titre de la table des matières elle-même, qui n'y figure pas, sauf si l'auteur l'a numéroté. */
+export const isContentsTitle = (node: Node, next: Node | null | undefined) =>
+  node.type.name === 'heading' && !node.attrs.numbered && next?.type.name === 'contents' && next.attrs.kind === 'headings'
+
+/** Les lignes d'une table, comme les écrira LaTeX : une figure ou un tableau sans numéro n'y est pas. */
+export function listEntries(doc: Node, kind: ListKind, depth: number): ListEntry[] {
+  if (kind === 'headings') {
+    return getOutline(doc)
+      .filter(({ pos, level }) => {
+        const title = doc.nodeAt(pos)!
+        return level <= depth && !isContentsTitle(title, doc.nodeAt(pos + title.nodeSize))
+      })
+      .map(({ pos, level, number }) => ({ pos, level, number, title: doc.nodeAt(pos)! }))
+  }
+  const numbers = getNumbers(doc, kind === 'figures' ? 'figure' : 'table_figure')
+  return [...numbers].map(([pos, number]) => ({ pos, level: 0, number, title: doc.nodeAt(pos)!.firstChild! }))
+}
+
 /**
  * Numérote les figures, les tableaux ou les équations comme LaTeX : « 2.1 » dans un chapitre, « 1 » avant le premier.
  * Les clés sont les positions des éléments. Chaque type a son propre compteur.

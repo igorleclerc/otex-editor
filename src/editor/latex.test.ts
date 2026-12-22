@@ -112,8 +112,18 @@ describe('blocs', () => {
   it('distingue les titres numérotés des autres, qui restent dans la table des matières', () => {
     expect(body(heading({ level: 1 }, text('A & B')))).toBe('\\chapter[{A \\& B}]{A \\& B}')
     expect(body(heading({ level: 2, numbered: false }, text('Fin')))).toBe(
-      '\\section*{Fin}\n\\addcontentsline{toc}{section}{Fin}',
+      '\\section*{\\phantomsection{}Fin}\n\\addcontentsline{toc}{section}{Fin}',
     )
+  })
+
+  it('écrit les tables et leurs fichiers', () => {
+    const title = heading({ level: 1, numbered: false }, text('Sommaire'))
+    const doc = schema.node('doc', { pageNumbers: false }, [title, schema.node('contents', { kind: 'headings', depth: 2 })])
+    const { source } = toLatex(doc)
+    expect(source).toContain('\\chapter*{Sommaire}\n\\pdfbookmark[0]{Sommaire}{otexcontents}\n\n\\otexcontents{toc}{2}\n')
+    expect(source).toContain('\n\\otexlistfile{toc}\n')
+    expect(source).not.toContain('{lof}')
+    expect(source).toContain('\\pagestyle{empty}')
   })
 
   it('imbrique les listes', () => {
