@@ -168,6 +168,8 @@ class TexWriter {
         return `\\${this.#headings[attrs.level - 1]}${attrs.numbered ? '' : '*'}{${this.inline(node)}}${this.#label(node)}`
       case nodes.page_break:
         return '\\newpage'
+      case nodes.part_edge:
+        return `\\otex${attrs.isStart ? 'part' : 'end'}{${attrs.number}}`
       case nodes.contents:
         if (this.#isNative && attrs.kind === 'headings' && attrs.depth < 3) return `\\setcounter{tocdepth}{${attrs.depth - 1}}\\tableofcontents`
         return `\\${{ headings: 'tableofcontents', figures: 'listoffigures', tables: 'listoftables' }[attrs.kind as string]}`
@@ -277,7 +279,8 @@ export const newTexFile = (doc: Node): TexFile => ({
   bodyEnd: 0,
   labels: new Map(),
   images: new Map(),
-  latex: { definitions: noDefinitions(), pictures: new Map(), isFrench: true },
+  parts: [],
+  latex: { definitions: noDefinitions(), pictures: new Map(), isFrench: true, hasTitlePage: false },
   settings: doc.attrs as TexFile['settings'],
   native: { extra: '' },
 })
@@ -348,24 +351,25 @@ export function writeTex(doc: Node, file: TexFile, bibliography = 'sources.bib')
   let result = ''
   let written = ''
   let last = -1
-  entries.forEach(({ node, rank, isNew }, index) => {
+  const texts = entries.map(({ node, rank, isNew }) => (isNew ? writer.block(node) : source.slice(blocks[rank].start, blocks[rank].end)))
+  // Une ligne sautée dans l'éditeur n'écrit rien, et ne sépare pas ce qui l'entoure.
+  const kept = entries.map((entry, index) => ({ ...entry, text: texts[index] })).filter(({ text, rank }) => text || rank >= 0)
+  kept.forEach(({ node, rank, isNew, text }, index) => {
     const original = rank >= 0 ? blocks[rank] : null
-    const text = isNew ? writer.block(node) : source.slice(original!.start, original!.end)
     if (isNew) written += `${text}\n`
     const follows = original && rank === last + 1 && (index > 0 || rank === 0)
     const before = original ? source.slice(rank ? blocks[rank - 1].end : bodyStart, original.start) : ''
     // Un commentaire accompagne ce qu'il précède, même déplacé.
     let gap = follows ? before : index ? '\n\n' : '\n'
     if (!follows && before.includes('%')) gap = /\n\s*\n/.test(before) ? before : `${before}\n`
-    if (index && (isNew || entries[index - 1].isNew) && !gap.includes('\n')) gap = '\n'
-    // Une ligne sautée dans l'éditeur n'écrit rien.
+    if (index && (isNew || kept[index - 1].isNew) && !gap.includes('\n')) gap = '\n'
     result += (text ? gap : '') + text
     ranges.push({ node, start: result.length - text.length, end: result.length, isNew })
     last = rank
   })
   const isTail = last === blocks.length - 1 && last >= 0
   let tail = isTail ? source.slice(blocks[last].end, bodyEnd) : '\n'
-  if (entries.at(-1)?.isNew && !tail.includes('\n')) tail = '\n'
+  if (kept.at(-1)?.isNew && !tail.includes('\n')) tail = '\n'
 
   if (file.native) {
     const { extra } = file.native

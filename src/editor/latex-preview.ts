@@ -33,7 +33,7 @@ export type DrawingResult = Drawing | null | 'failed'
 
 /** La page de garde d'un fichier `.tex` occupe une page entière, et le texte reprend sur la suivante. */
 export const isFullPage = (node: Node) =>
-  node.type === schema.nodes.latex_block && /^\s*\\begin\{titlepage\}/.test(node.textContent)
+  node.type === schema.nodes.latex_block && (node.attrs.isTitlePage || /^\s*\\begin\{titlepage\}/.test(node.textContent))
 
 /** Elles ne dessinent rien, mais les blocs suivants peuvent en dépendre. */
 const DEFINITION =
@@ -48,7 +48,7 @@ interface Block {
   sketch: Sketch | null
 }
 
-const NO_SETTINGS: LatexSettings = { definitions: noDefinitions(), pictures: new Map(), isFrench: true }
+const NO_SETTINGS: LatexSettings = { definitions: noDefinitions(), pictures: new Map(), isFrench: true, hasTitlePage: false }
 
 /** Ce qu'un passage reprend du reste du document. */
 type Lookups = Pick<PaintContext, 'reference' | 'citation'>

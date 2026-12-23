@@ -3,6 +3,7 @@ import type { Language } from '../i18n/translate'
 import { naturalWidth, type Picture } from './image'
 import { mathError } from './math'
 import { readLayout, type PageLayout } from './page-layout'
+import { bodyOf, edgeNode, type Part } from './parts'
 import { schema, type SideAlign } from './schema'
 import { DEFAULT_SHEET, sheetOf } from './sheet'
 import type { CitationStyle, Source } from './sources'
@@ -37,6 +38,8 @@ export interface TexDocument {
   latex: LatexSettings
   /** Les fichiers que le préambule inclut, à la suite. */
   included?: string
+  /** Les chapitres gardés dans leur propre fichier. */
+  parts: Part[]
   /** Présent si OTex a créé le fichier : il peut alors en changer tous les réglages. */
   native?: Native
 }
@@ -46,6 +49,8 @@ export interface LatexSettings {
   definitions: Definitions
   pictures: ReadonlyMap<string, Picture>
   isFrench: boolean
+  /** `\maketitle` prend toute une page. */
+  hasTitlePage: boolean
 }
 
 export interface TexFiles {
@@ -54,6 +59,8 @@ export interface TexFiles {
   sources: Source[]
   /** Les fichiers que le préambule inclut, à la suite. */
   included?: string
+  /** Les chapitres gardés dans leur propre fichier, déjà réunis dans le texte. */
+  parts?: Part[]
 }
 
 /** Levée quand un passage n'a pas d'équivalent : il reste en LaTeX. */
@@ -395,7 +402,11 @@ class TexReader {
 
     const add = (node: Node, start: number, end: number) => result.push({ node, start, end })
     const addRaw = (start: number, end: number) =>
-      add(nodes.latex_block.create(null, schema.text(this.#source.slice(start, end).trim())), start, end)
+{
+      const latex = this.#source.slice(start, end).trim()
+      const isTitlePage = this.#latex.hasTitlePage && /^\\maketitle\b/.test(latex)
+      add(nodes.latex_block.create({ isTitlePage }, schema.text(latex)), start, end)
+    }
     const endParagraph = () => {
       // Un commentaire à la fin du paragraphe reste entre lui et le suivant.
       while (line.length && /^(space|comment)$/.test(line.at(-1)!.type)) line.pop()
@@ -466,6 +477,9 @@ class TexReader {
       return nodes.heading.create({ level, numbered, id: this.#labelAfter(cursor) }, title)
     }
     switch (item.name) {
+      case 'otexpart':
+      case 'otexend':
+        return edgeNode(item.name, Number(this.#text(cursor.argument().children)), this.#files.parts ?? []) ?? unsupported()
       case 'newpage':
       case 'clearpage':
       case 'pagebreak':
@@ -669,7 +683,7 @@ class TexReader {
 const UNITS: Record<string, number> = { cm: 28.45, mm: 2.845, in: 72.27, pt: 1, textwidth: 455, linewidth: 455 }
 
 const BLOCK_COMMANDS =
-  /^(part|chapter|section|subsection|subsubsection|newpage|clearpage|pagebreak|tableofcontents|listoffigures|listoftables|maketitle|appendix|input|include|bibliography|bibliographystyle|printbibliography)$/
+  /^(part|chapter|section|subsection|subsubsection|newpage|clearpage|pagebreak|tableofcontents|listoffigures|listoftables|maketitle|appendix|otexpart|otexend|input|include|bibliography|bibliographystyle|printbibliography)$/
 
 /** Retire les espaces du début et de la fin. */
 function trim(content: Node[]): Node[] {
@@ -697,23 +711,20 @@ function imageWidth(options: string, picture: Picture): number {
 
 /** Lit un fichier `.tex`. Lève une `TexError` si LaTeX non plus ne pourrait pas le lire. */
 export function readTex(source: string, files: TexFiles): TexDocument {
-  // Un commentaire peut citer `\begin{document}`.
-  const begin = /^[^%\n]*?\\begin\{document\}/m.exec(source)
-  if (!begin) throw new TexError("Ce fichier n'est pas un document LaTeX complet : « \\begin{document} » manque.")
+  const body = bodyOf(source)
+  if (!body) throw new TexError("Ce fichier n'est pas un document LaTeX complet : « \\begin{document} » manque.")
   const native = readNative(source, files.pictures)
-  let bodyStart = begin.index + begin[0].length
+  let bodyStart = body.start
+  const bodyEnd = body.end
   if (native && source.startsWith(`\n${TITLE_COMMAND}\n`, bodyStart)) bodyStart += TITLE_COMMAND.length + 1
   else if (native) native.settings.titlePage = null
-  const ending = /^(?:[^%\\\n]|\\(?!end\{document\}).)*(?=\\end\{document\})/m.exec(source.slice(bodyStart))
-  const last = source.lastIndexOf('\\end{document}')
-  const bodyEnd = ending ? bodyStart + ending.index + ending[0].length : last > bodyStart ? last : source.length
   const items = tokenize(source, bodyStart, bodyEnd)
   const [, options = '', documentClass = ''] = /^[^%\n]*\\documentclass\s*(?:\[([^\]]*)\])?\s*\{([^{}]*)\}/m.exec(source) ?? []
   // Une classe inconnue a des chapitres si le document en contient.
   const hasChapters = /report|book|memoir/i.test(documentClass) || /^[^%\n]*\\chapter\b/m.test(source.slice(bodyStart, bodyEnd))
-  const preamble = source.slice(0, begin.index)
+  const preamble = source.slice(0, body.start - '\\begin{document}'.length)
   const setup = `${files.included ?? ''}\n${preamble}`
-  const latex = { definitions: readDefinitions(setup), pictures: files.pictures, isFrench: /^[^%\n]*(french|francais)/m.test(setup) }
+  const latex = { definitions: readDefinitions(setup), pictures: files.pictures, isFrench: /^[^%\n]*(french|francais)/m.test(setup), hasTitlePage: /report|book|scrreprt|scrbook/.test(documentClass) ? !/notitlepage|titlepage=false/.test(options) : /\btitlepage\b(?!=false)/.test(options) }
   const reader = new TexReader(source, files, hasChapters ? 0 : 1, items, !!native, latex)
   return {
     blocks: reader.blocks(items),
@@ -722,6 +733,7 @@ export function readTex(source: string, files: TexFiles): TexDocument {
     labels: reader.labels,
     latex,
     included: files.included,
+    parts: files.parts ?? [],
     ...(native && { native: { extra: native.extra } }),
     settings: {
       hasChapters,

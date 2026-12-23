@@ -1,3 +1,4 @@
+import { isFullPage } from './latex-preview'
 import type { Node } from 'prosemirror-model'
 
 /** Le numéro que LaTeX écrit sur une page, et celui de la dernière. */
@@ -35,7 +36,7 @@ export function pageNames(doc: Node, pageOf: (pos: number) => number, pages: num
     doc.descendants((node, pos) => {
       const latex = node.type.name === 'latex_block' ? node.textContent : node.type.name === 'latex_inline' ? (node.attrs.latex as string) : null
       if (latex === null) return node.type.name !== 'heading'
-      const isTitle = /^\s*\\begin\{titlepage\}/.test(latex)
+      const isTitle = isFullPage(node)
       if (isTitle || /\\(setcounter\s*\{page\}|pagenumbering|thispagestyle)/.test(latex)) {
         const page = pageOf(pos)
         if (isTitle) {

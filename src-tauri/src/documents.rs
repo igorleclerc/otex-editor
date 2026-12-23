@@ -41,6 +41,14 @@ pub struct NewImage {
     data: String,
 }
 
+/// Un chapitre gardé dans son propre fichier.
+#[derive(Deserialize)]
+pub struct NewPart {
+    /// À partir du dossier du document.
+    path: String,
+    contents: String,
+}
+
 /// Les sources du document, à écrire dans un fichier `.bib` à côté de lui.
 #[derive(Deserialize)]
 pub struct NewBibliography {
@@ -169,6 +177,7 @@ pub async fn save_document(
     chosen: State<'_, ChosenPaths>,
     path: PathBuf,
     contents: String,
+    parts: Vec<NewPart>,
     images: Vec<NewImage>,
     bibliography: Option<NewBibliography>,
     folder_of: Option<PathBuf>,
@@ -184,6 +193,7 @@ pub async fn save_document(
         write_bibliography(folder, &bibliography)?;
     }
     write_images(folder, &images)?;
+    write_parts(folder, &parts, &chosen)?;
     write_atomically(&path, contents.as_bytes()).map_err(describe)
 }
 
@@ -276,6 +286,20 @@ pub fn write_images(folder: &Path, images: &[NewImage]) -> Result<(), String> {
             .map_err(|_| "Une image du document est abîmée.")?;
         fs::create_dir_all(path.parent().expect("dossier des images")).map_err(describe)?;
         write_atomically(&path, &contents).map_err(describe)?;
+    }
+    Ok(())
+}
+
+/// Les chapitres avant le document qui les cite. Seuls ceux que l'application a lus peuvent changer.
+fn write_parts(folder: &Path, parts: &[NewPart], chosen: &ChosenPaths) -> Result<(), String> {
+    if parts
+        .iter()
+        .any(|part| !chosen.contains(&folder.join(&part.path)))
+    {
+        return Err("Un des fichiers du document n'a pas été ouvert dans l'application.".into());
+    }
+    for part in parts {
+        write_atomically(&folder.join(&part.path), part.contents.as_bytes()).map_err(describe)?;
     }
     Ok(())
 }

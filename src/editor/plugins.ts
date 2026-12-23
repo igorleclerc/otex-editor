@@ -96,8 +96,8 @@ const numbering: Plugin<DecorationSet> = new Plugin({
 /** Garde de quoi écrire après une image, un tableau, une équation ou la liste des références à la fin du document. */
 const lastParagraph = new Plugin({
   appendTransaction: (transactions, _, { doc, tr }) => {
-    const { figure, figure_row, table_figure, equation, bibliography, contents, latex_block, paragraph } = nodes
-    const isStuck = [figure, figure_row, table_figure, equation, bibliography, contents, latex_block].some((type) => type === doc.lastChild!.type)
+    const { figure, figure_row, table_figure, equation, bibliography, contents, latex_block, part_edge, paragraph } = nodes
+    const isStuck = [figure, figure_row, table_figure, equation, bibliography, contents, latex_block, part_edge].some((type) => type === doc.lastChild!.type)
     return isStuck && transactions.some((change) => change.docChanged) ? tr.insert(doc.content.size, paragraph.create()) : null
   },
 })

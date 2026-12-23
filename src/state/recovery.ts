@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core'
 import type { Node } from 'prosemirror-model'
+import { keepParts } from '../editor/parts'
 import type { Source } from '../editor/sources'
 import { writeTex, type TexFile } from '../editor/to-tex'
 
@@ -79,7 +80,7 @@ class Recovery {
         id: this.#id,
         name,
         origin: path,
-        contents: source,
+        contents: keepParts(source, tex.parts),
         images: missing,
         sources: tex.native ? doc.attrs.sources : null,
       }).then(

@@ -15,6 +15,7 @@ use crate::{bib_file, bibliography::Source, documents::ChosenPaths};
 const LARGEST_IMAGE: u64 = 40 << 20;
 /// Un préambule est toujours court.
 const LARGEST_LATEX: u64 = 1 << 20;
+const LARGEST_PART: u64 = 10 << 20;
 
 #[derive(Serialize)]
 pub struct TexFiles {
@@ -39,6 +40,35 @@ pub fn read_tex_files(
         bibliographies,
         &included,
     ))
+}
+
+/// Lit les chapitres que cite `path`, un document déjà choisi par l'utilisateur, et permet de les
+/// enregistrer. `None` pour ceux qu'il ne faut pas modifier : absents, hors du dossier du document
+/// ou pas en UTF-8.
+#[tauri::command(async)]
+pub fn read_tex_parts(
+    chosen: State<'_, ChosenPaths>,
+    path: PathBuf,
+    names: Vec<String>,
+) -> Result<Vec<Option<String>>, String> {
+    if !chosen.contains(&path) {
+        return Err("Ce fichier n'a pas été choisi dans l'application.".into());
+    }
+    let root = path.parent().unwrap_or(Path::new(""));
+    let read = |name: &String| {
+        let contents = read_part(root, name)?;
+        chosen.allow(&root.join(name));
+        Some(contents)
+    };
+    Ok(names.iter().map(read).collect())
+}
+
+fn read_part(root: &Path, name: &str) -> Option<String> {
+    let path = fs::canonicalize(root.join(name)).ok()?;
+    let is_ours = path.starts_with(fs::canonicalize(root).ok()?)
+        && path.extension().is_some_and(|extension| extension == "tex")
+        && fs::metadata(&path).is_ok_and(|data| data.len() <= LARGEST_PART);
+    is_ours.then(|| fs::read_to_string(&path).ok()).flatten()
 }
 
 /// Lit une image que cite `path`, un document déjà choisi par l'utilisateur. Ses octets passent
@@ -163,6 +193,18 @@ mod tests {
         );
         let found = names.map(|name| find_image(root, name, &["img/".into()]).is_some());
         assert_eq!(found, [true, true, true, false, false]);
+        fs::create_dir(root.join("these")).unwrap();
+        fs::write(root.join("these/un.tex"), "Un").unwrap();
+        fs::write(root.join("these/latin.tex"), b"\xe9").unwrap();
+        let parts = [
+            "un.tex",
+            "latin.tex",
+            "../reglages.tex",
+            "../secret.txt",
+            "deux.tex",
+        ];
+        let parts = parts.map(|name| read_part(&root.join("these"), name));
+        assert_eq!(parts, [Some("Un".to_string()), None, None, None, None]);
         assert_eq!(files.sources.len(), 2);
         assert!(files.included.contains("\\atlas") && !files.included.contains("secret"));
     }

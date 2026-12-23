@@ -9,7 +9,8 @@ it("emploie tout le schéma, pour que l'application livre tous les fichiers LaTe
       used.add(node.type.name)
       for (const mark of node.marks) used.add(mark.type.name)
     })
-    const all = [...Object.keys(schema.nodes), ...Object.keys(schema.marks)].filter((name) => name !== 'doc')
+    // Le bord d'un fichier n'écrit rien dans le PDF.
+    const all = [...Object.keys(schema.nodes).filter((name) => name !== 'part_edge'), ...Object.keys(schema.marks)].filter((name) => name !== 'doc')
     expect([...used].sort()).toEqual(all.sort())
   }
 })

@@ -684,6 +684,25 @@
     &.measuring .page-spacer {
       display: none;
     }
+    .part-edge {
+      position: relative;
+      height: 0;
+      user-select: none;
+    }
+    .part-edge span {
+      position: absolute;
+      top: 2px;
+      left: calc(100% + 12px);
+      max-width: calc(var(--page-right) - 20px);
+      overflow: hidden;
+      color: #8a8a8a;
+      font: 400 10px/14px var(--sans);
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .part-edge:first-child + * {
+      margin-top: 0 !important;
+    }
     .page-break {
       height: 16px;
       margin: 0 0 12px;
