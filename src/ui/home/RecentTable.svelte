@@ -17,7 +17,14 @@
     </thead>
     <tbody>
       {#each documents as document (document.path)}
-        <tr class={{ missing: document.modified === null }}>
+        <!-- Toute la ligne ouvre le document. Au clavier, le bouton du nom suffit. -->
+        <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
+        <tr
+          class={{ missing: document.modified === null }}
+          onclick={(event) => {
+            if (!(event.target as Element).closest('button')) void session.openRecent(document.path)
+          }}
+        >
           <td>
             <button type="button" class="open" title={document.path} onclick={() => session.openRecent(document.path)}>
               <FileText size={14} strokeWidth={1.5} aria-hidden="true" />
