@@ -8,6 +8,7 @@ mod lookup;
 mod mac_menu;
 mod pdf;
 mod recent;
+mod recovery;
 mod startup;
 mod tex_files;
 mod update;
@@ -33,6 +34,7 @@ pub fn run() {
         .manage(documents::ChosenPaths::default())
         .manage(documents::RequestedPath::default())
         .manage(recent::Recent::default())
+        .manage(recovery::Recoveries::default())
         .manage(startup::Startup::default())
         .manage(update::Skip::default())
         .setup(|app| {
@@ -63,6 +65,10 @@ pub fn run() {
             recent::note_recent,
             recent::forget_recent,
             recent::open_recent,
+            recovery::keep_recovery,
+            recovery::list_recoveries,
+            recovery::open_recovery,
+            recovery::drop_recovery,
             pdf::compile_pdf,
             pdf::draw_latex,
             pdf::cancel_pdf,

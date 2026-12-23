@@ -12,9 +12,11 @@ import { measureLayout, withKnownLayout } from './page-layout'
 import { messageOf } from './error'
 import { bibliographyName, suggestName } from './file-name'
 import { recent } from './recent.svelte'
+import { recovery } from './recovery'
 import { openTex } from './tex'
 import { isTrusted, trust } from './trust'
 import { ui, type HomeView } from './ui.svelte'
+import { dayAndTime } from '../ui/home/dates'
 
 /** Laisse à l'écran le temps de montrer ce qui vient de changer. Une fenêtre cachée ne se dessine pas. */
 const painted = () =>
@@ -80,6 +82,7 @@ class DocumentSession {
       this.path = target
       // Le texte a pu changer pendant l'écriture : seul ce qui a été écrit est enregistré.
       editor.markSaved(doc)
+      if (!editor.modified) void recovery.clear()
       void recent.note(target, doc.attrs.template)
       return true
     } catch (error) {
@@ -101,13 +104,16 @@ class DocumentSession {
       ],
       cancel: 'cancel',
     })
-    return answer === 'save' ? this.#save(this.path) : answer === 'discard'
+    if (answer === 'save') return this.#save(this.path)
+    if (answer === 'discard') await recovery.clear()
+    return answer === 'discard'
   }
 
   #show(doc: Node, path: string | null, tex: TexFile = newTexFile(doc), drawings?: ReadonlyMap<string, DrawingResult>) {
     editor.load(doc, !tex.native, tex.latex, drawings)
     this.tex = tex
     this.path = path
+    recovery.start()
     this.isActive = true
     ui.closePreview()
     ui.homeOpen = false
@@ -172,6 +178,51 @@ class DocumentSession {
           cancel: 'close',
         })
         if (answer === 'forget') await recent.forget(path)
+      }
+    })
+
+  /** Garde une copie de secours tant que le document n'est pas enregistré. */
+  protect() {
+    const { document: doc, modified } = editor
+    if (!isTauri() || !this.isActive || !this.tex) return
+    if (modified) recovery.schedule(doc, this.tex, this.path, this.name)
+    else void recovery.clear()
+  }
+
+  /** Propose de reprendre un document perdu quand l'application s'est arrêtée brutalement. */
+  offerRecovery = () =>
+    this.#exclusive(async () => {
+      for (const { id, name, saved } of await recovery.list()) {
+        const answer = await dialog.ask({
+          title: 'Reprendre le document non enregistré ?',
+          message: `OTex s'est arrêté avant l'enregistrement de « ${name} ». Une copie de secours a été gardée ${dayAndTime(saved).toLowerCase()}.`,
+          actions: [
+            { id: 'later', label: 'Plus tard' },
+            { id: 'drop', label: 'Supprimer la copie' },
+            { id: 'open', label: 'Reprendre' },
+          ],
+          cancel: 'later',
+        })
+        if (answer === 'later') return
+        if (answer === 'drop') {
+          await recovery.drop(id)
+          continue
+        }
+        if (!(await this.#canLeave())) return
+        try {
+          await this.#whileOpening(name, async () => {
+            const { path, has_file, contents, sources } = await recovery.open(id)
+            const { doc: read, tex } = await openTex(path, contents, sources)
+            const doc = await withKnownLayout(read, tex)
+            this.#show(doc, has_file ? path : null, tex, await knownDrawings(doc, tex))
+            recovery.start(id)
+            editor.markUnsaved()
+            void measureLayout(tex, this.path)
+          })
+        } catch (error) {
+          await dialog.notify("Le document n'a pas été repris", messageOf(error))
+        }
+        return
       }
     })
 

@@ -234,6 +234,11 @@ class Editor {
     this.#view?.updateState(this.#state)
   }
 
+  /** Un document repris après un plantage n'est enregistré nulle part. */
+  markUnsaved() {
+    this.#saved = schema.nodes.doc.create(null, schema.nodes.page_break.create())
+  }
+
   markSaved(doc: Node) {
     // La mise en page a pu être mesurée pendant l'écriture.
     const { layout } = this.#state.doc.attrs

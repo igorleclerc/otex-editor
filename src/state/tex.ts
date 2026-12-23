@@ -12,8 +12,8 @@ interface TexFiles {
   included: string
 }
 
-/** Lit un fichier `.tex`, avec ses images et ses sources. */
-export async function openTex(path: string, source: string): Promise<{ doc: Node; tex: TexFile }> {
+/** Lit un fichier `.tex`, avec ses images et ses sources. Une copie de secours connaît déjà les siennes. */
+export async function openTex(path: string, source: string, sources?: Source[] | null): Promise<{ doc: Node; tex: TexFile }> {
   const files = await invoke<TexFiles>('read_tex_files', {
     path,
     bibliographies: bibliographyFiles(source),
@@ -34,7 +34,7 @@ export async function openTex(path: string, source: string): Promise<{ doc: Node
       }
     }),
   )
-  const tex = readTex(source, { pictures, sources: files.sources, included: files.included })
+  const tex = readTex(source, { pictures, sources: sources ?? files.sources, included: files.included })
   const blocks = tex.blocks.map(({ node }) => node)
   // Il faut pouvoir écrire après une image ou un bloc de code.
   if (!blocks.length || !blocks.at(-1)!.isTextblock || blocks.at(-1)!.type === schema.nodes.latex_block) blocks.push(schema.nodes.paragraph.create())

@@ -50,7 +50,7 @@ pub struct NewBibliography {
 pub struct ChosenPaths(Mutex<HashSet<PathBuf>>);
 
 impl ChosenPaths {
-    fn allow(&self, path: &Path) {
+    pub fn allow(&self, path: &Path) {
         self.0.lock().unwrap().insert(path.to_owned());
     }
 
@@ -259,7 +259,7 @@ pub fn write_atomically(path: &Path, contents: &[u8]) -> io::Result<()> {
 }
 
 /// Écrit les images avant le document qui les cite. Leur nom vient de leur contenu.
-fn write_images(folder: &Path, images: &[NewImage]) -> Result<(), String> {
+pub fn write_images(folder: &Path, images: &[NewImage]) -> Result<(), String> {
     for image in images {
         if !is_new_image(&image.path) {
             return Err("Le nom d'une image est incorrect.".into());
@@ -314,7 +314,7 @@ pub fn is_new_image(path: &str) -> bool {
         })
 }
 
-fn to_text(path: &Path) -> Result<String, String> {
+pub fn to_text(path: &Path) -> Result<String, String> {
     path.to_str()
         .map(str::to_owned)
         .ok_or_else(|| "Le nom de ce fichier contient des caractères illisibles.".into())

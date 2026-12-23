@@ -43,7 +43,7 @@ pub struct Shown {
     modified: Option<u64>,
 }
 
-fn milliseconds(time: SystemTime) -> u64 {
+pub fn milliseconds(time: SystemTime) -> u64 {
     time.duration_since(UNIX_EPOCH)
         .map_or(0, |elapsed| elapsed.as_millis() as u64)
 }
