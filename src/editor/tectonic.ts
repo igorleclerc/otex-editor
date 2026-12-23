@@ -46,3 +46,15 @@ export const bibliographyFiles = (source: string): string[] => [
     ),
   ),
 ]
+
+/** Les fichiers que le préambule inclut, et les paquets que l'auteur a pu écrire lui-même. */
+export const includedFiles = (source: string): string[] => {
+  const preamble = source.split('\\begin{document}')[0]
+  const names = (pattern: RegExp, extension: string) =>
+    [...preamble.matchAll(pattern)].flatMap(([, list]) => list.split(',').map((name) => name.trim()).filter(Boolean).map((name) => (name.endsWith(extension) ? name : name + extension)))
+  return [
+    ...names(/^[^%\n]*\\documentclass\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/gm, '.cls'),
+    ...names(/^[^%\n]*\\usepackage\s*(?:\[[^\]]*\])?\s*\{([^{}]*)\}/gm, '.sty'),
+    ...names(/^[^%\n]*\\input\s*\{([^{}]*)\}/gm, '.tex'),
+  ]
+}

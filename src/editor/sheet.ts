@@ -1,5 +1,6 @@
-/** Pixels par millimètre à 100 % : une feuille A4 fait 744 pixels de large. */
-const PX_PER_MM = 3.543
+import { above, layoutOf, type PageLayout } from './page-layout'
+import { PX_PER_MM } from './typography'
+
 
 export const FORMATS = {
   a4: { label: 'A4', width: 210, height: 297 },
@@ -39,9 +40,16 @@ export interface Sheet {
   width: number
   height: number
   margin: number
+  /** Les quatre marges. Seul un fichier `.tex` écrit ailleurs peut en avoir de différentes. */
+  top: number
+  right: number
+  bottom: number
+  left: number
   /** Dimensions de la zone de texte. */
   textWidth: number
   textHeight: number
+  /** Hauteur que les lignes peuvent remplir : la dernière peut dépasser un peu de la zone de texte, comme dans LaTeX. */
+  room: number
   /** Les mêmes mesures en millimètres, pour LaTeX. */
   mm: { width: number; height: number; margin: number }
 }
@@ -61,19 +69,45 @@ function measure({ format, margins, orientation }: SheetSettings): Sheet {
     width,
     height,
     margin,
+    top: margin,
+    right: margin,
+    bottom: margin,
+    left: margin,
     textWidth: width - 2 * margin,
     textHeight: height - 2 * margin,
+    room: height - 2 * margin,
     mm: { width: wide, height: high, margin: side },
   }
 }
 
-const known = new WeakMap<SheetSettings, Sheet>()
+/** La feuille d'un fichier `.tex` : la première ligne d'écriture tombe à la même hauteur que dans le PDF. */
+function measureLayout({ width, height, left, firstLine, textWidth, textHeight, topSkip, text, face }: PageLayout): Sheet {
+  const top = firstLine - above(text, face)
+  const room = textHeight - topSkip + text.line
+  const mm = (pixels: number) => pixels / PX_PER_MM
+  return {
+    width,
+    height,
+    margin: left,
+    top,
+    right: width - left - textWidth,
+    bottom: height - top - room,
+    left,
+    textWidth,
+    textHeight,
+    room,
+    mm: { width: mm(width), height: mm(height), margin: mm(left) },
+  }
+}
+
+const known = new WeakMap<SheetSettings | PageLayout, Sheet>()
 
 /** La feuille d'un document, d'après ses attributs. */
 export function sheetOf(attrs: { [name: string]: unknown }): Sheet {
+  const layout = layoutOf(attrs)
   const settings = (attrs.sheet as SheetSettings | undefined) ?? DEFAULT_SHEET
-  let sheet = known.get(settings)
-  if (!sheet) known.set(settings, (sheet = measure(settings)))
+  let sheet = known.get(layout ?? settings)
+  if (!sheet) known.set(layout ?? settings, (sheet = layout ? measureLayout(layout) : measure(settings)))
   return sheet
 }
 

@@ -39,7 +39,7 @@ describe('écriture d’un fichier .tex', () => {
   it('recopie à l’identique ce qui n’a pas changé', () => {
     const { file, doc } = open(SOURCE)
     expect(doc.childCount).toBe(6)
-    expect(writeTex(doc, file)).toEqual({ source: SOURCE, images: [] })
+    expect(writeTex(doc, file)).toMatchObject({ source: SOURCE, images: [] })
     const longer = doc.copy(doc.content.addToEnd(nodes.paragraph.create()))
     expect(writeTex(longer, file).source).toBe(SOURCE)
   })

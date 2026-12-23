@@ -1,6 +1,6 @@
 import type { Node } from 'prosemirror-model'
 import type { Decoration, NodeView, NodeViewConstructor } from 'prosemirror-view'
-import { createSpacer } from './pagination'
+import { createSpacer } from './page-spacer'
 import { labelWidth, MISSING, NO_REFERENCES, URL_BREAKS, type References, type ReferenceSpec, type Span } from './references'
 
 export function spanElements(spans: Span[]): HTMLElement[] {

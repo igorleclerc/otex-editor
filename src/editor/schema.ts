@@ -219,6 +219,13 @@ const nodes = {
       sheet: { default: DEFAULT_SHEET, validate: checkSheet },
       /** L'en-tête et le pied de page, sauf sur la page de garde. */
       bands: { default: DEFAULT_BANDS, validate: checkBands },
+      /** La mise en page d'un fichier `.tex` écrit ailleurs, d'après ses propres réglages. Elle ne s'enregistre pas. */
+      layout: {
+        default: null,
+        validate: (value: unknown) => {
+          if (value !== null && typeof value !== 'object') throw new RangeError('Mise en page incorrecte')
+        },
+      },
       /** La page de garde, avant le texte. Elle se modifie dans son assistant. */
       titlePage: { default: null, validate: checkTitlePage },
     },
@@ -305,7 +312,12 @@ const nodes = {
     inline: true,
     group: 'inline',
     atom: true,
-    attrs: { latex: { validate: 'string' } },
+    attrs: {
+      latex: { validate: 'string' },
+      /** Ce qui s'en lit, pour le plan du document. */
+      text: { default: '', validate: 'string' },
+    },
+    leafText: (node) => node.attrs.text,
     parseDOM: [{ tag: 'code[data-latex-code]', getAttrs: (dom) => ({ latex: dom.textContent ?? '' }) }],
     toDOM: ({ attrs: { latex } }): DOMOutputSpec => ['code', { 'data-latex-code': '' }, latex],
   },
@@ -361,6 +373,8 @@ const nodes = {
       kind: { validate: checkListKind },
       /** Dernier niveau de titre montré par une table des matières. */
       depth: { default: 3, validate: checkDepth },
+      /** Le titre que LaTeX écrit de lui-même dans un fichier `.tex`. Sinon, c'est un titre ordinaire. */
+      title: { default: '', validate: 'string' },
     },
     parseDOM: [{ tag: 'div[data-contents]', getAttrs: parseContents }],
     toDOM: ({ attrs: { kind, depth } }): DOMOutputSpec => ['div', { 'data-contents': kind, 'data-depth': depth }],

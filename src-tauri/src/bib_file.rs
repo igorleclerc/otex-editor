@@ -1,10 +1,10 @@
-//! Lecture des fichiers `.bib`, qu'exportent Zotero et les autres gestionnaires de sources.
+//! Lecture et écriture des fichiers `.bib`, qu'exportent Zotero et les autres gestionnaires de sources.
 
 use std::fs;
 
 use biblatex::{
     Bibliography, ChunksExt, Date, DateValue, Entry, EntryType, ParseError, ParseErrorKind,
-    PermissiveType, Person,
+    PermissiveType, Person, RawBibliography,
 };
 use tauri::WebviewWindow;
 use tauri_plugin_dialog::DialogExt;
@@ -38,7 +38,218 @@ pub fn decode(contents: Vec<u8>) -> String {
 
 pub fn read(contents: &str) -> Result<Vec<Source>, String> {
     let bibliography = Bibliography::parse(contents).map_err(|error| describe(&error, contents))?;
-    Ok(bibliography.iter().filter_map(to_source).collect())
+    let mut sources: Vec<Source> = bibliography.iter().filter_map(to_source).collect();
+    for exact in described(contents) {
+        if let Some(source) = sources.iter_mut().find(|source| source.key == exact.key) {
+            *source = exact;
+        }
+    }
+    Ok(sources)
+}
+
+/// Comme `read`, mais une source mal écrite n'emporte pas les autres : LaTeX aussi les lirait.
+pub fn read_leniently(contents: &str) -> Vec<Source> {
+    if let Ok(sources) = read(contents) {
+        return sources;
+    }
+    let entries = entries(contents);
+    let strings: String = entries
+        .iter()
+        .filter(|entry| kind_of(entry) == "string" && Bibliography::parse(entry).is_ok())
+        .map(|entry| format!("{entry}\n"))
+        .collect();
+    let mut sources: Vec<Source> = Vec::new();
+    for entry in entries {
+        if matches!(kind_of(entry).as_str(), "string" | "comment" | "preamble") {
+            continue;
+        }
+        let entry = format!("{strings}{entry}");
+        let found = read(&entry).unwrap_or_else(|_| read_field_by_field(&entry));
+        for source in found {
+            // Pour une clé en double, LaTeX garde la première.
+            if sources.iter().all(|known| known.key != source.key) {
+                sources.push(source);
+            }
+        }
+    }
+    sources
+}
+
+fn kind_of(entry: &str) -> String {
+    entry[1..]
+        .chars()
+        .take_while(char::is_ascii_alphabetic)
+        .collect::<String>()
+        .to_lowercase()
+}
+
+/// Découpe le fichier à chaque « @type{ » qui commence une ligne.
+fn entries(contents: &str) -> Vec<&str> {
+    let mut starts: Vec<usize> = Vec::new();
+    let mut position = 0;
+    for line in contents.split_inclusive('\n') {
+        let text = line.trim_start();
+        let is_start = text.strip_prefix('@').is_some_and(|rest| {
+            let after = rest.trim_start_matches(|c: char| c.is_ascii_alphabetic());
+            after.len() < rest.len() && after.trim_start().starts_with(['{', '('])
+        });
+        if is_start {
+            starts.push(position + line.len() - text.len());
+        }
+        position += line.len();
+    }
+    let ends = starts.iter().skip(1).copied().chain([contents.len()]);
+    starts
+        .iter()
+        .zip(ends)
+        .map(|(start, end)| contents[*start..end].trim_end())
+        .collect()
+}
+
+/// Une source dont un champ est illisible, sans ce champ.
+fn read_field_by_field(entry: &str) -> Vec<Source> {
+    let Ok(raw) = RawBibliography::parse(entry) else {
+        return Vec::new();
+    };
+    let mut kept = raw.clone();
+    for entry in &mut kept.entries {
+        let whole = entry.v.fields.clone();
+        entry.v.fields.retain(|field| {
+            let mut alone = raw.clone();
+            alone.entries.truncate(1);
+            alone.entries[0].v.fields = whole
+                .iter()
+                .filter(|other| other.key.span == field.key.span)
+                .cloned()
+                .collect();
+            Bibliography::from_raw(alone).is_ok()
+        });
+    }
+    Bibliography::from_raw(kept)
+        .map(|bibliography| bibliography.iter().filter_map(to_source).collect())
+        .unwrap_or_default()
+}
+
+/// En tête des fichiers écrits par OTex.
+const HEADER: &str = "% Sources gérées par OTex Editor : modifiez-les dans l'application.\n";
+/// Précède une source que ses champs BibTeX ne suffisent pas à décrire.
+const EXACT: &str = "\n% otex:";
+
+pub fn is_ours(contents: &str) -> bool {
+    contents.starts_with(HEADER.trim_end())
+}
+
+/// Écrit un fichier que `read` relit à l'identique, et que comprennent les autres logiciels.
+pub fn write(sources: &[Source]) -> String {
+    let mut result = String::from(HEADER);
+    for source in sources {
+        let entry = to_entry(source);
+        let is_kept = read(&entry).is_ok_and(|read| read.first() == Some(source));
+        if !is_kept {
+            // Un « @ » ferait croire au début d'une autre source.
+            let json = serde_json::to_string(source)
+                .unwrap_or_default()
+                .replace('@', "\\u0040");
+            result += &format!("{EXACT}{:016x} {json}", fingerprint(&entry));
+        }
+        result.push('\n');
+        result += &entry;
+    }
+    result
+}
+
+/// Les sources décrites exactement, si personne n'a modifié leur entrée depuis.
+fn described(contents: &str) -> Vec<Source> {
+    contents
+        .split_once(EXACT)
+        .map(|(_, rest)| rest.split(EXACT))
+        .into_iter()
+        .flatten()
+        .filter_map(|part| {
+            let (line, rest) = part.split_once('\n')?;
+            let (print, json) = line.split_once(' ')?;
+            let entry = &rest[..rest.find("\n}\n")? + 3];
+            (print == format!("{:016x}", fingerprint(entry)))
+                .then(|| serde_json::from_str(json).ok())
+                .flatten()
+        })
+        .collect()
+}
+
+fn fingerprint(text: &str) -> u64 {
+    text.bytes().fold(0xcbf2_9ce4_8422_2325, |hash, byte| {
+        (hash ^ u64::from(byte)).wrapping_mul(0x100_0000_01b3)
+    })
+}
+
+fn to_entry(source: &Source) -> String {
+    let fields = &source.fields;
+    let (kind, container, publisher) = match source.kind {
+        SourceType::Book => ("book", "", "publisher"),
+        SourceType::Chapter => ("incollection", "booktitle", "publisher"),
+        SourceType::Article => ("article", "journaltitle", "publisher"),
+        SourceType::Conference => ("inproceedings", "booktitle", "publisher"),
+        SourceType::Thesis => ("thesis", "", "institution"),
+        SourceType::Report => ("report", "", "institution"),
+        SourceType::Web => ("online", "organization", "publisher"),
+    };
+    let values = [
+        ("author", persons(&fields.author)),
+        ("title", escape(&fields.title)),
+        ("date", escape(&fields.date)),
+        (publisher, escape(&fields.publisher)),
+        ("location", escape(&fields.place)),
+        ("edition", escape(&fields.edition)),
+        (container, escape(&fields.container)),
+        ("editor", persons(&fields.editor)),
+        ("volume", escape(&fields.volume)),
+        ("number", escape(&fields.number)),
+        ("pages", escape(&fields.pages).replace('-', "--")),
+        ("type", escape(&fields.genre)),
+        ("url", verbatim(&fields.url)),
+        ("urldate", escape(&fields.accessed)),
+        ("doi", verbatim(&fields.doi)),
+        ("isbn", escape(&fields.isbn)),
+    ];
+    let mut entry = format!("@{kind}{{{},\n", source.key);
+    for (name, value) in values {
+        if !name.is_empty() && !value.is_empty() {
+            entry += &format!("  {name} = {{{value}}},\n");
+        }
+    }
+    entry + "}\n"
+}
+
+/// Des accolades qui ne se répondent pas rendraient tout le fichier illisible.
+fn verbatim(text: &str) -> String {
+    clean(&text.replace(['{', '}', '\\'], " "))
+}
+
+fn escape(text: &str) -> String {
+    let mut result = String::new();
+    for character in verbatim(text).chars() {
+        if "&%#_$".contains(character) {
+            result.push('\\');
+        }
+        result.push(character);
+    }
+    result
+}
+
+/// Un nom sans prénom est celui d'une organisation : les accolades le gardent entier.
+fn persons(text: &str) -> String {
+    let names = text
+        .lines()
+        .map(escape)
+        .filter(|name| !name.is_empty())
+        .map(|name| {
+            if name.contains(',') {
+                name
+            } else {
+                format!("{{{name}}}")
+            }
+        });
+    names.collect::<Vec<_>>().join(" and ")
 }
 
 fn describe(error: &ParseError, contents: &str) -> String {
@@ -206,6 +417,31 @@ mod tests {
     use super::*;
 
     #[test]
+    fn relit_ce_qu_il_ecrit() {
+        let sources: Vec<Source> = serde_json::from_value(serde_json::json!([
+            { "key": "a", "type": "article", "author": "Dupont, Éloïse\nMinistère de la Culture", "title": "Écrire & vivre à 50 %",
+              "date": "2020-05-12", "container": "Revue_1", "volume": "12", "number": "3", "pages": "10-25", "doi": "10.1/a_b",
+              "url": "https://a.fr/b_c?d=1&e=2#f", "accessed": "2026-12-22" },
+            { "key": "b", "type": "chapter", "author": "Zola, Émile", "title": "Un", "container": "Livre", "editor": "Sand, George", "place": "Paris" },
+            { "key": "c", "type": "thesis", "title": "Thèse", "publisher": "Sorbonne", "genre": "Thèse de doctorat", "date": "1999" },
+            { "key": "d", "type": "web", "title": "Page", "container": "Le Monde", "url": "https://a.fr" },
+            // Rien ici ne correspond à un champ BibTeX.
+            { "key": "e", "type": "book", "author": "a@b.fr", "title": "Des { accolades \\ et % otex:", "date": "vers 1900", "url": "sans adresse" },
+            { "key": "f", "type": "report", "title": "", "number": "R{1" },
+        ]))
+        .unwrap();
+        let written = write(&sources);
+        assert!(is_ours(&written));
+        assert_eq!(read(&written).unwrap(), sources, "{written}");
+        assert_eq!(written.matches(EXACT).count(), 2, "{written}");
+        // Une source modifiée à la main l'emporte sur sa description.
+        let changed = written
+            .replace("vers 1900", "1900")
+            .replace("title = {Des", "title = {Les");
+        assert!(read(&changed).unwrap()[4].fields.title.starts_with("Les"));
+    }
+
+    #[test]
     fn reads_zotero_exports() {
         let sources = read(
             r#"
@@ -277,5 +513,22 @@ mod tests {
     fn reads_old_encodings() {
         assert_eq!(decode(b"\xc9mile".to_vec()), "Émile");
         assert_eq!(decode("\u{feff}Émile".into()), "Émile");
+    }
+
+    #[test]
+    fn une_source_mal_ecrite_n_emporte_pas_les_autres() {
+        let contents = "@string{ed = {Dunod}}
+@book{a, title={Un}, publisher=ed}
+@book{b, title={Deux}, note={12 M$}, publisher=inconnu}
+@book{a, title={Double}}
+@book{c, title={Trois
+@online{d, title={Quatre}, date={2026-01}}
+";
+        assert!(read(contents).is_err());
+        let sources = read_leniently(contents);
+        let keys: Vec<_> = sources.iter().map(|source| source.key.as_str()).collect();
+        assert_eq!(keys, ["a", "b", "d"]);
+        assert_eq!(sources[0].fields.publisher, "Dunod");
+        assert_eq!(sources[1].fields.title, "Deux");
     }
 }

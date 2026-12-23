@@ -1,11 +1,18 @@
 import type { Mark, Node, Schema } from 'prosemirror-model'
 import { naturalWidth, type Picture } from './image'
 import { mathError } from './math'
+import { readLayout, type PageLayout } from './page-layout'
 import { schema, type SideAlign } from './schema'
 import { DEFAULT_SHEET, sheetOf } from './sheet'
 import type { CitationStyle, Source } from './sources'
+import { fontCommand } from './latex'
+import { ACCENTS, CHARACTERS, LIGATURES } from './latex-characters'
+import { readDefinitions, type Definitions } from './latex-macros'
+import { inlineText } from './latex-paint'
+import { readDescribed, readNative, TITLE_COMMAND, type Native } from './native'
 import { labelId } from './targets'
 import { TexError, tokenize, type TexNode } from './tex-tokens'
+import { FONTS, type FontId } from './typography'
 import { isSafeUrl } from './url'
 
 const { nodes, marks } = schema
@@ -25,13 +32,27 @@ export interface TexDocument {
   /** Le nom que le fichier donne à chaque cible, d'après le nôtre. */
   labels: Map<string, string>
   /** Les réglages du fichier que la page peut suivre. */
-  settings: { hasChapters: boolean; fontSize: number; lineSpacing: number; citationStyle: CitationStyle; sources: Source[] }
+  settings: { hasChapters: boolean; fontSize: number; lineSpacing: number; citationStyle: CitationStyle; sources: Source[]; layout: PageLayout | null }
+  latex: LatexSettings
+  /** Les fichiers que le préambule inclut, à la suite. */
+  included?: string
+  /** Présent si OTex a créé le fichier : il peut alors en changer tous les réglages. */
+  native?: Native
+}
+
+/** Ce qu'il faut savoir du fichier pour montrer les passages laissés en LaTeX. */
+export interface LatexSettings {
+  definitions: Definitions
+  pictures: ReadonlyMap<string, Picture>
+  isFrench: boolean
 }
 
 export interface TexFiles {
   /** Les images, d'après le chemin écrit dans le fichier. */
   pictures: ReadonlyMap<string, Picture>
   sources: Source[]
+  /** Les fichiers que le préambule inclut, à la suite. */
+  included?: string
 }
 
 /** Levée quand un passage n'a pas d'équivalent : il reste en LaTeX. */
@@ -63,63 +84,9 @@ const SWITCHES: Record<string, () => Mark> = {
   scshape: MARKS.textsc,
 }
 
-const CHARACTERS: Record<string, string> = {
-  ...Object.fromEntries([...'%&_#${}'].map((character) => [character, character])),
-  textbackslash: '\\',
-  textasciitilde: '~',
-  textasciicircum: '^',
-  textquotedbl: '"',
-  ldots: '…',
-  dots: '…',
-  textellipsis: '…',
-  og: '«\u00a0',
-  fg: '\u00a0»',
-  oe: 'œ',
-  OE: 'Œ',
-  ae: 'æ',
-  AE: 'Æ',
-  ss: 'ß',
-  o: 'ø',
-  O: 'Ø',
-  aa: 'å',
-  AA: 'Å',
-  euro: '€',
-  texteuro: '€',
-  textendash: '–',
-  textemdash: '—',
-  textregistered: '®',
-  copyright: '©',
-  textcopyright: '©',
-  textdegree: '°',
-  ',': '\u202f',
-  ' ': ' ',
-  '\n': ' ',
-  '-': '\u00ad',
-  i: 'ı',
-}
-const ACCENTS: Record<string, string> = {
-  '`': '\u0300',
-  "'": '\u0301',
-  '^': '\u0302',
-  '~': '\u0303',
-  '"': '\u0308',
-  '=': '\u0304',
-  '.': '\u0307',
-  c: '\u0327',
-  v: '\u030c',
-  u: '\u0306',
-  H: '\u030b',
-  r: '\u030a',
-  k: '\u0328',
-}
-const LIGATURES: [RegExp, string][] = [
-  [/---/g, '—'],
-  [/--/g, '–'],
-  [/``/g, '“'],
-  [/''/g, '”'],
-  [/`/g, '‘'],
-  [/'/g, '’'],
-]
+/** « {\\fontsize{14}{16.8}\\selectfont texte} » ou « {\\otextexgyreheros texte} ». */
+const FONT_GROUP = /^\{\\(?:fontsize\{([\d.]{1,5})\}\{[\d.]+\}\\(selectfont)|(otex[a-z]+)) /
+const FONT_COMMANDS = new Map((Object.keys(FONTS) as FontId[]).map((font) => [fontCommand(font).slice(1), font]))
 
 const CITATIONS = /^(cite|citep|parencite|autocite|citet|textcite)$/
 const REFERENCES: Record<string, 'label' | 'number' | 'page'> = {
@@ -196,10 +163,30 @@ class TexReader {
     if (this.#firstLevel) return isFrench ? 'Références' : 'References'
     return isFrench ? 'Bibliographie' : 'Bibliography'
   }
+  /** OTex écrit ce titre à part dans ses propres fichiers. */
+  #contentsTitle(kind: 'headings' | 'figures' | 'tables'): string {
+    if (this.#isNative) return ''
+    const [command, french, english] = {
+      headings: ['contentsname', 'Table des matières', 'Contents'],
+      figures: ['listfigurename', 'Table des figures', 'List of Figures'],
+      tables: ['listtablename', 'Liste des tableaux', 'List of Tables'],
+    }[kind]
+    const chosen = new RegExp(`\\\\${command}\\}?\\s*\\{([^{}\\\\]+)\\}`).exec(this.#source)?.[1]
+    return chosen ?? (/^[^%\n]*(french|francais)/m.test(this.#source) ? french : english)
+  }
   readonly #ids = new Map<string, string>()
 
-  constructor(source: string, files: TexFiles, firstLevel: number, items: TexNode[]) {
+  readonly #isNative: boolean
+  readonly #ligatures: typeof LIGATURES
+
+  readonly #latex: LatexSettings
+
+  constructor(source: string, files: TexFiles, firstLevel: number, items: TexNode[], isNative: boolean, latex: LatexSettings) {
+    this.#latex = latex
+    // OTex écrit les apostrophes courbes telles quelles : une droite l'est restée exprès.
+    this.#ligatures = isNative ? LIGATURES.slice(0, -2) : LIGATURES
     this.#source = source
+    this.#isNative = isNative
     this.#files = files
     this.#firstLevel = firstLevel
     this.#findLabels(items)
@@ -247,7 +234,8 @@ class TexReader {
   }
 
   #raw(start: number, end: number): Node {
-    return nodes.latex_inline.create({ latex: this.#source.slice(start, end) })
+    const latex = this.#source.slice(start, end)
+    return nodes.latex_inline.create({ latex, text: inlineText(latex, this.#latex) })
   }
 
   /** Le contenu d'un paragraphe, d'un titre, d'une légende ou d'une cellule. */
@@ -268,7 +256,7 @@ class TexReader {
             break
           case 'text':
             if (/^[&#^_]$/.test(item.value)) unsupported()
-            write(item.value === '~' ? '\u00a0' : LIGATURES.reduce((text, [from, to]) => text.replace(from, to), item.value))
+            write(item.value === '~' ? '\u00a0' : this.#ligatures.reduce((text, [from, to]) => text.replace(from, to), item.value))
             break
           case 'comment':
             // Un « % » seul ne sert qu'à avaler la fin de la ligne.
@@ -280,13 +268,22 @@ class TexReader {
             result.push(nodes.inline_equation.create({ latex }, null, current))
             break
           }
-          case 'group':
+          case 'group': {
+            const [, size, select, font] = FONT_GROUP.exec(this.#source.slice(item.start, item.start + 60)) ?? []
+            if (Number(size) > 0 || FONT_COMMANDS.has(font)) {
+              const mark = font ? marks.font_family.create({ font: FONT_COMMANDS.get(font)! }) : marks.font_size.create({ size: Number(size) })
+              const command = item.children.findIndex((child) => child.type === 'command' && child.name === (select ?? font))
+              const rest = item.children.slice(command + 1)
+              result.push(...this.inline(rest[0]?.type === 'space' ? rest.slice(1) : rest, mark.addToSet(current), allowNotes))
+              break
+            }
             // Une commande inconnue pourrait changer tout le reste du groupe : il reste entier.
             for (const child of item.children) {
               if (child.type === 'command' && !this.#isKnown(child.name)) unsupported()
             }
             result.push(...this.inline(item.children, current, allowNotes))
             break
+          }
           case 'command':
             if (item.name in SWITCHES) {
               current = SWITCHES[item.name]().addToSet(current)
@@ -342,6 +339,11 @@ class TexReader {
       case '\\':
         if (cursor.star() || cursor.option()) unsupported()
         cursor.skipSpaces()
+        // « {} » empêche seulement de lire un crochet comme une option.
+        if (cursor.current?.type === 'group' && !cursor.current.children.length) {
+          cursor.next()
+          cursor.skipSpaces()
+        }
         return [nodes.hard_break.create()]
       case 'newline':
         return [nodes.hard_break.create()]
@@ -398,6 +400,12 @@ class TexReader {
       while (line.length && /^(space|comment)$/.test(line.at(-1)!.type)) line.pop()
       if (!line.length) return
       const [start, end] = [line[0].start, line.at(-1)!.end]
+      if (this.#source.slice(start, end) === '\\mbox{}') {
+        // Une ligne vide, gardée telle quelle.
+        add(nodes.paragraph.create({ align }), start, end)
+        line = []
+        return
+      }
       const content = trim(this.inline(line))
       // Un réglage seul n'est pas un paragraphe.
       if (content.every((node) => node.type === nodes.latex_inline || (node.isText && !node.text!.trim()))) addRaw(start, end)
@@ -410,6 +418,12 @@ class TexReader {
       const item = cursor.next()!
       if (item.type === 'parbreak') {
         endParagraph()
+        continue
+      }
+      const described = item.type === 'comment' && !line.length && readDescribed(this.#source, item.start, this.#files.pictures)
+      if (described) {
+        add(described.node, item.start, described.end)
+        while (cursor.current && cursor.current.start < described.end) cursor.next()
         continue
       }
       if ((item.type === 'space' || item.type === 'comment') && !line.length) continue
@@ -457,19 +471,19 @@ class TexReader {
         if (cursor.isText('[')) unsupported()
         return nodes.page_break.create()
       case 'tableofcontents':
-        return nodes.contents.create({ kind: 'headings' })
+        return nodes.contents.create({ kind: 'headings', title: this.#contentsTitle('headings') })
       case 'listoffigures':
-        return nodes.contents.create({ kind: 'figures' })
+        return nodes.contents.create({ kind: 'figures', title: this.#contentsTitle('figures') })
       case 'listoftables':
-        return nodes.contents.create({ kind: 'tables' })
+        return nodes.contents.create({ kind: 'tables', title: this.#contentsTitle('tables') })
       case 'bibliography':
         cursor.argument()
         return nodes.bibliography.create({ title: this.#bibliographyTitle })
       case 'printbibliography': {
         const options = this.#text(cursor.option() ?? [])
         // Une option de tri ou de filtre changerait la liste.
-        const [, title = this.#bibliographyTitle] = /^(?:title=\{?([^{}\\,]*)\}?|heading=bibintoc)?$/.exec(options.trim()) ?? unsupported()
-        return nodes.bibliography.create({ title })
+        const [, title = this.#bibliographyTitle] = /^(?:title=\{?([^{}\\,]*)\}?|heading=(?:bibintoc|none))?$/.exec(options.trim()) ?? unsupported()
+        return nodes.bibliography.create({ title: options.includes('heading=none') ? '' : title })
       }
     }
     return unsupported()
@@ -551,14 +565,22 @@ class TexReader {
   /** Ce que contient une figure ou un tableau flottant. */
   #float(items: TexNode[], isContent: (item: TexNode, cursor: Cursor) => boolean) {
     const cursor = new Cursor(items)
-    const float: { caption: Node[] | null; id: string | null; align: SideAlign } = { caption: null, id: null, align: 'left' }
+    const float: { caption: Node[] | null; numbered: boolean; id: string | null; align: SideAlign } = {
+      caption: null,
+      numbered: false,
+      id: null,
+      align: 'left',
+    }
     cursor.skipSpaces()
     cursor.option()
     while (cursor.current) {
       const item = cursor.next()!
       if (item.type === 'space' || item.type === 'parbreak') continue
       if (item.type === 'command' && item.name === 'centering') float.align = 'center'
+      else if (item.type === 'command' && item.name === 'raggedright') float.align = 'left'
+      else if (item.type === 'command' && item.name === 'raggedleft') float.align = 'right'
       else if (item.type === 'command' && item.name === 'caption' && !float.caption) {
+        float.numbered = !cursor.star()
         cursor.option()
         float.caption = trim(this.inline(cursor.argument().children, [], false))
       } else if (item.type === 'command' && item.name === 'label') float.id = this.#label(cursor)
@@ -569,7 +591,7 @@ class TexReader {
 
   #figure(items: TexNode[]): Node {
     let image: { src: string; pixelWidth: number; pixelHeight: number; width: number } | null = null
-    const { caption, id, align } = this.#float(items, (item, cursor) => {
+    const { caption, numbered, id, align } = this.#float(items, (item, cursor) => {
       if (item.type !== 'command' || item.name !== 'includegraphics' || image) return false
       const options = this.#text(cursor.option() ?? [])
       const picture = this.#files.pictures.get(this.#text(cursor.argument().children).trim()) ?? unsupported()
@@ -577,17 +599,17 @@ class TexReader {
       return true
     })
     if (!image) return unsupported()
-    return nodes.figure.create({ ...(image as object), align, id, numbered: !!caption }, nodes.caption.create(null, caption))
+    return nodes.figure.create({ ...(image as object), align, id, numbered }, nodes.caption.create(null, caption))
   }
 
   #table(items: TexNode[]): Node {
     let content: (TexNode & { type: 'environment' }) | null = null
-    const { caption, id } = this.#float(items, (item) => {
+    const { caption, numbered, id } = this.#float(items, (item) => {
       if (item.type !== 'environment' || item.name !== 'tabular' || content) return false
       content = item
       return true
     })
-    return content ? this.#tabular(content, caption, !!caption, id) : unsupported()
+    return content ? this.#tabular(content, caption, numbered, id) : unsupported()
   }
 
   #tabular(item: TexNode & { type: 'environment' }, caption: Node[] | null, numbered: boolean, id: string | null): Node {
@@ -677,7 +699,10 @@ export function readTex(source: string, files: TexFiles): TexDocument {
   // Un commentaire peut citer `\begin{document}`.
   const begin = /^[^%\n]*?\\begin\{document\}/m.exec(source)
   if (!begin) throw new TexError("Ce fichier n'est pas un document LaTeX complet : « \\begin{document} » manque.")
-  const bodyStart = begin.index + begin[0].length
+  const native = readNative(source, files.pictures)
+  let bodyStart = begin.index + begin[0].length
+  if (native && source.startsWith(`\n${TITLE_COMMAND}\n`, bodyStart)) bodyStart += TITLE_COMMAND.length + 1
+  else if (native) native.settings.titlePage = null
   const ending = /^(?:[^%\\\n]|\\(?!end\{document\}).)*(?=\\end\{document\})/m.exec(source.slice(bodyStart))
   const last = source.lastIndexOf('\\end{document}')
   const bodyEnd = ending ? bodyStart + ending.index + ending[0].length : last > bodyStart ? last : source.length
@@ -685,13 +710,18 @@ export function readTex(source: string, files: TexFiles): TexDocument {
   const [, options = '', documentClass = ''] = /^[^%\n]*\\documentclass\s*(?:\[([^\]]*)\])?\s*\{([^{}]*)\}/m.exec(source) ?? []
   // Une classe inconnue a des chapitres si le document en contient.
   const hasChapters = /report|book|memoir/i.test(documentClass) || /^[^%\n]*\\chapter\b/m.test(source.slice(bodyStart, bodyEnd))
-  const reader = new TexReader(source, files, hasChapters ? 0 : 1, items)
   const preamble = source.slice(0, begin.index)
+  const setup = `${files.included ?? ''}\n${preamble}`
+  const latex = { definitions: readDefinitions(setup), pictures: files.pictures, isFrench: /^[^%\n]*(french|francais)/m.test(setup) }
+  const reader = new TexReader(source, files, hasChapters ? 0 : 1, items, !!native, latex)
   return {
     blocks: reader.blocks(items),
     bodyStart,
     bodyEnd,
     labels: reader.labels,
+    latex,
+    included: files.included,
+    ...(native && { native: { extra: native.extra } }),
     settings: {
       hasChapters,
       fontSize: Number(/\b(1[0-2])pt\b/.exec(options)?.[1] ?? 10),
@@ -701,8 +731,16 @@ export function readTex(source: string, files: TexFiles): TexDocument {
         /\\bibliographystyle\{(ieee|plain|unsrt|abbrv|acm)/i.test(source) ||
         (/\\usepackage\s*(\[[^\]]*\])?\s*\{biblatex\}/.test(preamble) && !/style\s*=/.test(preamble))
           ? 'ieee'
-          : 'apa',
+          : /\\usepackage\s*\[[^\]]*style\s*=\s*authoryear/.test(preamble)
+            ? !latex.isFrench
+              ? 'chicago-author-date'
+              : /(giveninits|firstinits)(?!\s*=\s*false)/.test(preamble)
+                ? 'biblatex-initials'
+                : 'biblatex'
+            : 'apa',
       sources: files.sources,
+      layout: native ? null : readLayout(setup, options, hasChapters, latex.isFrench ? 'fr' : null),
+      ...native?.settings,
     },
   }
 }

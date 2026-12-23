@@ -3,15 +3,26 @@ import { getCurrentWindow } from '@tauri-apps/api/window'
 import { tick } from 'svelte'
 import type { Node } from 'prosemirror-model'
 import { editor } from '../editor/editor.svelte'
-import { parseDocument, serializeDocument } from '../editor/file'
-import { writeTex, type TexFile } from '../editor/to-tex'
+import { parseDocument } from '../editor/file'
+import { newTexFile, writeTex, type TexFile } from '../editor/to-tex'
 import { createDocument, type TemplateId } from '../editor/templates'
+import type { DrawingResult } from '../editor/latex-preview'
 import { dialog } from './dialog.svelte'
+import { knownDrawings } from './known-drawings'
+import { measureLayout, withKnownLayout } from './page-layout'
 import { messageOf } from './error'
-import { suggestName } from './file-name'
+import { bibliographyName, suggestName } from './file-name'
 import { recent } from './recent.svelte'
 import { openTex } from './tex'
+import { isTrusted, trust } from './trust'
 import { ui, type HomeView } from './ui.svelte'
+
+/** Laisse à l'écran le temps de montrer ce qui vient de changer. Une fenêtre cachée ne se dessine pas. */
+const painted = () =>
+  new Promise<void>((resolve) => {
+    if (document.hidden) resolve()
+    else requestAnimationFrame(() => setTimeout(resolve))
+  })
 
 interface OpenedFile {
   path: string
@@ -21,11 +32,17 @@ interface OpenedFile {
 /** Le fichier du document ouvert : nouveau, ouvrir, enregistrer, fermer. */
 class DocumentSession {
   path = $state<string | null>(null)
-  /** Le fichier d'origine, si le document est un `.tex`. */
+  /** Le fichier d'origine du document, ou un fichier neuf. `null` avant le premier document. */
   tex = $state.raw<TexFile | null>(null)
+  /** L'ancien fichier `.otex` d'où vient le document, tant qu'il n'est pas enregistré en `.tex`. */
+  #converted = $state<string | null>(null)
+  /** Le fichier dont il faut connaître l'auteur avant d'exécuter ses commandes. */
+  readonly origin = $derived(this.path ?? this.#converted)
+  /** Le nom du fichier en cours d'ouverture, que l'écran d'attente affiche. */
+  opening = $state<string | null>(null)
   /** Un document a été créé ou ouvert : l'écran d'accueil peut y revenir. */
   isActive = $state(false)
-  readonly name = $derived(this.path?.split(/[\\/]/).at(-1) ?? 'Sans titre')
+  readonly name = $derived(this.origin?.split(/[\\/]/).at(-1)!.replace(/\.otex$/i, '.tex') ?? 'Sans titre')
   readonly title = $derived(ui.homeOpen ? 'OTex Editor' : `${this.name}${editor.modified ? ' (modifié)' : ''} — OTex Editor`)
   /** Une seule opération à la fois : une fenêtre de choix est peut-être déjà ouverte. */
   #busy = false
@@ -48,19 +65,28 @@ class DocumentSession {
   async #save(path: string | null): Promise<boolean> {
     const doc = editor.document
     try {
-      const { source, images } = this.tex ? writeTex(doc, this.tex) : { source: serializeDocument(doc), images: [] }
-      const saved = await invoke<string | null>('save_document', {
-        path,
-        suggestedName: this.path ? this.name : suggestName(editor.title),
+      const tex = this.tex ?? newTexFile(doc)
+      // Le nom des sources dépend de celui du fichier : il faut d'abord le choisir.
+      const target =
+        path ?? (await invoke<string | null>('choose_document_path', { suggestedName: this.origin ? this.name : suggestName(editor.title) }))
+      if (target === null) return false
+      const bibliography = bibliographyName(target)
+      const { source, images, needsFolder } = writeTex(doc, tex, bibliography)
+      const isTrustedHere = await isTrusted(this.origin, tex, doc, false)
+      await invoke('save_document', {
+        path: target,
         contents: source,
         images,
-        texFolderOf: this.tex && this.path,
+        bibliography: tex.native && doc.attrs.sources.length ? { name: bibliography, sources: doc.attrs.sources } : null,
+        folderOf: needsFolder ? this.path : null,
       })
-      if (saved === null) return false
-      this.path = saved
+      // Ce que l'auteur vient d'écrire lui-même ne doit pas lui être demandé à la prochaine ouverture.
+      if (isTrustedHere && target !== this.path) trust(target)
+      this.path = target
+      this.#converted = null
       // Le texte a pu changer pendant l'écriture : seul ce qui a été écrit est enregistré.
       editor.markSaved(doc)
-      void recent.note(saved, doc.attrs.template)
+      void recent.note(target, doc.attrs.template)
       return true
     } catch (error) {
       await dialog.notify("Le document n'a pas été enregistré", messageOf(error))
@@ -84,18 +110,44 @@ class DocumentSession {
     return answer === 'save' ? this.#save(this.path) : answer === 'discard'
   }
 
-  #show(doc: Node, path: string | null, tex: TexFile | null = null) {
-    editor.load(doc, !!tex)
+  #show(doc: Node, path: string | null, tex: TexFile = newTexFile(doc), drawings?: ReadonlyMap<string, DrawingResult>) {
+    editor.load(doc, !tex.native, tex.latex, drawings)
     this.tex = tex
     this.path = path
+    this.#converted = null
     this.isActive = true
     ui.closePreview()
     ui.homeOpen = false
   }
 
+  /** Montre l'écran d'attente jusqu'à ce que la page soit dessinée. Il reçoit aussi les clics impatients. */
+  async #whileOpening(path: string, action: () => Promise<void>) {
+    this.opening = path.split(/[\\/]/).at(-1)!
+    await tick()
+    await painted()
+    try {
+      await action()
+      await tick()
+      // La mise en page se calcule à la première image et se voit à la suivante.
+      await painted()
+      await painted()
+    } finally {
+      this.opening = null
+    }
+  }
+
   async #showFile({ path, contents }: OpenedFile) {
-    const { doc, tex } = /\.tex$/i.test(path) ? await openTex(path, contents) : { doc: parseDocument(contents), tex: null }
-    this.#show(doc, path, tex)
+    if (/\.tex$/i.test(path)) {
+      const { doc: read, tex } = await openTex(path, contents)
+      const doc = await withKnownLayout(read, tex)
+      this.#show(doc, path, tex, await knownDrawings(doc, tex))
+      void measureLayout(tex, path, this.origin)
+    } else {
+      // L'ancien format se lit encore, mais s'enregistre en `.tex`. Le fichier d'origine reste en place.
+      this.#show(parseDocument(contents), null)
+      this.#converted = path
+    }
+    const doc = editor.document
     void recent.note(path, doc.attrs.template)
   }
 
@@ -111,7 +163,7 @@ class DocumentSession {
       if (!(await this.#canLeave())) return
       try {
         const file = await invoke<OpenedFile | null>('open_document')
-        if (file) await this.#showFile(file)
+        if (file) await this.#whileOpening(file.path, () => this.#showFile(file))
       } catch (error) {
         await dialog.notify("Le document n'a pas été ouvert", messageOf(error))
       }
@@ -122,7 +174,7 @@ class DocumentSession {
     this.#exclusive(async () => {
       if (!(await this.#canLeave())) return
       try {
-        await this.#showFile(await invoke<OpenedFile>('open_recent', { path }))
+        await this.#whileOpening(path, async () => this.#showFile(await invoke<OpenedFile>('open_recent', { path })))
       } catch (error) {
         const answer = await dialog.ask({
           title: "Le document n'a pas été ouvert",
@@ -142,7 +194,7 @@ class DocumentSession {
     if (!isTauri()) return
     try {
       const file = await invoke<OpenedFile | null>('open_requested_document')
-      if (file) await this.#showFile(file)
+      if (file) await this.#whileOpening(file.path, () => this.#showFile(file))
     } catch (error) {
       await dialog.notify("Le document n'a pas été ouvert", messageOf(error))
     }

@@ -9,7 +9,7 @@ import { dialog } from './dialog.svelte'
 import { session } from './document.svelte'
 import { messageOf } from './error'
 import { suggestName } from './file-name'
-import { isTrusted } from './trust'
+import { hasLatex, isTrusted } from './trust'
 
 export type PdfStatus = 'none' | 'compiling' | 'ready' | 'stale' | 'error'
 
@@ -63,8 +63,8 @@ class PdfState {
     try {
       if (this.error) throw this.error
       this.#exported = await invoke<string | null>('export_pdf', {
-        suggestedName: session.path
-          ? session.name.replace(/\.(otex|tex)$/i, '.pdf')
+        suggestedName: session.origin
+          ? session.name.replace(/\.tex$/i, '.pdf')
           : suggestName(editor.title, 'pdf'),
       })
     } catch (error) {
@@ -88,17 +88,17 @@ class PdfState {
     this.#exported = null
     try {
       if (!isTauri()) throw "Le PDF n'est disponible que dans l'application."
-      // Un fichier `.tex` a ses propres réglages : il est compilé tel qu'il serait enregistré.
-      const { tex, path } = session
-      if (!(await isTrusted(path, !!tex, doc))) throw "Le PDF n'a pas été créé, car vous n'avez pas fait confiance à l'auteur du document."
-      const { source, images } = tex
-        ? writeTex(doc, tex)
-        : await formatReferences(doc).then((references) => toLatex(doc, references))
+      // Un `.tex` venu d'ailleurs est compilé tel qu'il serait enregistré. Celui d'OTex suit la page affichée.
+      const { tex, path, origin } = session
+      if (!(await isTrusted(origin, tex, doc))) throw "Le PDF n'a pas été créé, car vous n'avez pas fait confiance à l'auteur du document."
+      const isForeign = !!tex && !tex.native
+      const { source, images } = isForeign ? writeTex(doc, tex) : toLatex(doc, await formatReferences(doc), tex?.native?.extra)
       const { missing } = await invoke<{ missing: string[] }>('compile_pdf', {
-        latex: tex ? forTectonic(source) : source,
-        bibliographies: tex ? bibliographyFiles(source) : [],
+        latex: isForeign ? forTectonic(source) : source,
+        bibliographies: isForeign ? bibliographyFiles(source) : [],
         images: images.map((image) => ('path' in image ? { name: image.path, data: image.data } : image)),
-        texFile: tex && path,
+        // Le dossier du document ne sert qu'aux commandes écrites à la main.
+        texFile: isForeign || tex?.native?.extra || hasLatex(doc) ? path : null,
         onDownload: new Channel<number>((count) => (this.downloads = count)),
       })
       this.data = new Uint8Array(await invoke<ArrayBuffer>('read_pdf'))

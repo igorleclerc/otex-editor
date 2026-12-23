@@ -19,6 +19,8 @@ import { activeEquation, placeEquation, type EquationDraft } from './equation'
 import { activeFigure, insertImageFiles, setFigure } from './figure'
 import { activeFootnote, findClicksInNotes } from './footnote'
 import { columnsAt } from './figure-row'
+import type { LatexSettings } from './from-tex'
+import { showLatex, type DrawingResult } from './latex-preview'
 import { pickImages, readImage } from './image'
 import { activeLink, linkDraft, pasteUrl, placeLink } from './link'
 import { countAll, countWords, documentTitle, getNumbers, getOutline } from './outline'
@@ -26,6 +28,7 @@ import { pageAt, type Layout } from './pagination'
 import { createPlugins } from './plugins'
 import { emptyDocument } from './sample'
 import { currentMatch, matchesOf, selectedText } from './search'
+import type { PageLayout } from './page-layout'
 import { schema, type EquationAlign, type SideAlign, type MarkName, type TableBorders } from './schema'
 import { sheetOf, type SheetSettings } from './sheet'
 import type { CitationStyle, Source } from './sources'
@@ -73,6 +76,15 @@ interface ClipboardContents {
 
 async function readClipboard(): Promise<ClipboardContents> {
   return isTauri() ? invoke<ClipboardContents>('read_clipboard') : { text: await navigator.clipboard.readText() }
+}
+
+/** Le premier texte à écrire. Un bloc LaTeX au début du document montrerait son code au lieu de son aperçu. */
+function firstCursor(doc: Node) {
+  let start: number | null = null
+  doc.forEach((node, pos) => {
+    if (node.isTextblock && node.type !== schema.nodes.latex_block) start ??= pos + 1
+  })
+  return start === null ? undefined : TextSelection.create(doc, start)
 }
 
 /**
@@ -203,16 +215,29 @@ class Editor {
   }
 
   /** Remplace le document. L'historique repart de zéro. */
-  load(doc: Node, isTex = false) {
+  load(doc: Node, isTex = false, latex?: LatexSettings, drawings: ReadonlyMap<string, DrawingResult> = new Map()) {
     this.isTex = isTex
-    this.#state = EditorState.create({ doc, plugins: this.#state.plugins })
+    const state = EditorState.create({ doc, plugins: this.#state.plugins, selection: firstCursor(doc) })
+    this.#state = latex ? showLatex(state, latex, drawings) : state
     this.#saved = doc
     this.#view?.updateState(this.#state)
     this.#view?.dom.closest('main')?.scrollTo(0, 0)
   }
 
+  /** Reprend les mesures faites par LaTeX. Le fichier n'est pas modifié pour autant. */
+  applyLayout(layout: PageLayout) {
+    const tr = this.#state.tr.setDocAttribute('layout', layout).setMeta('addToHistory', false)
+    const isSaved = this.#saved === this.#state.doc
+    this.#state = this.#state.apply(tr)
+    const { type, attrs, content } = this.#saved
+    this.#saved = isSaved ? this.#state.doc : type.create({ ...attrs, layout }, content)
+    this.#view?.updateState(this.#state)
+  }
+
   markSaved(doc: Node) {
-    this.#saved = doc
+    // La mise en page a pu être mesurée pendant l'écriture.
+    const { layout } = this.#state.doc.attrs
+    this.#saved = doc.attrs.layout === layout ? doc : doc.type.create({ ...doc.attrs, layout }, doc.content)
   }
 
   focus() {

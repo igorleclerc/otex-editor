@@ -25,11 +25,11 @@ import {
   leaveFootnote,
   skipFootnote,
 } from './footnote'
-import { latexInlineView } from './latex-inline-view'
-import { latexBlockView, latexPreviews, type Drawing, type Sketch } from './latex-preview'
+import { closeLatex, latexBlockView, latexInlineView, openLatex, selectLatexBeside, latexPreviews, type DrawingResult, type Sketch } from './latex-preview'
 import { links } from './link'
 import { getNumbers, getOutline } from './outline'
 import { pagesBefore, pagination, type Layout } from './pagination'
+import { captionName, FACES, layoutOf, layoutStyle } from './page-layout'
 import { bibliographyView, citationView } from './reference-views'
 import { references } from './references'
 import { schema } from './schema'
@@ -46,17 +46,20 @@ const lineBreak: Command = chainCommands(exitCode, (state, dispatch) => {
 })
 
 function numberDecorations(doc: Node) {
+  const layout = layoutOf(doc.attrs)
+  // Certains fichiers mettent le numéro du chapitre sur la ligne de son titre.
+  const hasChapters = doc.attrs.hasChapters && layout?.headings[0].number !== null
   const headings = getOutline(doc)
     .filter((item) => item.number)
     .map((item) =>
       Decoration.node(item.pos, item.pos + doc.nodeAt(item.pos)!.nodeSize, {
-        'data-number': item.level === 1 && doc.attrs.hasChapters ? `Chapitre ${item.number}` : item.number,
-        ...(!doc.attrs.hasChapters && { class: 'section' }),
+        'data-number': item.level === 1 && hasChapters ? `${layout?.language === null ? 'Chapter' : 'Chapitre'} ${item.number}` : item.number,
+        ...(!hasChapters && { class: 'section' }),
       }),
     )
   const numbers = new Map(
     (['figure', 'table_figure'] as const).flatMap((type) =>
-      [...getNumbers(doc, type)].map(([pos, number]) => [pos, `${type === 'figure' ? 'Figure' : 'Tableau'} ${number}`]),
+      [...getNumbers(doc, type)].map(([pos, number]) => [pos, `${captionName(type === 'figure' ? 'figure' : 'table', layout)} ${number}`]),
     ),
   )
   const captions: Decoration[] = []
@@ -102,12 +105,22 @@ const lastParagraph = new Plugin({
 const documentStyle = new Plugin({
   props: {
     attributes: ({ doc }) => {
+      const sheet = sheetOf(doc.attrs)
+      const top = sheet.top + sheetTop(sheet, pagesBefore(doc))
+      const place = `--text-height: ${sheet.textHeight}px; padding: ${top}px ${sheet.right}px ${sheet.bottom}px ${sheet.left}px`
+      const layout = layoutOf(doc.attrs)
+      if (layout) {
+        const { face, text, language, note } = layout
+        return {
+          class: `laid-out${note.isRaised ? ' raised-notes' : ''}`,
+          ...(language && { lang: language }),
+          style: `font-family: ${FACES[face].css}; font-size: ${text.size}px; line-height: ${text.line / text.size}; ${layoutStyle(layout)}; ${place}`,
+        }
+      }
       const { font, fontSize, lineSpacing } = doc.attrs
       const family = FONTS[isFont(font) ? font : 'latin-modern-roman'].css
       const size = fontSize * PX_PER_PT
-      const sheet = sheetOf(doc.attrs)
-      const top = sheet.margin + sheetTop(sheet, pagesBefore(doc))
-      return { style: `font-family: ${family}; font-size: ${size}px; line-height: ${lineHeightOf(lineSpacing)}; --note-size: ${size * NOTE_SCALE}px; padding: ${top}px ${sheet.margin}px ${sheet.margin}px` }
+      return { style: `font-family: ${family}; font-size: ${size}px; line-height: ${lineHeightOf(lineSpacing)}; --note-size: ${size * NOTE_SCALE}px; ${place}` }
     },
   },
 })
@@ -126,7 +139,7 @@ interface Handlers {
   /** L'utilisateur ouvre un lien. */
   onOpenLink: (href: string) => void
   /** Dessine des blocs LaTeX avec les réglages du fichier. */
-  onDrawLatex: (sketches: Sketch[]) => Promise<(Drawing | null)[] | null>
+  onDrawLatex: (sketches: Sketch[]) => Promise<DrawingResult[] | null>
 }
 
 export const createPlugins = ({
@@ -159,13 +172,13 @@ export const createPlugins = ({
     'Mod-i': toggleMark(marks.em),
     'Mod-u': toggleMark(marks.underline),
     'Mod-Enter': insertPageBreak,
-    Backspace: chainCommands(undoInputRule, backspaceFootnote, deletePageBreakBefore, stopAtCaptionStart),
-    Delete: chainCommands(deleteBeforeFootnote, stopAtCaptionEnd),
+    Backspace: chainCommands(undoInputRule, selectLatexBeside(-1), backspaceFootnote, deletePageBreakBefore, stopAtCaptionStart),
+    Delete: chainCommands(selectLatexBeside(1), deleteBeforeFootnote, stopAtCaptionEnd),
     ArrowLeft: skipFootnote(-1),
     ArrowRight: skipFootnote(1),
-    Escape: leaveFootnote,
+    Escape: chainCommands(leaveFootnote, closeLatex),
     'Mod-Alt-f': insertFootnote,
-    Enter: chainCommands(leaveFootnote, enterTable, leaveCaption, breakCellLine, splitListItem(nodes.list_item)),
+    Enter: chainCommands(leaveFootnote, openLatex, enterTable, leaveCaption, breakCellLine, splitListItem(nodes.list_item)),
     'Shift-Enter': lineBreak,
     Tab: chainCommands(nextCell, sinkListItem(nodes.list_item)),
     'Shift-Tab': chainCommands(previousCell, liftListItem(nodes.list_item)),

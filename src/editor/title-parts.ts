@@ -19,6 +19,8 @@ export function titleParts(title: Node, references: References | undefined, targ
         // Un titre qui en cite un autre pourrait se citer lui-même sans fin.
         return shown.shows === 'number' ? withWord(shown.word, numberOf(target!)) : '…'
       }
+      case 'latex_inline':
+        return child.attrs.text
       case 'inline_equation': {
         const formula = document.createElement('span')
         formula.innerHTML = mathMarkup(`\\textstyle ${child.attrs.latex}`)

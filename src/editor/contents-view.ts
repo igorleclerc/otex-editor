@@ -3,7 +3,7 @@ import { Plugin, PluginKey } from 'prosemirror-state'
 import { Decoration, DecorationSet, type NodeViewConstructor } from 'prosemirror-view'
 import { targetsById, type Targets } from './targets'
 import { listEntries, type ListEntry } from './outline'
-import { createSpacer } from './pagination'
+import { createSpacer } from './page-spacer'
 import { referencesKey, type References } from './references'
 import { titleParts } from './title-parts'
 
@@ -30,7 +30,7 @@ function drawEntry({ level, number, title }: ListEntry, references: References |
 }
 
 /** La table des matières et les listes. La pagination écrit leurs numéros de page et peut les couper entre deux lignes. */
-export const contentsView: NodeViewConstructor = (node, _view, _getPos, decorations) => {
+export const contentsView: NodeViewConstructor = (node, view, _getPos, decorations) => {
   const dom = document.createElement('div')
   dom.className = 'contents'
   dom.contentEditable = 'false'
@@ -56,7 +56,15 @@ export const contentsView: NodeViewConstructor = (node, _view, _getPos, decorati
       ...entries.flatMap((entry, i) => {
         const row = drawEntry(entry, references, targets)
         row.querySelector('.page')!.textContent = pages[i] ?? ''
-        return breaks.includes(i) ? [createSpacer({ inline: false }), row] : [row]
+        let block = row
+        if (node.attrs.title && !i) {
+          // Le titre et la première ligne restent sur la même page.
+          const heading = Object.assign(document.createElement('h1'), { textContent: node.attrs.title })
+          heading.classList.toggle('section', !view.state.doc.attrs.hasChapters)
+          block = document.createElement('div')
+          block.append(heading, row)
+        }
+        return breaks.includes(i) ? [createSpacer({ inline: false }), block] : [block]
       }),
     )
     dom.classList.toggle('empty', !entries.length)
@@ -67,7 +75,7 @@ export const contentsView: NodeViewConstructor = (node, _view, _getPos, decorati
   return {
     dom,
     update: (next, decorations) => {
-      if (next.type !== node.type || next.attrs.kind !== node.attrs.kind) return false
+      if (next.type !== node.type || next.attrs.kind !== node.attrs.kind || next.attrs.title !== node.attrs.title) return false
       draw(decorations)
       return true
     },

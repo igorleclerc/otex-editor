@@ -35,10 +35,18 @@ tauri-plugin-opener = "2"
 tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["native-tls", "system-proxy", "zip"] }
 tokio = { version = "1", default-features = false, features = ["macros", "sync", "time"] }
 
-# Sans optimisation, décompresser les fichiers LaTeX ralentit le premier démarrage en développement.
+# Sans optimisation, décompresser les fichiers LaTeX ralentit le premier démarrage en développement,
+# et la bibliographie ralentit l'ouverture d'un document.
 [profile.dev.package]
 adler2.opt-level = 3
+biblatex.opt-level = 3
+ciborium.opt-level = 3
+ciborium-ll.opt-level = 3
+citationberg.opt-level = 3
 crc32fast.opt-level = 3
 flate2.opt-level = 3
+hayagriva.opt-level = 3
 miniz_oxide.opt-level = 3
+quick-xml.opt-level = 3
+serde_json.opt-level = 3
 simd-adler32.opt-level = 3

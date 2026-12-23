@@ -27,12 +27,14 @@ pub enum StyleName {
     Iso690AuthorDate,
     Iso690Numeric,
     ChicagoAuthorDate,
+    Biblatex,
+    BiblatexInitials,
 }
 
 impl StyleName {
     /// Lire un style prend du temps : chacun n'est lu qu'une fois.
     fn load(self) -> &'static IndependentStyle {
-        static STYLES: [OnceLock<IndependentStyle>; 5] = [const { OnceLock::new() }; 5];
+        static STYLES: [OnceLock<IndependentStyle>; 7] = [const { OnceLock::new() }; 7];
         STYLES[self as usize].get_or_init(|| {
             let archived = match self {
                 Self::Apa => ArchivedStyle::AmericanPsychologicalAssociation,
@@ -41,6 +43,16 @@ impl StyleName {
                 // Hayagriva n'a que la version anglaise d'ISO 690.
                 Self::Iso690AuthorDate => {
                     return parse_style(include_str!("../styles/iso690-author-date-fr.csl"))
+                }
+                // Le style « authoryear » de BibLaTeX, que suivent les fichiers `.tex` écrits ailleurs.
+                Self::Biblatex => {
+                    return parse_style(include_str!("../styles/biblatex-authoryear.csl"))
+                }
+                Self::BiblatexInitials => {
+                    return parse_style(
+                        &include_str!("../styles/biblatex-authoryear.csl")
+                            .replace("initialize=\"false\"", "initialize-with=\". \""),
+                    )
                 }
                 Self::Iso690Numeric => {
                     return parse_style(include_str!("../styles/iso690-numeric-fr.csl"))
@@ -163,6 +175,34 @@ pub fn format_references(
     let csl = style.load();
     let locale = || Some(LocaleCode("fr-FR".into()));
     let mut driver = BibliographyDriver::new();
+    // BibLaTeX donne « 2026a » au premier de la liste des références, et Hayagriva au premier cité :
+    // une citation de plus, dans l'ordre de la liste, les met d'accord.
+    let is_biblatex = matches!(style, StyleName::Biblatex | StyleName::BiblatexInitials);
+    if is_biblatex {
+        let mut cited: Vec<_> = sources
+            .iter()
+            .zip(&entries)
+            .filter(|(source, _)| {
+                citations
+                    .iter()
+                    .flatten()
+                    .any(|item| item.key == source.key)
+            })
+            .collect();
+        cited.sort_by_cached_key(|(Source { fields, .. }, _)| {
+            let year: String = fields.date.trim().chars().take(4).collect();
+            (
+                fields.author.to_lowercase(),
+                year,
+                fields.title.to_lowercase(),
+            )
+        });
+        let items = cited
+            .into_iter()
+            .map(|(_, entry)| CitationItem::with_entry(entry))
+            .collect();
+        driver.citation(CitationRequest::new(items, csl, locale(), &LOCALES, None));
+    }
     for citation in &citations {
         let items = citation
             .iter()
@@ -189,6 +229,7 @@ pub fn format_references(
     let citations = rendered
         .citations
         .iter()
+        .skip(usize::from(is_biblatex))
         .map(|item| to_spans(&item.citation))
         .collect();
     let Some(bibliography) = rendered.bibliography else {
@@ -672,6 +713,41 @@ mod tests {
             list[0],
             "1.|DUPONT, Éloïse et MARTIN, Jean. Écrire. *Revue*. 2020. Vol. 12, n° 3, pp. 10–25."
         );
+    }
+
+    /// Ce qu'écrit BibLaTeX, sans virgule avant l'année et avec les noms en petites capitales.
+    #[test]
+    fn writes_like_biblatex() {
+        let (citations, list) = formatted(StyleName::Biblatex);
+        assert_eq!(
+            citations,
+            [
+                "(Dupont et Martin 2020)",
+                "(Lamport 1994, p. 12)",
+                "(Zola 2021 ; Sand 2020)"
+            ]
+        );
+        assert_eq!(
+            list,
+            [
+                "|Dupont, Éloïse et Jean Martin (2020). « Écrire ». In : *Revue* 12.3, p. 10–25.",
+                "|Lamport, Leslie (1994). *LaTeX*. 2^e éd. Reading : Addison-Wesley.",
+                "|Sand, George (20 mai 2020). *Une page*. URL : https://a.fr/b (visité le 22/12/2026).",
+                "|Zola, Émile (2021). « Un chapitre ». In : *Un livre*. Sous la dir. de Jean Martin. Seuil.",
+            ]
+        );
+        let (_, list) = formatted(StyleName::BiblatexInitials);
+        assert!(list[0].starts_with("|Dupont, É. et J. Martin (2020)."));
+
+        let sources = r#"[{"key":"z","type":"web","author":"Le Siècle","title":"Pannes","date":"2026-01-02"},
+            {"key":"a","type":"web","author":"Le Siècle","title":"Avions","date":"2026-05-02"}]"#;
+        let references = format_references(
+            StyleName::Biblatex,
+            serde_json::from_str(sources).unwrap(),
+            serde_json::from_str(r#"[[{"key":"z","page":""}],[{"key":"a","page":""}]]"#).unwrap(),
+        );
+        let citations: Vec<_> = references.citations.iter().map(|c| spaced(c)).collect();
+        assert_eq!(citations, ["(Le Siècle 2026b)", "(Le Siècle 2026a)"]);
     }
 
     #[test]

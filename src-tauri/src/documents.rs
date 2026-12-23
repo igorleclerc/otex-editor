@@ -1,4 +1,4 @@
-//! Lecture et écriture des documents `.otex`.
+//! Lecture et écriture des documents `.tex`, et lecture des anciens documents `.otex`.
 //!
 //! L'interface ne peut lire ou écrire que les fichiers choisis par l'utilisateur dans une
 //! fenêtre du système : leurs chemins sont retenus dans [`ChosenPaths`].
@@ -16,6 +16,8 @@ use serde::{Deserialize, Serialize};
 use tauri::{State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
+use crate::{bib_file, bibliography::Source};
+
 /// Un format de fichier, tel que le présentent les fenêtres du système.
 pub struct Format {
     pub title: &'static str,
@@ -23,11 +25,8 @@ pub struct Format {
     pub extension: &'static str,
 }
 
-const OTEX: Format = Format {
-    title: "Enregistrer le document",
-    name: "Document OTex",
-    extension: "otex",
-};
+/// L'ancien format d'OTex : il s'ouvre encore, mais ne s'écrit plus.
+const OTEX: &str = "otex";
 
 const TEX: Format = Format {
     title: "Enregistrer le document",
@@ -41,6 +40,13 @@ pub struct NewImage {
     path: String,
     /// Contenu du fichier, en base64.
     data: String,
+}
+
+/// Les sources du document, à écrire dans un fichier `.bib` à côté de lui.
+#[derive(Deserialize)]
+pub struct NewBibliography {
+    name: String,
+    sources: Vec<Source>,
 }
 
 #[derive(Default)]
@@ -73,7 +79,7 @@ pub async fn open_document(
         .file()
         .set_parent(&window)
         .set_title("Ouvrir un document")
-        .add_filter("Documents OTex et LaTeX", &[OTEX.extension, TEX.extension])
+        .add_filter("Documents LaTeX et OTex", &[TEX.extension, OTEX])
         .blocking_pick_file();
     let Some(picked) = picked else {
         return Ok(None);
@@ -135,7 +141,7 @@ pub async fn open_requested_document(
 }
 
 fn find_document(mut paths: impl Iterator<Item = PathBuf>) -> Option<PathBuf> {
-    paths.find(|path| has_extension(path, OTEX.extension) || has_extension(path, TEX.extension))
+    paths.find(|path| has_extension(path, OTEX) || has_extension(path, TEX.extension))
 }
 
 fn has_extension(path: &Path, extension: &str) -> bool {
@@ -143,43 +149,44 @@ fn has_extension(path: &Path, extension: &str) -> bool {
         .is_some_and(|current| current.eq_ignore_ascii_case(extension))
 }
 
-/// Enregistre dans `path`, ou demande où enregistrer si `path` est absent.
-/// Renvoie le chemin du fichier écrit, ou `None` si l'utilisateur annule.
-/// `tex_folder_of` est le fichier `.tex` d'origine, si le document en est un.
+/// Demande où enregistrer un document. Renvoie `None` si l'utilisateur annule.
 #[tauri::command]
-pub async fn save_document(
+pub async fn choose_document_path(
     window: WebviewWindow,
     chosen: State<'_, ChosenPaths>,
-    path: Option<String>,
     suggested_name: String,
-    contents: String,
-    images: Vec<NewImage>,
-    tex_folder_of: Option<PathBuf>,
 ) -> Result<Option<String>, String> {
-    let format = if tex_folder_of.is_some() { &TEX } else { &OTEX };
-    let path = match path {
-        Some(path) => {
-            let path = PathBuf::from(path);
-            if !chosen.contains(&path) {
-                return Err("Ce fichier n'a pas été choisi dans l'application.".into());
-            }
-            path
-        }
-        None => match choose_destination(&window, &suggested_name, format)? {
-            Some(path) => path,
-            None => return Ok(None),
-        },
+    let Some(path) = choose_destination(&window, &suggested_name, &TEX)? else {
+        return Ok(None);
     };
     let text = to_text(&path)?;
-    if let Some(origin) = tex_folder_of {
-        if origin.parent() != path.parent() {
-            return Err("Ce fichier .tex utilise d'autres fichiers de son dossier : enregistrez-le dans le même dossier.".into());
-        }
-        write_images(path.parent().unwrap_or(Path::new("")), &images)?;
-    }
-    write_atomically(&path, contents.as_bytes()).map_err(describe)?;
     chosen.allow(&path);
     Ok(Some(text))
+}
+
+/// Enregistre dans `path`, déjà choisi par l'utilisateur, avec les images et les sources du document.
+/// `folder_of` est le fichier d'origine, si le document cite d'autres fichiers de son dossier.
+#[tauri::command]
+pub async fn save_document(
+    chosen: State<'_, ChosenPaths>,
+    path: PathBuf,
+    contents: String,
+    images: Vec<NewImage>,
+    bibliography: Option<NewBibliography>,
+    folder_of: Option<PathBuf>,
+) -> Result<(), String> {
+    if !chosen.contains(&path) {
+        return Err("Ce fichier n'a pas été choisi dans l'application.".into());
+    }
+    if folder_of.is_some_and(|origin| origin.parent() != path.parent()) {
+        return Err("Ce fichier .tex utilise d'autres fichiers de son dossier : enregistrez-le dans le même dossier.".into());
+    }
+    let folder = path.parent().unwrap_or(Path::new(""));
+    if let Some(bibliography) = bibliography {
+        write_bibliography(folder, &bibliography)?;
+    }
+    write_images(folder, &images)?;
+    write_atomically(&path, contents.as_bytes()).map_err(describe)
 }
 
 pub fn choose_destination(
@@ -274,6 +281,32 @@ fn write_images(folder: &Path, images: &[NewImage]) -> Result<(), String> {
     Ok(())
 }
 
+/// N'écrase jamais un fichier `.bib` qui ne vient pas d'OTex : il peut contenir bien plus que nos champs.
+fn write_bibliography(folder: &Path, bibliography: &NewBibliography) -> Result<(), String> {
+    let name = Path::new(&bibliography.name);
+    if !has_extension(name, "bib") || name.file_name() != Some(name.as_os_str()) {
+        return Err("Le nom du fichier de sources est incorrect.".into());
+    }
+    let path = folder.join(name);
+    match fs::read(&path) {
+        Ok(existing) => {
+            let existing = bib_file::decode(existing);
+            if bib_file::read(&existing).is_ok_and(|sources| sources == bibliography.sources) {
+                return Ok(());
+            }
+            if !bib_file::is_ours(&existing) {
+                return Err(format!(
+                    "« {} » existe déjà dans ce dossier et ne vient pas d'OTex. Enregistrez le document sous un autre nom, ou déplacez ce fichier.",
+                    bibliography.name
+                ));
+            }
+        }
+        Err(error) if error.kind() == ErrorKind::NotFound => {}
+        Err(error) => return Err(describe(error)),
+    }
+    write_atomically(&path, bib_file::write(&bibliography.sources).as_bytes()).map_err(describe)
+}
+
 /// N'accepte que « images/otex-0123abcd.png » : une image ne doit pas pouvoir s'écrire ailleurs.
 pub fn is_new_image(path: &str) -> bool {
     path.strip_prefix("images/otex-")
@@ -346,6 +379,29 @@ mod tests {
             b"a"
         );
         assert!(write_images(folder.path(), &[image("a.png")]).is_err());
+    }
+
+    #[test]
+    fn n_ecrase_pas_les_sources_d_un_autre_logiciel() {
+        let folder = tempfile::tempdir().unwrap();
+        let bibliography = |name: &str, title: &str| NewBibliography {
+            name: name.into(),
+            sources: serde_json::from_value(
+                serde_json::json!([{ "key": "a", "type": "book", "title": title }]),
+            )
+            .unwrap(),
+        };
+        let read = || fs::read_to_string(folder.path().join("a.bib")).unwrap();
+        for title in ["Un", "Deux"] {
+            write_bibliography(folder.path(), &bibliography("a.bib", title)).unwrap();
+            assert!(read().contains(title));
+        }
+        fs::write(folder.path().join("a.bib"), "@book{b, title={Zotero}}").unwrap();
+        assert!(write_bibliography(folder.path(), &bibliography("a.bib", "Un")).is_err());
+        assert_eq!(read(), "@book{b, title={Zotero}}");
+        for name in ["../a.bib", "a.tex", "b/a.bib"] {
+            assert!(write_bibliography(folder.path(), &bibliography(name, "Un")).is_err());
+        }
     }
 
     #[test]

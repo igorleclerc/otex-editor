@@ -109,3 +109,25 @@
   font-weight: 700;
   font-style: italic;
 }
+@font-face {
+  font-family: 'XCharter';
+  src: url('../assets/fonts/XCharter-Regular.woff2') format('woff2');
+  font-weight: 400;
+}
+@font-face {
+  font-family: 'XCharter';
+  src: url('../assets/fonts/XCharter-Italic.woff2') format('woff2');
+  font-weight: 400;
+  font-style: italic;
+}
+@font-face {
+  font-family: 'XCharter';
+  src: url('../assets/fonts/XCharter-Bold.woff2') format('woff2');
+  font-weight: 700;
+}
+@font-face {
+  font-family: 'XCharter';
+  src: url('../assets/fonts/XCharter-BoldItalic.woff2') format('woff2');
+  font-weight: 700;
+  font-style: italic;
+}
