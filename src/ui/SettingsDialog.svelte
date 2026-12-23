@@ -12,7 +12,7 @@
     { id: 'dark', label: 'Sombre' },
     { id: 'system', label: 'Comme le système' },
   ]
-  const LANGUAGES = { system: 'Celle du système', fr: 'Français', en: 'English' } as const
+  const LANGUAGES = { system: 'Celle du système', fr: 'Français##name', en: 'English' } as const
   const languages = Object.keys(LANGUAGES) as (keyof typeof LANGUAGES)[]
   const SAMPLES: IconName[] = ['save', 'search', 'image', 'table', 'book-marked']
   const close = () => (settings.isOpen = false)

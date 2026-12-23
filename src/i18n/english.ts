@@ -373,6 +373,7 @@ export const ENGLISH: Readonly<Record<string, string>> = {
   'Fraction': 'Fraction',
   'Fractions et racines': 'Fractions and roots',
   'Français': 'French',
+  'Français##name': 'Français',
   'Fréquents': 'Common',
   'G': 'B',
   'Gamma': 'Gamma',
