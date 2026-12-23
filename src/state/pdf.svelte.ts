@@ -63,7 +63,7 @@ class PdfState {
     try {
       if (this.error) throw this.error
       this.#exported = await invoke<string | null>('export_pdf', {
-        suggestedName: session.origin
+        suggestedName: session.path
           ? session.name.replace(/\.tex$/i, '.pdf')
           : suggestName(editor.title, 'pdf'),
       })
@@ -89,8 +89,8 @@ class PdfState {
     try {
       if (!isTauri()) throw "Le PDF n'est disponible que dans l'application."
       // Un `.tex` venu d'ailleurs est compilé tel qu'il serait enregistré. Celui d'OTex suit la page affichée.
-      const { tex, path, origin } = session
-      if (!(await isTrusted(origin, tex, doc))) throw "Le PDF n'a pas été créé, car vous n'avez pas fait confiance à l'auteur du document."
+      const { tex, path } = session
+      if (!(await isTrusted(path, tex, doc))) throw "Le PDF n'a pas été créé, car vous n'avez pas fait confiance à l'auteur du document."
       const isForeign = !!tex && !tex.native
       const { source, images } = isForeign ? writeTex(doc, tex) : toLatex(doc, await formatReferences(doc), tex?.native?.extra)
       const { missing } = await invoke<{ missing: string[] }>('compile_pdf', {

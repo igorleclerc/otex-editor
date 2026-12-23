@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseDocument, serializeDocument } from './file'
+import { fromJson, toJson } from './json'
 import { toLatex } from './latex'
 import { schema } from './schema'
 import { cleanTitlePage, composeTitlePage, KIND_GROUPS, KINDS, LAYOUTS, newTitlePage, type Item, type TitlePage, type TitlePageLayout } from './title-page'
@@ -49,8 +49,8 @@ describe('page de garde', () => {
 
   it('se relit depuis un fichier et refuse une page abîmée', () => {
     const doc = documentWith(cleanTitlePage(page({ fields: { title: 'T' }, logos: [logo] })))
-    const json = serializeDocument(doc)
-    expect(parseDocument(json).eq(doc)).toBe(true)
+    const json = toJson(doc)
+    expect(fromJson(json).eq(doc)).toBe(true)
     for (const [from, to] of [
       ['"kind": "document"', '"kind": "toString"'],
       ['"title": "T"', '"title": 3'],
@@ -60,7 +60,7 @@ describe('page de garde', () => {
       ['"logoHeight": 70', '"logoHeight": 9000'],
     ]) {
       expect(json).toContain(from)
-      expect(() => parseDocument(json.replace(from, to))).toThrow()
+      expect(() => fromJson(json.replace(from, to))).toThrow()
     }
   })
 

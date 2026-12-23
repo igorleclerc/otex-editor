@@ -73,13 +73,6 @@
         "description": "Document LaTeX",
         "mimeType": "text/x-tex",
         "role": "Editor"
-      },
-      {
-        "ext": ["otex"],
-        "name": "Document OTex",
-        "description": "Document OTex",
-        "mimeType": "application/x-otex",
-        "role": "Editor"
       }
     ],
     "category": "Productivity",

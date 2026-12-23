@@ -3,7 +3,7 @@ import { EditorState, NodeSelection, TextSelection, type Command } from 'prosemi
 import { describe, expect, it } from 'vitest'
 import { setStyle } from './commands'
 import { activeCrossReference, crossReferences, placeCrossReference, setCrossReferenceForm } from './cross-reference'
-import { parseDocument, serializeDocument } from './file'
+import { fromJson, toJson } from './json'
 import { toLatex } from './latex'
 import { schema } from './schema'
 import { describe as describeTarget, listTargets, numberOf, targetsById, withWord } from './targets'
@@ -96,10 +96,10 @@ describe('renvois', () => {
 
   it('se relit depuis un fichier et refuse un nom de cible inventé', () => {
     const { doc } = referToAll(start(h(1, 'A'), equation(), p()))
-    const json = serializeDocument(doc)
-    expect(parseDocument(json).eq(doc)).toBe(true)
+    const json = toJson(doc)
+    expect(fromJson(json).eq(doc)).toBe(true)
     const { id } = listTargets(doc)[0]
-    expect(() => parseDocument(json.replaceAll(id!, String.raw`}\\input{x`))).toThrow()
+    expect(() => fromJson(json.replaceAll(id!, String.raw`}\\input{x`))).toThrow()
   })
 
   it('laisse LaTeX compter, avec un lien vers la cible', () => {

@@ -2,7 +2,7 @@ import type { Node } from 'prosemirror-model'
 import { EditorState, TextSelection, type Command } from 'prosemirror-state'
 import { describe, expect, it } from 'vitest'
 import { activeContents, insertContents, setContentsDepth } from './contents'
-import { parseDocument, serializeDocument } from './file'
+import { fromJson, toJson } from './json'
 import { listEntries } from './outline'
 import { schema } from './schema'
 
@@ -38,7 +38,7 @@ describe('table des matières', () => {
     expect(titlesOf(state)).toEqual(['1 A', '1.1 B', '1.1.1 C', 'Fin'])
     expect(titlesOf(state, 1)).toEqual(['1 A', 'Fin'])
     expect(activeContents(run(state, setContentsDepth(2)))?.depth).toBe(2)
-    expect(parseDocument(serializeDocument(state.doc)).eq(state.doc)).toBe(true)
+    expect(fromJson(toJson(state.doc)).eq(state.doc)).toBe(true)
   })
 
   it('prend la place du paragraphe vide où est le curseur', () => {

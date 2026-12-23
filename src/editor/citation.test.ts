@@ -2,7 +2,7 @@ import type { Node } from 'prosemirror-model'
 import { EditorState, NodeSelection, TextSelection, type Command } from 'prosemirror-state'
 import { describe, expect, it } from 'vitest'
 import { addSource, changeSource, cite, countCitations, deleteSources, removeCited, setCitedPage } from './citation'
-import { parseDocument, serializeDocument } from './file'
+import { fromJson, toJson } from './json'
 import { toLatex } from './latex'
 import { citationId, type CitedItem } from './references'
 import { schema } from './schema'
@@ -110,7 +110,7 @@ describe('sources', () => {
 
   it('les enregistre dans le fichier et refuse deux clés identiques', () => {
     const { doc } = run(start(p('a')), cite('hugo'))
-    expect(parseDocument(serializeDocument(doc)).eq(doc)).toBe(true)
+    expect(fromJson(toJson(doc)).eq(doc)).toBe(true)
     expect(() => run(start(p('a')), addSource(hugo))).toThrow('Source incorrecte')
   })
 })

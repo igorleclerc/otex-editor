@@ -64,8 +64,8 @@ jobs:
           hdiutil attach -nobrowse -mountpoint "$PWD/dmg" "$GITHUB_WORKSPACE"/src-tauri/target/release/bundle/dmg/*.dmg
           cp -R "dmg/OTex Editor.app" . && hdiutil detach dmg
           codesign --verify --deep --strict --verbose=2 "OTex Editor.app"
-          echo '{"format":"otex","version":13,"document":{"type":"doc","content":[{"type":"heading","attrs":{"level":1},"content":[{"type":"text","text":"Essai sur Mac"}]},{"type":"paragraph","content":[{"type":"text","text":"Bonjour."}]}]}}' > essai.otex
-          open -a "$PWD/OTex Editor.app" essai.otex
+          printf '%s\n' '\documentclass{article}' '\begin{document}' '\section{Essai sur Mac}' 'Bonjour.' '\end{document}' > essai.tex
+          open -a "$PWD/OTex Editor.app" essai.tex
           sleep 30
           screencapture -x "$RUNNER_TEMP/ecran.png"
           pgrep -x otex-editor

@@ -47,10 +47,10 @@ async function readPages(data: ArrayBuffer): Promise<PdfPage[]> {
 const measured = new Set<string>()
 
 /** Fait mesurer par LaTeX la mise en page du fichier ouvert, si son auteur est déjà de confiance. */
-export async function measureLayout(tex: TexFile, path: string | null, origin: string | null) {
+export async function measureLayout(tex: TexFile, path: string | null) {
   const { document: doc } = editor
   const guess = layoutOf(doc.attrs)
-  if (!isTauri() || tex.native || !guess || guess.isMeasured || !(await isTrusted(origin, tex, doc, false))) return
+  if (!isTauri() || tex.native || !guess || guess.isMeasured || !(await isTrusted(path, tex, doc, false))) return
   const preamble = preambleOf(doc, tex)
   const name = nameOf(preamble, tex)
   // Un essai raté le resterait.

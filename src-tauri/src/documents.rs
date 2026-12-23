@@ -1,4 +1,4 @@
-//! Lecture et écriture des documents `.tex`, et lecture des anciens documents `.otex`.
+//! Lecture et écriture des documents `.tex`.
 //!
 //! L'interface ne peut lire ou écrire que les fichiers choisis par l'utilisateur dans une
 //! fenêtre du système : leurs chemins sont retenus dans [`ChosenPaths`].
@@ -24,9 +24,6 @@ pub struct Format {
     pub name: &'static str,
     pub extension: &'static str,
 }
-
-/// L'ancien format d'OTex : il s'ouvre encore, mais ne s'écrit plus.
-const OTEX: &str = "otex";
 
 const TEX: Format = Format {
     title: "Enregistrer le document",
@@ -79,7 +76,7 @@ pub async fn open_document(
         .file()
         .set_parent(&window)
         .set_title("Ouvrir un document")
-        .add_filter("Documents LaTeX et OTex", &[TEX.extension, OTEX])
+        .add_filter("Documents LaTeX", &[TEX.extension])
         .blocking_pick_file();
     let Some(picked) = picked else {
         return Ok(None);
@@ -91,8 +88,7 @@ pub async fn open_document(
 /// Lit un document que l'utilisateur a choisi, et permet de l'enregistrer.
 pub fn read_document(path: PathBuf, chosen: &ChosenPaths) -> Result<OpenedDocument, String> {
     let contents = fs::read_to_string(&path).map_err(|error| {
-        let is_tex = has_extension(&path, TEX.extension);
-        if is_tex && error.kind() == ErrorKind::InvalidData {
+        if error.kind() == ErrorKind::InvalidData {
             "Ce fichier n'est pas en UTF-8. Convertissez-le, puis ouvrez-le de nouveau.".into()
         } else {
             describe(error)
@@ -141,7 +137,7 @@ pub async fn open_requested_document(
 }
 
 fn find_document(mut paths: impl Iterator<Item = PathBuf>) -> Option<PathBuf> {
-    paths.find(|path| has_extension(path, OTEX) || has_extension(path, TEX.extension))
+    paths.find(|path| has_extension(path, TEX.extension))
 }
 
 fn has_extension(path: &Path, extension: &str) -> bool {
@@ -331,7 +327,7 @@ pub fn describe(error: io::Error) -> String {
             "L'accès à ce fichier est refusé. Choisissez un autre dossier.".into()
         }
         ErrorKind::StorageFull => "Le disque est plein.".into(),
-        ErrorKind::InvalidData => "Ce fichier n'est pas un document OTex.".into(),
+        ErrorKind::InvalidData => "Ce fichier n'est pas un document LaTeX.".into(),
         _ => error.to_string(),
     }
 }
@@ -343,16 +339,16 @@ mod tests {
     #[test]
     fn ajoute_l_extension_sans_couper_le_nom() {
         assert_eq!(
-            with_extension(Path::new("a/rapport v1.2"), "otex"),
-            Path::new("a/rapport v1.2.otex")
+            with_extension(Path::new("a/rapport v1.2"), "tex"),
+            Path::new("a/rapport v1.2.tex")
         );
         assert_eq!(
-            with_extension(Path::new("a/b.otex"), "otex"),
-            Path::new("a/b.otex")
+            with_extension(Path::new("a/b.tex"), "tex"),
+            Path::new("a/b.tex")
         );
         assert_eq!(
-            with_extension(Path::new("a/B.OTEX"), "otex"),
-            Path::new("a/B.OTEX")
+            with_extension(Path::new("a/B.TEX"), "tex"),
+            Path::new("a/B.TEX")
         );
     }
 
@@ -407,7 +403,7 @@ mod tests {
     #[test]
     fn trouve_le_document_a_ouvrir_au_demarrage() {
         let find = |arguments: &[&str]| find_document(arguments.iter().map(PathBuf::from));
-        assert_eq!(find(&["--option", "a/é b.OTEX"]), Some("a/é b.OTEX".into()));
+        assert_eq!(find(&["--option", "a/é b.TEX"]), Some("a/é b.TEX".into()));
         assert_eq!(find(&["a.txt", "b.tex"]), Some("b.tex".into()));
         assert_eq!(find(&["a.txt"]), None);
         assert_eq!(find(&[]), None);
@@ -416,7 +412,7 @@ mod tests {
     #[test]
     fn remplace_le_contenu_sans_laisser_de_fichier_temporaire() {
         let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().join("é.otex");
+        let path = folder.path().join("é.tex");
         write_atomically(&path, b"un").unwrap();
         write_atomically(&path, b"deux").unwrap();
         assert_eq!(fs::read(&path).unwrap(), b"deux");
@@ -426,10 +422,10 @@ mod tests {
     #[test]
     fn garde_l_ancien_document_si_l_ecriture_echoue() {
         let folder = tempfile::tempdir().unwrap();
-        let path = folder.path().join("a.otex");
+        let path = folder.path().join("a.tex");
         fs::write(&path, b"ancien").unwrap();
         // Un dossier à la place du fichier temporaire empêche l'écriture.
-        fs::create_dir(folder.path().join("a.otex.tmp")).unwrap();
+        fs::create_dir(folder.path().join("a.tex.tmp")).unwrap();
         assert!(write_atomically(&path, b"nouveau").is_err());
         assert_eq!(fs::read(&path).unwrap(), b"ancien");
     }

@@ -4,7 +4,7 @@ import { CellSelection } from 'prosemirror-tables'
 import { describe, expect, it } from 'vitest'
 import { insertPageBreak, setAlign, setFont, setStyle, toggleList } from './commands'
 import { activeFigure, stopAtCaptionStart } from './figure'
-import { parseDocument, serializeDocument } from './file'
+import { fromJson, toJson } from './json'
 import { getNumbers } from './outline'
 import { schema } from './schema'
 import { columnShares } from './table-layout'
@@ -121,7 +121,7 @@ describe('tableau', () => {
 
   it('garde ses réglages dans le fichier', () => {
     const state = run(at(doc(table('a b'), p()), 'a'), setTable({ borders: 'grid', width: 60, header: false }))
-    expect(parseDocument(serializeDocument(state.doc)).eq(state.doc)).toBe(true)
+    expect(fromJson(toJson(state.doc)).eq(state.doc)).toBe(true)
   })
 
   it('adapte ce qui est collé à la place du curseur', () => {
