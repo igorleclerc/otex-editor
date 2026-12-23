@@ -99,7 +99,7 @@ fn find_image(root: &Path, name: &str, folders: &[String]) -> Option<PathBuf> {
     std::iter::once("")
         .chain(folders.iter().map(String::as_str))
         .flat_map(|folder| {
-            ["", ".png", ".jpg", ".jpeg"].map(|end| root.join(folder).join(format!("{name}{end}")))
+            ["", ".pdf", ".png", ".jpg", ".jpeg"].map(|end| root.join(folder).join(format!("{name}{end}")))
         })
         .find(|path| is_picture(path) && path.is_file())
         .filter(|path| fs::metadata(path).is_ok_and(|data| data.len() <= LARGEST_IMAGE))
@@ -163,7 +163,7 @@ fn is_latex(path: &Path) -> bool {
 /// Seulement des images : un document ne doit pas pouvoir faire lire autre chose.
 fn is_picture(path: &Path) -> bool {
     path.extension().is_some_and(|extension| {
-        ["png", "jpg", "jpeg"]
+        ["pdf", "png", "jpg", "jpeg"]
             .iter()
             .any(|known| extension.eq_ignore_ascii_case(known))
     })
