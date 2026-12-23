@@ -1,7 +1,7 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { setLanguage } from '../i18n/index.svelte'
 import type { Language } from '../i18n/translate'
-import type { IconSet } from '../ui/icons/sets'
+import { ICON_SETS, type IconSet } from '../ui/icons/names'
 
 export type Theme = 'light' | 'dark' | 'system'
 
@@ -23,7 +23,7 @@ const DEFAULTS: Preferences = { theme: 'light', darkPage: false, icons: 'lucide'
 const CHOICES: { [Key in keyof Preferences]: readonly Preferences[Key][] } = {
   theme: ['light', 'dark', 'system'],
   darkPage: [false, true],
-  icons: ['lucide', 'phosphor', 'phosphor-duotone', 'tabler'],
+  icons: ICON_SETS.map(({ id }) => id),
   language: ['system', 'fr', 'en'],
   autosave: [false, true],
   spelling: [false, true],

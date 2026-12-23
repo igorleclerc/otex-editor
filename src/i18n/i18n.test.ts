@@ -5,6 +5,7 @@ import { CITATION_STYLES, SOURCE_FIELDS, SOURCE_TYPES } from '../editor/sources'
 import { SLOTS } from '../editor/bands'
 import { FORMATS, MARGINS, ORIENTATIONS } from '../editor/sheet'
 import { createDocument, SECTORS, TEMPLATES, type TemplateId } from '../editor/templates'
+import { ICON_SETS } from '../ui/icons/names'
 import { ENGLISH } from './english'
 import { setLanguage, t } from './index.svelte'
 
@@ -35,7 +36,7 @@ const isText = (text: string) => /[éèêàçùûôîœ«]/i.test(text) || /^\p{
 const SAME = new Set<string>([
   ...['10.xxxx/…', 'https://…', 'REF-001', 'DOI', 'ISBN', 'APA 7', 'IEEE', 'Alt', 'Cmd', 'Ctrl', 'English'],
   ...['Latin Modern Roman', 'Latin Modern Sans', 'Times (Termes)', 'Palatino (Pagella)', 'Helvetica (Heros)'],
-  ...['Lucide', 'Phosphor', 'Phosphor Duotone', 'Tabler'],
+  ...ICON_SETS.map(({ label }) => label),
   // Du code, ou les mots que LaTeX écrit dans la langue du document.
   ...['Huge', 'Large', 'Ctrl+Entrée', 'Chapitre', 'Chapter', 'Table', 'Abstract', 'Bibliography', 'References', '1ʳᵉ éd'],
 ])

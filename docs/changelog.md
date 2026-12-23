@@ -6,6 +6,12 @@ outline: 2
 
 What changes in each version of OTex. The installers are on the [releases page](https://github.com/igorleclerc/otex-editor/releases).
 
+## 0.1.1
+
+- Settings are easier to browse, with sections, a search box and a preview of each theme.
+- Choose from sixteen icon sets instead of four.
+- See the version, the licence and useful links under **About** in the settings.
+
 ## 0.1.0
 
 The first public version.
