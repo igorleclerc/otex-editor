@@ -23,7 +23,7 @@ The [README](https://github.com/igorleclerc/otex-editor#readme) describes the st
 
 ## Improve this documentation
 
-Each page has a link at the bottom to suggest a change. To see the site on your computer:
+Each page has a link at the bottom to suggest a change. The pages are in `docs` in English, and in `docs/fr` in French. To see the site on your computer:
 
 ```sh
 cd docs

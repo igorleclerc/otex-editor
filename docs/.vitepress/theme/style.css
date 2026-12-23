@@ -51,3 +51,11 @@
 .vp-doc td:has(kbd) {
   white-space: nowrap;
 }
+
+/* Fenêtre étroite : ces deux pages restent dans le menu de gauche. */
+@media (min-width: 768px) and (max-width: 1119px) {
+  .VPNavBarMenu .VPNavBarMenuLink[href$='/changelog'],
+  .VPNavBarMenu .VPNavBarMenuLink[href$='/roadmap'] {
+    display: none;
+  }
+}
