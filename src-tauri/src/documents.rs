@@ -16,18 +16,20 @@ use serde::{Deserialize, Serialize};
 use tauri::{State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 
+use crate::lang::tr;
 use crate::{bib_file, bibliography::Source};
 
 /// Un format de fichier, tel que le présentent les fenêtres du système.
 pub struct Format {
-    pub title: &'static str,
-    pub name: &'static str,
+    /// En français, puis en anglais.
+    pub title: (&'static str, &'static str),
+    pub name: (&'static str, &'static str),
     pub extension: &'static str,
 }
 
 const TEX: Format = Format {
-    title: "Enregistrer le document",
-    name: "Document LaTeX",
+    title: ("Enregistrer le document", "Save document"),
+    name: ("Document LaTeX", "LaTeX document"),
     extension: "tex",
 };
 
@@ -75,8 +77,8 @@ pub async fn open_document(
         .dialog()
         .file()
         .set_parent(&window)
-        .set_title("Ouvrir un document")
-        .add_filter("Documents LaTeX", &[TEX.extension])
+        .set_title(tr("Ouvrir un document", "Open a document"))
+        .add_filter(tr("Documents LaTeX", "LaTeX documents"), &[TEX.extension])
         .blocking_pick_file();
     let Some(picked) = picked else {
         return Ok(None);
@@ -194,9 +196,9 @@ pub fn choose_destination(
         .dialog()
         .file()
         .set_parent(window)
-        .set_title(format.title)
+        .set_title(tr(format.title.0, format.title.1))
         .set_file_name(suggested_name)
-        .add_filter(format.name, &[format.extension])
+        .add_filter(tr(format.name.0, format.name.1), &[format.extension])
         .blocking_save_file();
     let Some(picked) = picked else {
         return Ok(None);
@@ -209,15 +211,16 @@ pub fn choose_destination(
         let name = path.file_name().unwrap_or_default().to_string_lossy();
         let replace = window
             .dialog()
-            .message(format!(
-                "« {name} » existe déjà. Voulez-vous le remplacer ?"
+            .message(tr(
+                format!("« {name} » existe déjà. Voulez-vous le remplacer ?"),
+                format!("“{name}” already exists. Do you want to replace it?"),
             ))
-            .title("Remplacer le fichier")
+            .title(tr("Remplacer le fichier", "Replace file"))
             .kind(MessageDialogKind::Warning)
             .parent(window)
             .buttons(MessageDialogButtons::OkCancelCustom(
-                "Remplacer".into(),
-                "Annuler".into(),
+                tr("Remplacer", "Replace").into(),
+                tr("Annuler", "Cancel").into(),
             ))
             .blocking_show();
         if !replace {
@@ -291,9 +294,10 @@ fn write_bibliography(folder: &Path, bibliography: &NewBibliography) -> Result<(
                 return Ok(());
             }
             if !bib_file::is_ours(&existing) {
-                return Err(format!(
-                    "« {} » existe déjà dans ce dossier et ne vient pas d'OTex. Enregistrez le document sous un autre nom, ou déplacez ce fichier.",
-                    bibliography.name
+                let name = &bibliography.name;
+                return Err(tr(
+                    format!("« {name} » existe déjà dans ce dossier et ne vient pas d'OTex. Enregistrez le document sous un autre nom, ou déplacez ce fichier."),
+                    format!("“{name}” already exists in this folder and was not made by OTex. Save the document under another name, or move that file."),
                 ));
             }
         }

@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.svelte'
 import type { Node } from 'prosemirror-model'
 import { describe, MISSING_TARGET, numberOf, withWord, type Targets } from './targets'
 import { mathMarkup } from './math-markup'
@@ -15,7 +16,7 @@ export function titleParts(title: Node, references: References | undefined, targ
       case 'cross_reference': {
         const target = targets.get(child.attrs.target)
         const shown = describe(target, child.attrs.form)
-        if (!shown) return MISSING_TARGET
+        if (!shown) return t(MISSING_TARGET)
         // Un titre qui en cite un autre pourrait se citer lui-même sans fin.
         return shown.shows === 'number' ? withWord(shown.word, numberOf(target!)) : '…'
       }

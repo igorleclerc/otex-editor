@@ -1,4 +1,5 @@
 import type { Mark, Node, Schema } from 'prosemirror-model'
+import type { Language } from '../i18n/translate'
 import { naturalWidth, type Picture } from './image'
 import { mathError } from './math'
 import { readLayout, type PageLayout } from './page-layout'
@@ -32,7 +33,7 @@ export interface TexDocument {
   /** Le nom que le fichier donne à chaque cible, d'après le nôtre. */
   labels: Map<string, string>
   /** Les réglages du fichier que la page peut suivre. */
-  settings: { hasChapters: boolean; fontSize: number; lineSpacing: number; citationStyle: CitationStyle; sources: Source[]; layout: PageLayout | null }
+  settings: { hasChapters: boolean; fontSize: number; lineSpacing: number; citationStyle: CitationStyle; sources: Source[]; language: Language; layout: PageLayout | null }
   latex: LatexSettings
   /** Les fichiers que le préambule inclut, à la suite. */
   included?: string
@@ -739,6 +740,7 @@ export function readTex(source: string, files: TexFiles): TexDocument {
                 : 'biblatex'
             : 'apa',
       sources: files.sources,
+      language: latex.isFrench ? 'fr' : 'en',
       layout: native ? null : readLayout(setup, options, hasChapters, latex.isFrench ? 'fr' : null),
       ...native?.settings,
     },

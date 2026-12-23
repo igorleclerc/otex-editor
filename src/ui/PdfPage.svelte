@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n/index.svelte'
   import type { PDFDocumentProxy } from 'pdfjs-dist'
 
   interface Props {
@@ -52,7 +53,7 @@
   }
 </script>
 
-<div class="page" role="img" aria-label="Page {number}" style:width="{width}px" style:height="{width * ratio}px" {@attach watch}>
+<div class="page" role="img" aria-label={t('Page {page}', { page: number })} style:width="{width}px" style:height="{width * ratio}px" {@attach watch}>
   <canvas bind:this={canvas}></canvas>
 </div>
 

@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from '../icons/Icon.svelte'
+  import { t } from '../../i18n/index.svelte'
   import { ui } from '../../state/ui.svelte'
   import Tabs from '../Tabs.svelte'
   import HomeTab from './HomeTab.svelte'
@@ -39,7 +40,7 @@
       onclick={ui.previewOpen ? ui.closePreview : ui.openPreview}
     >
       <Icon name="eye" size={16} />
-      Aperçu PDF
+      {t('Aperçu PDF')}
     </button>
   {/snippet}
 </Tabs>

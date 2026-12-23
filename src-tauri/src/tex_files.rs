@@ -8,6 +8,7 @@ use std::{
 use serde::Serialize;
 use tauri::{ipc::Response, State};
 
+use crate::lang::tr;
 use crate::{bib_file, bibliography::Source, documents::ChosenPaths};
 
 /// Une image plus lourde ralentirait l'éditeur.
@@ -56,7 +57,12 @@ pub fn read_tex_image(
     find_image(path.parent().unwrap_or(Path::new("")), &name, &folders)
         .and_then(|path| fs::read(path).ok())
         .map(Response::new)
-        .ok_or_else(|| format!("L'image « {name} » est introuvable."))
+        .ok_or_else(|| {
+            tr(
+                format!("L'image « {name} » est introuvable."),
+                format!("The image “{name}” cannot be found."),
+            )
+        })
 }
 
 fn find_image(root: &Path, name: &str, folders: &[String]) -> Option<PathBuf> {

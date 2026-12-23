@@ -1,5 +1,6 @@
 import type { Node } from 'prosemirror-model'
 import { NodeSelection, Plugin, type Command, type EditorState } from 'prosemirror-state'
+import { translate } from '../i18n/translate'
 import { listEntries, type ListKind } from './outline'
 import { schema } from './schema'
 
@@ -38,7 +39,7 @@ export function insertContents(kind: ListKind): Command {
     let pos = isEmptyLine ? null : findContents(doc, (node) => node.attrs.kind === kind)
     if (pos === null) {
       const blocks = [
-        nodes.heading.create({ level: 1, numbered: false }, schema.text(TITLES[kind])),
+        nodes.heading.create({ level: 1, numbered: false }, schema.text(translate(TITLES[kind], doc.attrs.language))),
         nodes.contents.create({ kind }),
       ]
       const last = findContents(doc, () => true)

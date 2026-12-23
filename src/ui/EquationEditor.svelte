@@ -1,5 +1,7 @@
 <script lang="ts">
   import Icon from './icons/Icon.svelte'
+  import { language, t } from '../i18n/index.svelte'
+  import { editor } from '../editor/editor.svelte'
   import { MathfieldElement } from 'mathlive'
   import { tick } from 'svelte'
   import { mathError, PALETTES, PLACEHOLDER, symbolPreview } from '../editor/math'
@@ -9,8 +11,10 @@
 
   MathfieldElement.fontsDirectory = null
   MathfieldElement.soundsDirectory = null
-  MathfieldElement.locale = 'fr'
-  MathfieldElement.decimalSeparator = ','
+  $effect(() => {
+    MathfieldElement.locale = language()
+    MathfieldElement.decimalSeparator = editor.language === 'fr' ? ',' : '.'
+  })
 
   const request = $derived(equationEditor.current)
   const categories = Object.keys(PALETTES)
@@ -41,7 +45,7 @@
   function createField(place: HTMLElement) {
     const mathfield = new MathfieldElement()
     mathfield.mathVirtualKeyboardPolicy = 'manual'
-    mathfield.setAttribute('aria-label', 'Équation')
+    mathfield.setAttribute('aria-label', t('Équation'))
     place.append(mathfield)
     mathfield.menuItems = []
     mathfield.letterShapeStyle = LETTER_SHAPES
@@ -132,13 +136,13 @@
     }}
   >
     <header>
-      <h2 id="equation-title">Éditeur d'équation</h2>
+      <h2 id="equation-title">{t("Éditeur d'équation")}</h2>
       <IconButton label="Fermer" onclick={() => request.answer(null)}>
         <Icon name="x" size={14} />
       </IconButton>
     </header>
     <div class="body">
-      <div class="categories" role="tablist" aria-label="Catégories" aria-orientation="vertical">
+      <div class="categories" role="tablist" aria-label={t('Catégories')} aria-orientation="vertical">
         {#each categories as name (name)}
           <button
             type="button"
@@ -147,7 +151,7 @@
             aria-controls="equation-symbols"
             onclick={() => (category = name)}
           >
-            {name}
+            {t(name)}
           </button>
         {/each}
       </div>
@@ -158,35 +162,35 @@
         </div>
         <p class={{ error }} role="status">
           {#if error}
-            {error}
+            {t(error)}
           {:else if inText}
-            Vous écrivez du texte. La flèche droite revient aux mathématiques.
+            {t('Vous écrivez du texte. La flèche droite revient aux mathématiques.')}
           {:else if hasEmptyBox}
-            Il reste une case vide à remplir ou à effacer. Tab passe à la case suivante.
+            {t('Il reste une case vide à remplir ou à effacer. Tab passe à la case suivante.')}
           {:else}
-            Cliquez sur un symbole pour l'insérer à la position du curseur. Tab passe à la case suivante.
+            {t("Cliquez sur un symbole pour l'insérer à la position du curseur. Tab passe à la case suivante.")}
           {/if}
         </p>
-        <div class={['symbols', { wide: category === 'Matrices' }]} id="equation-symbols" role="tabpanel" aria-label={category}>
+        <div class={['symbols', { wide: category === 'Matrices' }]} id="equation-symbols" role="tabpanel" aria-label={t(category)}>
           {#each PALETTES[category] as symbol (symbol.latex)}
             <!-- L'appui ne doit pas retirer le curseur de l'équation. -->
             <button
               type="button"
-              title={symbol.name}
-              aria-label={symbol.name}
+              title={t(symbol.name)}
+              aria-label={t(symbol.name)}
               onpointerdown={(event) => event.preventDefault()}
               onmousedown={(event) => event.preventDefault()}
-              onclick={() => insert(symbol.latex)}
+              onclick={() => insert(symbol.latex.replace('texte', t('texte')))}
             >
               <!-- eslint-disable-next-line svelte/no-at-html-tags -- symboles écrits dans math.ts -->
-              {@html mathMarkup(symbolPreview(symbol.latex))}
+              {@html mathMarkup(symbolPreview(symbol.latex.replace('texte', t('texte'))))}
             </button>
           {/each}
         </div>
         <details>
-          <summary>Voir le code LaTeX (pour les curieux)</summary>
+          <summary>{t('Voir le code LaTeX (pour les curieux)')}</summary>
           <textarea
-            aria-label="Code LaTeX"
+            aria-label={t('Code LaTeX')}
             rows="2"
             spellcheck="false"
             value={latex}
@@ -194,16 +198,16 @@
           ></textarea>
         </details>
         <div class="options">
-          <label><input type="radio" name="display" checked={display} onchange={() => (display = true)} /> Sur sa propre ligne</label>
-          <label><input type="radio" name="display" checked={!display} onchange={() => (display = false)} /> Dans le texte</label>
-          {#if display}<label><input type="checkbox" bind:checked={numbered} /> Numérotée</label>{/if}
+          <label><input type="radio" name="display" checked={display} onchange={() => (display = true)} /> {t('Sur sa propre ligne')}</label>
+          <label><input type="radio" name="display" checked={!display} onchange={() => (display = false)} /> {t('Dans le texte')}</label>
+          {#if display}<label><input type="checkbox" bind:checked={numbered} /> {t('Numérotée')}</label>{/if}
         </div>
       </div>
     </div>
     <footer>
-      <button type="button" onclick={() => request.answer(null)}>Annuler</button>
+      <button type="button" onclick={() => request.answer(null)}>{t('Annuler')}</button>
       <button type="button" class="primary" disabled={!ready} onclick={submit}>
-        {request.isNew ? "Insérer l'équation" : "Modifier l'équation"}
+        {t(request.isNew ? "Insérer l'équation" : "Modifier l'équation")}
       </button>
     </footer>
   </dialog>

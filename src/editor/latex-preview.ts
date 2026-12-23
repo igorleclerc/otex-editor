@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.svelte'
 import type { Node } from 'prosemirror-model'
 import { NodeSelection, Plugin, PluginKey, TextSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView, type NodeView } from 'prosemirror-view'
@@ -72,8 +73,8 @@ class Paintings {
   readonly #known = new Map<string, { painting: Painting | null; uses: (lookups: Lookups) => string }>()
   constructor(readonly settings: LatexSettings) {}
 
-  get(latex: string, setup: string, context: Omit<PaintContext, keyof LatexSettings | keyof Lookups>, lookups: Lookups, isInline: boolean): Painting | null {
-    const key = `${isInline}\n${setup}\n${context.fontSize} ${context.textWidth} ${Object.values(context.captionNames)}\n${latex}`
+  get(latex: string, setup: string, context: Omit<PaintContext, 'definitions' | 'pictures' | keyof Lookups>, lookups: Lookups, isInline: boolean): Painting | null {
+    const key = `${isInline} ${context.isFrench}\n${setup}\n${context.fontSize} ${context.textWidth} ${Object.values(context.captionNames)}\n${latex}`
     const known = this.#known.get(key)
     if (known && known.uses(lookups) === known.uses(NO_LOOKUPS)) return known.painting
     const asked: ((lookups: Lookups) => unknown)[] = []
@@ -100,7 +101,8 @@ function lookOf(doc: Node) {
   const layout = layoutOf(doc.attrs)
   return {
     fontSize: layout ? layout.text.size / PX_PER_PT : (doc.attrs.fontSize as number),
-    captionNames: { figure: captionName('figure', layout), table: captionName('table', layout) },
+    isFrench: doc.attrs.language === 'fr',
+    captionNames: { figure: captionName('figure', doc.attrs), table: captionName('table', doc.attrs) },
   }
 }
 
@@ -108,7 +110,7 @@ function lookOf(doc: Node) {
 function readBlocks(doc: Node, paintings: Paintings, lookups: Lookups): Map<number, Block> {
   const blocks = new Map<number, Block>()
   const counts = { chapter: 0, section: 0, figure: 0, table: 0, equation: 0 }
-  const { fontSize, captionNames } = lookOf(doc)
+  const look = lookOf(doc)
   const { textWidth, textHeight } = sheetOf(doc.attrs)
   let definitions = ''
   doc.forEach((node, pos) => {
@@ -124,7 +126,7 @@ function readBlocks(doc: Node, paintings: Paintings, lookups: Lookups): Map<numb
       const setup = `${definitions}${numbers.join('')}`
       const next = { ...counts }
       const nextNumber: PaintContext['nextNumber'] = (kind) => `${next.chapter ? `${next.chapter}.` : ''}${++next[kind]}`
-      const painting = paintings.get(`${definitions}${latex}`, setup, { fontSize, textWidth, textHeight, captionNames, nextNumber }, lookups, false)
+      const painting = paintings.get(`${definitions}${latex}`, setup, { ...look, textWidth, textHeight, nextNumber }, lookups, false)
       const isDefinition = DEFINITION.test(latex)
       if (isDefinition) definitions += `${latex}\n`
       const isDrawable = latex && !isDefinition && !UNDRAWABLE.test(latex) && !painting?.isExact
@@ -370,7 +372,7 @@ export function latexPreviews(draw: (sketches: Sketch[]) => Promise<DrawingResul
   })
 }
 
-const UNREADABLE: Painted = { tag: 'div', class: 'chip', children: ['Passage LaTeX que la page ne sait pas montrer'] }
+const unreadable = (): Painted => ({ tag: 'div', class: 'chip', children: [t('Passage LaTeX que la page ne sait pas montrer')] })
 
 const PARTS = '.par, tr:not(.sizes, .page-spacer), figcaption, li, pre, .equation'
 
@@ -387,7 +389,7 @@ export function latexBlockView(node: Node, view: EditorView, getPos: () => numbe
   const painted = document.createElement('div')
   code.dataset.latexCode = ''
   code.spellcheck = false
-  painted.title = 'Double-cliquez pour modifier le code LaTeX'
+  painted.title = t('Double-cliquez pour modifier le code LaTeX')
   painted.contentEditable = 'false'
   dom.append(painted, code)
   let shown = ''
@@ -409,14 +411,14 @@ export function latexBlockView(node: Node, view: EditorView, getPos: () => numbe
     painted.className = `painted${drawing ? ' image' : painting?.isFullPage ? ' full-page' : ''}`
     if (drawing) {
       const image = document.createElement('img')
-      image.alt = 'Aperçu du bloc LaTeX. Double-cliquez pour modifier son code.'
+      image.alt = t('Aperçu du bloc LaTeX. Double-cliquez pour modifier son code.')
       image.draggable = false
       image.src = drawing.src
       image.style.aspectRatio = String(1 / drawing.ratio)
       painted.replaceChildren(image)
       return
     }
-    painted.replaceChildren(...(painting?.children ?? [UNREADABLE]).map(toDom))
+    painted.replaceChildren(...(painting?.children ?? [unreadable()]).map(toDom))
     const parts = partsOf(dom)
     for (const index of breaks) {
       const part = parts[index]
@@ -460,7 +462,7 @@ export function latexInlineView(node: Node, view: EditorView, getPos: () => numb
   dom.contentEditable = 'false'
   painted.className = 'painted'
   field.spellcheck = false
-  field.setAttribute('aria-label', 'Commande LaTeX')
+  field.setAttribute('aria-label', t('Commande LaTeX'))
   dom.append(painted, field)
 
   const shown = () => (node.attrs.latex as string).trimEnd().replace(/\s+/g, ' ')

@@ -1,3 +1,4 @@
+import type { Language } from '../i18n/translate'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { untrack } from 'svelte'
 import { toggleMark } from 'prosemirror-commands'
@@ -130,6 +131,7 @@ class Editor {
   readonly font = $derived(activeFont(this.#state))
   readonly fontSize = $derived(activeFontSize(this.#state))
   /** Réglages de tout le document. */
+  readonly language = $derived(this.#doc.attrs.language as Language)
   readonly settings = $derived(this.#doc.attrs as { font: FontId; fontSize: number; lineSpacing: number; citationStyle: CitationStyle; template: string | null; sheet: SheetSettings; bands: Bands })
   /** Les dimensions d'une feuille, à 100 %. */
   readonly sheet = $derived(sheetOf(this.#doc.attrs))

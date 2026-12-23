@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../../i18n/index.svelte'
   import Icon from '../icons/Icon.svelte'
   import { setAlign, setFont, setFontSize, setStyle, toggleList, toggleQuote, type BlockStyle } from '../../editor/commands'
   import { editor } from '../../editor/editor.svelte'
@@ -18,7 +19,7 @@
     { id: 'normal', label: 'Normal' },
     { id: 'heading1', label: 'Titre 1' },
     { id: 'heading2', label: 'Titre 2' },
-    { id: 'quote', label: 'Citation' },
+    { id: 'quote', label: 'Citation##quote' },
   ]
 
   const sizes = ['8', '9', '10', '11', '12', '14', '16', '18', '20', '24']
@@ -57,9 +58,9 @@
       />
     </div>
     <div class="row">
-      <IconButton label="Gras (Ctrl+B)" {...mark('strong')}><b>G</b></IconButton>
+      <IconButton label="Gras (Ctrl+B)" {...mark('strong')}><b>{t('G')}</b></IconButton>
       <IconButton label="Italique (Ctrl+I)" {...mark('em')}><i>I</i></IconButton>
-      <IconButton label="Souligné (Ctrl+U)" {...mark('underline')}><u>S</u></IconButton>
+      <IconButton label="Souligné (Ctrl+U)" {...mark('underline')}><u>{t('S')}</u></IconButton>
       <IconButton label="Exposant" {...mark('superscript')}><Icon name="superscript" size={16} /></IconButton>
       <IconButton label="Indice" {...mark('subscript')}><Icon name="subscript" size={16} /></IconButton>
       <IconButton label="Petites capitales" {...mark('small_caps')}><Icon name="a-large-small" size={16} /></IconButton>
@@ -79,7 +80,7 @@
         pressed={editor.list === 'ordered_list'}
         onclick={() => editor.run(toggleList('ordered_list'))}><Icon name="list-ordered" size={16} /></IconButton>
       <IconButton
-        label="Citation"
+        label="Citation##quote"
         pressed={editor.style === 'quote'}
         onclick={() => editor.run(toggleQuote)}><Icon name="text-quote" size={16} /></IconButton>
     </div>
@@ -99,7 +100,7 @@
       aria-pressed={editor.style === id}
       onclick={() => editor.run(setStyle(id))}
     >
-      {label}
+      {t(label)}
     </button>
   {/each}
 </RibbonGroup>
@@ -111,16 +112,18 @@
   <RibbonButton large label="Citer" icon="book-marked" onclick={() => bibliography.open()} />
 </RibbonGroup>
 
-<RibbonGroup label="Édition">
+<RibbonGroup label="Édition##menu">
   <div class="col">
-    <RibbonButton label="Rechercher" icon="search" onclick={searchPanel.find} />
+    <RibbonButton label="Rechercher##find" icon="search" onclick={searchPanel.find} />
     <RibbonButton label="Remplacer" icon="replace" onclick={searchPanel.replace} />
   </div>
 </RibbonGroup>
 
 <style>
   .style {
-    width: 76px;
+    min-width: 76px;
+    padding: 0 var(--space-3);
+    white-space: nowrap;
     height: 52px;
     border: 1px solid var(--line);
     background: var(--bg-raised);

@@ -1,3 +1,5 @@
+import { t } from '../i18n/index.svelte'
+
 /** Découpe un fichier LaTeX. Chaque morceau garde sa place : il peut être recopié à l'identique. */
 
 interface Range {
@@ -30,12 +32,12 @@ export function tokenize(source: string, from = 0, to = source.length): TexNode[
   let position = from
 
   const fail = (message: string, at: number): never => {
-    throw new TexError(`${message} (ligne ${source.slice(0, at).split('\n').length})`)
+    throw new TexError(`${message} (${t('ligne {line}', { line: source.slice(0, at).split('\n').length })})`)
   }
   /** Avance jusqu'après `mark` et renvoie ce qui précède. */
   const until = (mark: string, start: number) => {
     const at = source.indexOf(mark, position)
-    if (at < 0 || at >= to) return fail(`« ${mark} » manque`, start)
+    if (at < 0 || at >= to) return fail(t('« {mark} » manque', { mark }), start)
     const content = source.slice(position, at)
     position = at + mark.length
     return content
@@ -44,7 +46,7 @@ export function tokenize(source: string, from = 0, to = source.length): TexNode[
   const math = (mark: string, start: number) => {
     const from = position
     while (position < to && !source.startsWith(mark, position)) position += source[position] === '\\' ? 2 : 1
-    if (position >= to) return fail(`« ${mark} » manque`, start)
+    if (position >= to) return fail(t('« {mark} » manque', { mark }), start)
     const content = source.slice(from, position)
     position += mark.length
     return content
@@ -52,7 +54,7 @@ export function tokenize(source: string, from = 0, to = source.length): TexNode[
 
   const readCommand = (start: number): TexNode | 'end' => {
     const name = /^(?:[a-zA-Z@]+|[^])/.exec(source.slice(start + 1, start + 80))?.[0]
-    if (!name) return fail('« \\ » est seul', start)
+    if (!name) return fail(t('« \\ » est seul'), start)
     position = start + 1 + name.length
     if (name === '(' || name === '[') {
       const latex = math(name === '(' ? '\\)' : '\\]', start)
@@ -69,7 +71,7 @@ export function tokenize(source: string, from = 0, to = source.length): TexNode[
       return { type: 'command', name, start, end: position }
     }
     const environment = /^\s*\{([^{}]*)\}/.exec(source.slice(position, position + 100))
-    if (!environment) return fail('« \\begin » sans nom', start)
+    if (!environment) return fail(t('« \\begin » sans nom'), start)
     const [opening, environmentName] = environment
     position += opening.length
     const bodyStart = position
@@ -111,7 +113,7 @@ export function tokenize(source: string, from = 0, to = source.length): TexNode[
         const children = read('}', start)
         nodes.push({ type: 'group', children, start, end: position })
       } else if (character === '}') {
-        fail('Une accolade est fermée sans avoir été ouverte', start)
+        fail(t('Une accolade est fermée sans avoir été ouverte'), start)
       } else if (character === '$') {
         const mark = source.startsWith('$$', position) ? '$$' : '$'
         position += mark.length
@@ -119,7 +121,7 @@ export function tokenize(source: string, from = 0, to = source.length): TexNode[
         nodes.push({ type: 'math', display: mark === '$$', latex, start, end: position })
       } else if (character === '\\') {
         const node = readCommand(start)
-        if (node === 'end') return fail('« \\end » ne correspond à aucun « \\begin »', start)
+        if (node === 'end') return fail(t('« \\end » ne correspond à aucun « \\begin »'), start)
         nodes.push(node)
       } else if ('[]&~#^_*'.includes(character)) {
         position++
@@ -129,7 +131,7 @@ export function tokenize(source: string, from = 0, to = source.length): TexNode[
         nodes.push({ type: 'text', value: source.slice(start, position), start, end: position })
       }
     }
-    if (closing) return fail(closing === '}' ? "Une accolade n'est pas refermée" : `« ${closing} » manque`, opened)
+    if (closing) return fail(closing === '}' ? t("Une accolade n'est pas refermée") : t('« {mark} » manque', { mark: closing }), opened)
     return nodes
   }
 

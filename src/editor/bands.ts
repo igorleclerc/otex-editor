@@ -1,4 +1,5 @@
 import type { Node } from 'prosemirror-model'
+import type { Language } from '../i18n/translate'
 import { getOutline } from './outline'
 import type { PageLayout } from './page-layout'
 import type { Sheet } from './sheet'
@@ -112,7 +113,7 @@ export interface BandValues {
 }
 
 /** Le texte d'une place, à l'écran. */
-export function slotText({ show, text = '' }: Slot, values: BandValues): string {
+export function slotText({ show, text = '' }: Slot, values: BandValues, language: Language): string {
   switch (show) {
     case 'none':
       return ''
@@ -123,7 +124,7 @@ export function slotText({ show, text = '' }: Slot, values: BandValues): string 
     case 'page':
       return String(values.page)
     case 'pages':
-      return `Page ${values.page} sur ${values.pages}`
+      return `Page ${values.page} ${language === 'fr' ? 'sur' : 'of'} ${values.pages}`
     case 'text':
       return text
   }

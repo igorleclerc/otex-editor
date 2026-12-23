@@ -1,7 +1,8 @@
 import '@fontsource-variable/inter'
 import { Channel, invoke, isTauri } from '@tauri-apps/api/core'
+import { t } from '../i18n/index.svelte'
 import { version } from '../../package.json'
-// Applique le thème choisi.
+// Applique le thème et la langue choisis.
 import '../state/settings.svelte'
 import '../styles/tokens.css'
 import './splash.css'
@@ -15,12 +16,15 @@ interface Shown {
 const bar = document.querySelector<HTMLProgressElement>('#progress')!
 const status = document.querySelector<HTMLElement>('#status')!
 const later = document.querySelector<HTMLButtonElement>('#later')!
-const loading = status.textContent
-document.querySelector('#version')!.textContent = version
+const loading = t('Chargement du moteur LaTeX…')
+status.textContent = loading
+later.textContent = t('Plus tard')
+bar.ariaLabel = t('Chargement')
+document.querySelector('.version')!.textContent = `${t('Version {version}', { version })} · ${t('logiciel libre')}`
 
 function show({ progress, update }: Shown) {
   bar.value = progress
-  status.textContent = update ? `Mise à jour vers la version ${update}…` : loading
+  status.textContent = update ? t('Mise à jour vers la version {version}…', { version: update }) : loading
   later.hidden = !update
 }
 

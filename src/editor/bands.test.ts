@@ -31,7 +31,7 @@ describe('en-tête et pied de page', () => {
   })
 
   it('écrit la page et le total', () => {
-    expect(slotText({ show: 'pages' }, { title: '', chapter: '', page: 2, pages: 5 })).toBe('Page 2 sur 5')
+    expect(slotText({ show: 'pages' }, { title: '', chapter: '', page: 2, pages: 5 }, 'fr')).toBe('Page 2 sur 5')
   })
 })
 

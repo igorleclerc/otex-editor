@@ -28,6 +28,8 @@ import {
   removeColumns,
   removeRows,
 } from '../editor/table'
+import { locale, t } from '../i18n/index.svelte'
+import type { Language } from '../i18n/translate'
 import { bandsDialog } from '../state/bands.svelte'
 import { bibliography } from '../state/bibliography.svelte'
 import { commandSearch } from '../state/command-search.svelte'
@@ -76,6 +78,12 @@ const align = (label: string, value: Align): MenuItem => ({
   checked: () => editor.align === value,
 })
 
+const language = (label: string, value: Language): MenuItem => ({
+  label,
+  action: () => editor.run(setDocumentAttr('language', value)),
+  checked: () => editor.language === value,
+})
+
 const clipboard: MenuItem[] = [
   { label: 'Couper', shortcut: 'Ctrl+X', action: editor.cut, enabled: () => editor.hasSelection },
   { label: 'Copier', shortcut: 'Ctrl+C', action: editor.copy, enabled: () => editor.hasSelection },
@@ -104,10 +112,10 @@ export const menus: { label: string; items: MenuEntry[]; /** Ses commandes agiss
     ],
   },
   {
-    label: 'Édition',
+    label: 'Édition##menu',
     onPage: true,
     items: [
-      { label: 'Annuler', shortcut: 'Ctrl+Z', action: editor.undo, enabled: () => editor.canUndo },
+      { label: 'Annuler##undo', shortcut: 'Ctrl+Z', action: editor.undo, enabled: () => editor.canUndo },
       { label: 'Rétablir', shortcut: 'Ctrl+Y', action: editor.redo, enabled: () => editor.canRedo },
       'separator',
       ...clipboard,
@@ -174,7 +182,7 @@ export const menus: { label: string; items: MenuEntry[]; /** Ses commandes agiss
       style('Titre 1', 'heading1'),
       style('Titre 2', 'heading2'),
       style('Titre 3', 'heading3'),
-      style('Citation', 'quote'),
+      style('Citation##quote', 'quote'),
       'separator',
       list('Liste à puces', 'bullet_list'),
       list('Liste numérotée', 'ordered_list'),
@@ -184,6 +192,9 @@ export const menus: { label: string; items: MenuEntry[]; /** Ses commandes agiss
       align('Justifier', 'justify'),
       'separator',
       { label: 'Format et marges de la page', action: () => ui.showRibbonTab('layout') },
+      language('Document en français', 'fr'),
+      language('Document en anglais', 'en'),
+      'separator',
       { label: 'En-tête et pied de page…', action: bandsDialog.open },
       {
         label: 'Numéros de page',
@@ -267,7 +278,7 @@ export function contextItems(): MenuEntry[] {
 }
 
 async function showStatistics() {
-  const count = new Intl.NumberFormat('fr-FR')
+  const count = new Intl.NumberFormat(locale())
   const { words, characters, figures, tables, equations, footnotes } = editor.statistics
   await dialog.notify('Statistiques du document', '', [
     ['Pages', count.format(editor.layout.pages)],
@@ -284,7 +295,7 @@ async function showStatistics() {
 
 async function showShortcuts() {
   await dialog.notify('Raccourcis clavier', '', [
-    ...commands.filter(({ shortcut }) => shortcut).map(({ label, shortcut }): [string, string] => [label.replace('…', ''), shortcut!]),
+    ...commands.filter(({ shortcut }) => shortcut).map(({ label, shortcut }): [string, string] => [t(label).replace('…', ''), shortcut!]),
     ['Résultat suivant', 'F3'],
     ['Résultat précédent', 'Maj+F3'],
     ['Aller à la ligne sans changer de paragraphe', 'Maj+Entrée'],

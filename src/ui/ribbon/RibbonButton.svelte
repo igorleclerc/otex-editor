@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../../i18n/index.svelte'
   import Icon from '../icons/Icon.svelte'
   import type { IconName } from '../icons/sets'
 
@@ -15,7 +16,7 @@
 
 <button type="button" class={{ large }} aria-pressed={pressed} {onclick}>
   <Icon name={icon} size={large ? 28 : 16} strokeWidth={large ? 1.3 : 1.5} />
-  <span>{label}</span>
+  <span>{t(label)}</span>
 </button>
 
 <style>

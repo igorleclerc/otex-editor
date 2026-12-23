@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n/index.svelte'
   import Icon from './icons/Icon.svelte'
   import type { MenuEntry, MenuItem } from './menus'
   import Shortcut from './Shortcut.svelte'
@@ -28,7 +29,7 @@
   }
 </script>
 
-<div class="popup" role="menu" aria-label={label} tabindex="-1" {onkeydown} {@attach (element) => element.focus()}>
+<div class="popup" role="menu" aria-label={t(label)} tabindex="-1" {onkeydown} {@attach (element) => element.focus()}>
   {#each items as item, i (i)}
     {#if item === 'separator'}
       <div class="separator" role="separator"></div>
@@ -42,7 +43,7 @@
         onclick={() => onchoose(item)}
       >
         <span class="check">{#if checked}<Icon name="check" size={14} />{/if}</span>
-        {item.label}
+        {t(item.label)}
         {#if item.shortcut}<span class="shortcut"><Shortcut keys={item.shortcut} /></span>{/if}
       </button>
     {/if}

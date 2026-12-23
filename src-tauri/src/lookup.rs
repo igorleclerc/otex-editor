@@ -10,6 +10,7 @@ use roxmltree::{Document, Node};
 use serde_json::Value;
 
 use crate::bibliography::{Fields, Source, SourceType};
+use crate::lang::tr;
 
 const OFFLINE: &str =
     "La recherche n'a pas abouti. Vérifiez votre connexion à Internet, puis réessayez.";
@@ -38,10 +39,11 @@ pub async fn find_source(identifier: String) -> Result<Source, String> {
         Identifier::Isbn(isbn) => (find_isbn(&client, isbn).await?, "ISBN"),
     };
     found.ok_or_else(|| {
-        format!(
-            "Aucune source trouvée pour cet {name}. Vérifiez-le, ou remplissez la fiche à la main."
+        tr(
+            format!("Aucune source trouvée pour cet {name}. Vérifiez-le, ou remplissez la fiche à la main.")
+                .replace("cet DOI", "ce DOI"),
+            format!("No source found for this {name}. Check it, or fill in the form by hand."),
         )
-        .replace("cet DOI", "ce DOI")
     })
 }
 

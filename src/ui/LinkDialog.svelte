@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './icons/Icon.svelte'
+  import { t } from '../i18n/index.svelte'
   import { cleanUrl } from '../editor/url'
   import { linkDialog } from '../state/link.svelte'
   import IconButton from './IconButton.svelte'
@@ -38,16 +39,16 @@
   >
     <form onsubmit={submit}>
       <header>
-        <h2 id="link-title">Lien</h2>
+        <h2 id="link-title">{t('Lien')}</h2>
         <IconButton label="Fermer" onclick={() => request.answer(null)}><Icon name="x" size={14} /></IconButton>
       </header>
       <div class="fields">
         <label>
-          Adresse
+          {t('Adresse')}
           <input
             type="text"
             name="address"
-            placeholder="www.exemple.fr ou nom@exemple.fr"
+            placeholder={t('www.exemple.fr ou nom@exemple.fr')}
             autocomplete="off"
             spellcheck="false"
             aria-invalid={isWrong}
@@ -57,18 +58,18 @@
           />
         </label>
         {#if isWrong}
-          <p id="link-error" role="alert">Cette adresse n'est pas celle d'une page web ou d'un courriel.</p>
+          <p id="link-error" role="alert">{t("Cette adresse n'est pas celle d'une page web ou d'un courriel.")}</p>
         {/if}
         {#if request.text !== null}
           <label>
-            Texte affiché
-            <input type="text" name="text" placeholder={address.trim() || 'Le texte du lien'} autocomplete="off" bind:value={text} />
+            {t('Texte affiché')}
+            <input type="text" name="text" placeholder={address.trim() || t('Le texte du lien')} autocomplete="off" bind:value={text} />
           </label>
         {/if}
       </div>
       <footer>
-        <button type="button" onclick={() => request.answer(null)}>Annuler</button>
-        <button type="submit" class="primary" disabled={!address.trim()}>{request.href ? 'Modifier' : 'Insérer'}</button>
+        <button type="button" onclick={() => request.answer(null)}>{t('Annuler')}</button>
+        <button type="submit" class="primary" disabled={!address.trim()}>{t(request.href ? 'Modifier' : 'Insérer')}</button>
       </footer>
     </form>
   </dialog>

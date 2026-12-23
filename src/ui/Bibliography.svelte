@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from './icons/Icon.svelte'
   import { tick, untrack } from 'svelte'
+  import { t } from '../i18n/index.svelte'
   import { changeSource, deleteSources } from '../editor/citation'
   import { editor } from '../editor/editor.svelte'
   import { formatSource, type Span } from '../editor/references'
@@ -40,7 +41,7 @@
       return
     }
     let current = true
-    void formatSource(source, editor.settings.citationStyle).then((text) => {
+    void formatSource(source, editor.settings.citationStyle, editor.language).then((text) => {
       if (current) preview = text
     })
     return () => (current = false)
@@ -105,7 +106,7 @@
     if (count) {
       const answer = await dialog.ask({
         title: 'Supprimer la source ?',
-        message: `« ${title || 'Sans titre'} » est citée ${count} fois. Ces citations seront aussi retirées du texte.`,
+        message: t('« {title} » est citée {count} fois. Ces citations seront aussi retirées du texte.', { title: title || t('Sans titre'), count }),
         actions: [
           { id: 'cancel', label: 'Annuler' },
           { id: 'delete', label: 'Supprimer' },
@@ -144,7 +145,7 @@
     }}
   >
     <header>
-      <h2 id="bibliography-title">Bibliographie</h2>
+      <h2 id="bibliography-title">{t('Bibliographie')}</h2>
       <IconButton label="Fermer" onclick={() => bibliography.close()}>
         <Icon name="x" size={14} />
       </IconButton>
@@ -154,36 +155,36 @@
         <div class="toolbar">
           <label class="search">
             <Icon name="search" size={14} />
-            <input type="text" aria-label="Rechercher une source" placeholder="Rechercher" bind:value={query} />
+            <input type="text" aria-label={t('Rechercher une source')} placeholder={t('Rechercher')} bind:value={query} />
           </label>
           <form class="lookup" onsubmit={find}>
-            <label for="lookup">DOI ou ISBN</label>
+            <label for="lookup">{t('DOI ou ISBN')}</label>
             <input
               id="lookup"
               type="text"
-              placeholder="10.xxxx/…"
+              placeholder={t('10.xxxx/…')}
               autocomplete="off"
               spellcheck="false"
               aria-describedby="lookup-answer"
               bind:value={identifier}
               oninput={() => (answer = null)}
             />
-            <button type="submit" class="add primary" aria-disabled={isSearching}>{isSearching ? 'Recherche…' : 'Ajouter'}</button>
+            <button type="submit" class="add primary" aria-disabled={isSearching}>{t(isSearching ? 'Recherche…' : 'Ajouter')}</button>
           </form>
-          <button type="button" class="add" onclick={add}><Icon name="plus" size={14} /> Nouvelle source</button>
-          <button type="button" class="add" onclick={bibliography.import}><Icon name="import" size={14} /> Importer un .bib</button>
+          <button type="button" class="add" onclick={add}><Icon name="plus" size={14} /> {t('Nouvelle source')}</button>
+          <button type="button" class="add" onclick={bibliography.import}><Icon name="import" size={14} /> {t('Importer un .bib')}</button>
         </div>
-        <p id="lookup-answer" class={['answer', { wrong: answer?.isError }]} role="status">{answer?.text}</p>
+        <p id="lookup-answer" class={['answer', { wrong: answer?.isError }]} role="status">{answer && t(answer.text)}</p>
         <div class="scroll">
           {#if editor.sources.length}
             <table>
               <thead>
                 <tr>
-                  <th scope="col" style:width="26%">Auteurs</th>
-                  <th scope="col" style:width="38%">Titre</th>
-                  <th scope="col" style:width="9%">Année</th>
-                  <th scope="col" style:width="15%">Type</th>
-                  <th scope="col" style:width="12%">Citée</th>
+                  <th scope="col" style:width="26%">{t('Auteurs')}</th>
+                  <th scope="col" style:width="38%">{t('Titre')}</th>
+                  <th scope="col" style:width="9%">{t('Année')}</th>
+                  <th scope="col" style:width="15%">{t('Type')}</th>
+                  <th scope="col" style:width="12%">{t('Citée')}</th>
                 </tr>
               </thead>
               <tbody>
@@ -198,11 +199,11 @@
                     onkeydown={moveSelection}
                   >
                     <td>{familyNames(row.author).join(', ') || '—'}</td>
-                    <td class="title">{row.title || 'Sans titre'}</td>
+                    <td class="title">{row.title || t('Sans titre')}</td>
                     <td>{row.date?.slice(0, 4)}</td>
-                    <td>{SOURCE_TYPES[row.type]}</td>
+                    <td>{t(SOURCE_TYPES[row.type])}</td>
                     <td>
-                      {#if count}{count} fois{:else}<span class="uncited">Non citée</span>{/if}
+                      {#if count}{t('{count} fois', { count })}{:else}<span class="uncited">{t('Non citée')}</span>{/if}
                     </td>
                   </tr>
                 {/each}
@@ -210,18 +211,17 @@
             </table>
           {:else}
             <p class="nothing">
-              Aucune source pour l'instant. Ajoutez un livre, un article ou une page web, puis citez-le dans le texte.
-              Depuis Zotero, exportez vos sources au format BibTeX, puis importez le fichier.
+              {t("Aucune source pour l'instant. Ajoutez un livre, un article ou une page web, puis citez-le dans le texte. Depuis Zotero, exportez vos sources au format BibTeX, puis importez le fichier.")}
             </p>
           {/if}
         </div>
       </div>
-      <aside aria-label="Source sélectionnée" bind:this={form}>
+      <aside aria-label={t('Source sélectionnée')} bind:this={form}>
         <div class="fields">
-          <h3>Source sélectionnée</h3>
+          <h3>{t('Source sélectionnée')}</h3>
           {#if source}
             <div class="field">
-              Type
+              {t('Type')}
               <Select
                 label="Type"
                 large
@@ -233,10 +233,10 @@
               />
             </div>
             <label class="field">
-              Auteurs, un par ligne
+              {t('Auteurs, un par ligne')}
               <textarea
                 rows={Math.min(5, Math.max(2, (source.author ?? '').split('\n').length))}
-                placeholder="Nom, Prénom"
+                placeholder={t('Nom, Prénom')}
                 spellcheck="false"
                 value={source.author ?? ''}
                 oninput={(event) => change({ author: event.currentTarget.value })}
@@ -246,21 +246,21 @@
               {const value = $derived(source[field] ?? '')}
               {const wrong = $derived(field === 'date' && value !== '' && !readDate(value))}
               <label class={['field', { half }]}>
-                {label}
+                {t(label)}
                 <input
                   type={isDay ? 'date' : 'text'}
-                  {placeholder}
+                  placeholder={placeholder && t(placeholder)}
                   {value}
                   aria-invalid={wrong}
                   spellcheck="false"
                   onchange={(event) => changeField(field, event.currentTarget.value)}
                   oninput={(event) => change({ [field]: event.currentTarget.value })}
                 />
-                {#if wrong}<span class="wrong">Écrivez une année, comme 2024.</span>{/if}
+                {#if wrong}<span class="wrong">{t('Écrivez une année, comme 2024.')}</span>{/if}
               </label>
             {/each}
             <label class="field">
-              Clé de citation
+              {t('Clé de citation')}
               <input
                 type="text"
                 class="key"
@@ -273,14 +273,14 @@
                 }}
               />
             </label>
-            <button type="button" class="delete" onclick={() => remove(source)}>Supprimer la source</button>
+            <button type="button" class="delete" onclick={() => remove(source)}>{t('Supprimer la source')}</button>
           {:else}
-            <p>Choisissez une source dans la liste, ou ajoutez-en une.</p>
+            <p>{t('Choisissez une source dans la liste, ou ajoutez-en une.')}</p>
           {/if}
         </div>
         {#if preview.length}
           <div class="preview">
-            <span>Rendu : {CITATION_STYLES[editor.settings.citationStyle]}</span>
+            <span>{t('Rendu : {style}', { style: t(CITATION_STYLES[editor.settings.citationStyle]) })}</span>
             <div>
               {#each preview as { text, italic, bold, superscript }, i (i)}
                 <svelte:element this={superscript ? 'sup' : 'span'} class={{ italic, bold }}>{text}</svelte:element>
@@ -292,12 +292,11 @@
     </div>
     <footer>
       <span>
-        {editor.sources.length}
-        {editor.sources.length > 1 ? 'sources' : 'source'}{uncited ? ` · ${uncited} non citée${uncited > 1 ? 's' : ''}` : ''}
+        {t('{count} {count|source|sources}', { count: editor.sources.length })}{uncited ? ` · ${t('{count} {count|non citée|non citées}', { count: uncited })}` : ''}
       </span>
-      <button type="button" onclick={() => bibliography.close()}>Fermer</button>
+      <button type="button" onclick={() => bibliography.close()}>{t('Fermer')}</button>
       <button type="button" class="primary" disabled={!source || isBlank(source)} onclick={bibliography.cite}>
-        {editor.citation ? 'Ajouter à la citation' : 'Citer dans le texte'}
+        {t(editor.citation ? 'Ajouter à la citation' : 'Citer dans le texte')}
       </button>
     </footer>
   </dialog>

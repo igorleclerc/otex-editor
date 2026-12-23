@@ -1,20 +1,21 @@
 <script lang="ts">
   import Icon from './icons/Icon.svelte'
+  import { t } from '../i18n/index.svelte'
   import { appendSection } from '../editor/commands'
   import { editor } from '../editor/editor.svelte'
   import { ui } from '../state/ui.svelte'
   import IconButton from './IconButton.svelte'
 </script>
 
-<aside aria-label="Plan du document">
+<aside aria-label={t('Plan du document')}>
   <div class="head">
-    Plan du document
+    {t('Plan du document')}
     <IconButton label="Replier le plan" onclick={() => (ui.outlineOpen = false)}>
       <Icon name="chevrons-left" size={14} />
     </IconButton>
   </div>
-  <nav aria-label="Sections">
-    {#if editor.titlePage}<button type="button" onclick={editor.showTop}>Page de garde</button>{/if}
+  <nav aria-label={t('Sections')}>
+    {#if editor.titlePage}<button type="button" onclick={editor.showTop}>{t('Page de garde')}</button>{/if}
     {#each editor.outline as item (item.pos)}
       <button
         type="button"
@@ -23,14 +24,14 @@
         onclick={() => editor.goTo(item.pos)}
       >
         {item.number}
-        {item.title || 'Titre vide'}
+        {item.title || t('Titre vide')}
       </button>
     {:else}
-      <p>Appliquez le style Titre 1 à une ligne pour la voir ici.</p>
+      <p>{t('Appliquez le style Titre 1 à une ligne pour la voir ici.')}</p>
     {/each}
   </nav>
   <div class="foot">
-    <button type="button" class="add" onclick={() => editor.run(appendSection)}><Icon name="plus" size={14} />Ajouter une section</button>
+    <button type="button" class="add" onclick={() => editor.run(appendSection)}><Icon name="plus" size={14} />{t('Ajouter une section')}</button>
   </div>
 </aside>
 

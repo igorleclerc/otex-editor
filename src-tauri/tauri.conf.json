@@ -63,20 +63,20 @@
     "windows": {
       "nsis": {
         "installMode": "currentUser",
-        "languages": ["French"]
+        "languages": ["English", "French"]
       }
     },
     "fileAssociations": [
       {
         "ext": ["tex"],
-        "name": "Document LaTeX",
-        "description": "Document LaTeX",
+        "name": "LaTeX document",
+        "description": "LaTeX document",
         "mimeType": "text/x-tex",
         "role": "Editor"
       }
     ],
     "category": "Productivity",
-    "shortDescription": "Éditeur LaTeX moderne et simple",
+    "shortDescription": "Modern, simple LaTeX editor",
     "externalBin": ["binaries/otex-tectonic"],
     "resources": {
       "binaries/latex-files.tar.gz": "latex-files.tar.gz",

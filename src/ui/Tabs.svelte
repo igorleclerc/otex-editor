@@ -1,4 +1,5 @@
 <script lang="ts" generics="Id extends string">
+  import { t } from '../i18n/index.svelte'
   import type { Snippet } from 'svelte'
 
   interface Props {
@@ -28,7 +29,7 @@
 </script>
 
 <div class="tabs" style:height>
-  <div class="list" role="tablist" tabindex="-1" aria-label={label} bind:this={list} {onkeydown}>
+  <div class="list" role="tablist" tabindex="-1" aria-label={t(label)} bind:this={list} {onkeydown}>
     {#each tabs as tab (tab.id)}
       <button
         type="button"
@@ -40,7 +41,7 @@
         style:padding="0 {padding}"
         onclick={() => (active = tab.id)}
       >
-        {tab.label}
+        {t(tab.label)}
       </button>
     {/each}
   </div>

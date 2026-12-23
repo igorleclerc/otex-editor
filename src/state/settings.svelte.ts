@@ -1,3 +1,6 @@
+import { invoke, isTauri } from '@tauri-apps/api/core'
+import { setLanguage } from '../i18n/index.svelte'
+import type { Language } from '../i18n/translate'
 import type { IconSet } from '../ui/icons/sets'
 
 export type Theme = 'light' | 'dark' | 'system'
@@ -8,16 +11,18 @@ interface Preferences {
   /** La page suit le thème sombre. Le PDF, lui, reste toujours blanc. */
   darkPage: boolean
   icons: IconSet
+  language: Language | 'system'
   /** Enregistre dans le fichier après chaque pause. Un document sans fichier garde seulement sa copie de secours. */
   autosave: boolean
 }
 
 const STORE = 'otex.settings'
-const DEFAULTS: Preferences = { theme: 'light', darkPage: false, icons: 'lucide', autosave: false }
+const DEFAULTS: Preferences = { theme: 'light', darkPage: false, icons: 'lucide', language: 'system', autosave: false }
 const CHOICES: { [Key in keyof Preferences]: readonly Preferences[Key][] } = {
   theme: ['light', 'dark', 'system'],
   darkPage: [false, true],
   icons: ['lucide', 'phosphor', 'phosphor-duotone', 'tabler'],
+  language: ['system', 'fr', 'en'],
   autosave: [false, true],
 }
 
@@ -46,6 +51,7 @@ class Settings {
   readonly isDark = $derived(this.theme === 'system' ? this.#isSystemDark : this.theme === 'dark')
   readonly darkPage = $derived(this.#preferences.darkPage)
   readonly icons = $derived(this.#preferences.icons)
+  readonly language = $derived(this.#preferences.language)
   readonly autosave = $derived(this.#preferences.autosave)
 
   constructor() {
@@ -56,6 +62,16 @@ class Settings {
     }
     system.addEventListener('change', follow)
     follow()
+    this.#useLanguage()
+  }
+
+  /** Le français pour qui a son système en français, l'anglais pour tous les autres. */
+  #useLanguage() {
+    const language = this.language === 'system' ? (/^fr\b/i.test(navigator.language) ? 'fr' : 'en') : this.language
+    setLanguage(language)
+    document.documentElement.lang = language
+    // Les fenêtres du système et la barre de menus du Mac suivent.
+    if (isTauri()) void invoke('set_language', { language })
   }
 
   #showTheme() {
@@ -66,6 +82,7 @@ class Settings {
     this.#preferences = { ...this.#preferences, ...changes }
     localStorage.setItem(STORE, JSON.stringify(this.#preferences))
     this.#showTheme()
+    if (changes.language) this.#useLanguage()
   }
 
   open = () => {

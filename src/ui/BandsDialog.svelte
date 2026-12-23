@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './icons/Icon.svelte'
+  import { t } from '../i18n/index.svelte'
   import { isEmptyBand, SLOTS, slotText, type SlotKind } from '../editor/bands'
   import { editor } from '../editor/editor.svelte'
   import { FONTS } from '../editor/typography'
@@ -16,8 +17,8 @@
 
   const draft = $derived(bandsDialog.draft)
   const values = $derived({
-    title: editor.title ?? 'Titre du document',
-    chapter: editor.outline.find(({ level, title }) => level === 1 && title)?.title ?? 'Titre du chapitre',
+    title: editor.title ?? t('Titre du document'),
+    chapter: editor.outline.find(({ level, title }) => level === 1 && title)?.title ?? t('Titre du chapitre'),
     page: 2,
     pages: Math.max(2, editor.layout.pages),
   })
@@ -39,7 +40,7 @@
       }}
     >
       <header>
-        <h2 id="bands-title">En-tête et pied de page</h2>
+        <h2 id="bands-title">{t('En-tête et pied de page')}</h2>
         <IconButton label="Fermer" onclick={bandsDialog.close}><Icon name="x" size={14} /></IconButton>
       </header>
       <div class="body">
@@ -47,7 +48,7 @@
           {#each BANDS as { name } (name)}
             <div class={['band', name, { rule: name === 'header' && draft.rule && !isEmptyBand(draft.header) }]}>
               {#each draft[name] as slot, i (i)}
-                <span>{slotText(slot, values)}</span>
+                <span>{slotText(slot, values, editor.language)}</span>
               {/each}
             </div>
             {#if name === 'header'}
@@ -59,12 +60,12 @@
         </div>
         {#each BANDS as { name, label } (name)}
           <fieldset>
-            <legend>{label}</legend>
+            <legend>{t(label)}</legend>
             {#each draft[name] as slot, i (i)}
               <div class="slot">
-                <span aria-hidden="true">{PLACES[i]}</span>
+                <span aria-hidden="true">{t(PLACES[i])}</span>
                 <Select
-                  label="{label}, {PLACES[i].toLowerCase()}"
+                  label="{t(label)}, {t(PLACES[i]).toLowerCase()}"
                   large
                   options={Object.values(SLOTS)}
                   bind:value={
@@ -74,8 +75,8 @@
                 {#if slot.show === 'text'}
                   <input
                     type="text"
-                    aria-label="{label}, texte {PLACES[i].toLowerCase()}"
-                    placeholder="Votre texte"
+                    aria-label="{t(label)}, {t('texte')} {t(PLACES[i]).toLowerCase()}"
+                    placeholder={t('Votre texte')}
                     maxlength="80"
                     bind:value={() => slot.text ?? '', (text) => (slot.text = text)}
                   />
@@ -86,13 +87,13 @@
         {/each}
         <label class="check">
           <input type="checkbox" bind:checked={draft.rule} />
-          Tracer un filet sous l'en-tête
+          {t("Tracer un filet sous l'en-tête")}
         </label>
-        <p>La page de garde n'a ni en-tête ni pied de page.</p>
+        <p>{t("La page de garde n'a ni en-tête ni pied de page.")}</p>
       </div>
       <footer>
-        <button type="button" onclick={bandsDialog.close}>Annuler</button>
-        <button type="submit" class="primary">Appliquer</button>
+        <button type="button" onclick={bandsDialog.close}>{t('Annuler')}</button>
+        <button type="submit" class="primary">{t('Appliquer')}</button>
       </footer>
     </form>
   </dialog>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n/index.svelte'
   import Icon from './icons/Icon.svelte'
 
   interface Props {
@@ -7,14 +8,16 @@
     value?: string
     width?: string
     large?: boolean
+    /** Sans cadre, dans la barre d'état. */
+    plain?: boolean
   }
-  let { label, options, value = $bindable(options[0]), width = '100%', large = false }: Props = $props()
+  let { label, options, value = $bindable(options[0]), width = '100%', large = false, plain = false }: Props = $props()
 </script>
 
-<span class={["select", { large }]} style:width>
-  <select aria-label={label} title={label} bind:value>
+<span class={["select", { large, plain }]} style:width>
+  <select aria-label={t(label)} title={t(label)} bind:value>
     {#each options as option (option)}
-      <option>{option}</option>
+      <option value={option}>{t(option)}</option>
     {/each}
   </select>
   <Icon name="chevron-down" size={12} />
@@ -40,6 +43,14 @@
     border-radius: var(--radius-md);
     background: var(--bg-raised);
     text-overflow: ellipsis;
+  }
+  .plain select {
+    border-color: transparent;
+    background: none;
+    color: inherit;
+  }
+  .plain select:hover {
+    background: var(--bg-hover);
   }
   .large select {
     padding-left: var(--space-3);

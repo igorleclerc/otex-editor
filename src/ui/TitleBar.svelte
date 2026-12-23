@@ -2,6 +2,7 @@
   import Icon from './icons/Icon.svelte'
   import { isTauri } from '@tauri-apps/api/core'
   import { getCurrentWindow } from '@tauri-apps/api/window'
+  import { t } from '../i18n/index.svelte'
   import { editor } from '../editor/editor.svelte'
   import { session } from '../state/document.svelte'
   import { ui } from '../state/ui.svelte'
@@ -15,7 +16,7 @@
 
 <header class={{ mac: isMac }} data-tauri-drag-region>
   <div class="left" data-tauri-drag-region>
-    <button type="button" class="logo" aria-label="Accueil" title="Accueil" disabled={ui.homeOpen} onclick={() => session.showHome()}>OT</button>
+    <button type="button" class="logo" aria-label={t('Accueil')} title={t('Accueil')} disabled={ui.homeOpen} onclick={() => session.showHome()}>OT</button>
     {#if !ui.homeOpen}
       <IconButton label="Enregistrer (Ctrl+S)" onclick={session.save}><Icon name="save" size={16} /></IconButton>
       <IconButton label="Annuler (Ctrl+Z)" disabled={!editor.canUndo} onclick={editor.undo}><Icon name="undo-2" size={16} /></IconButton>
@@ -28,13 +29,13 @@
   {/if}
   <div class="right" data-tauri-drag-region>
     {#if !isMac}
-      <button type="button" aria-label="Réduire" onclick={() => win?.minimize()}>
+      <button type="button" aria-label={t('Réduire')} onclick={() => win?.minimize()}>
         <Icon name="minus" size={14} />
       </button>
-      <button type="button" aria-label="Agrandir" onclick={() => win?.toggleMaximize()}>
+      <button type="button" aria-label={t('Agrandir')} onclick={() => win?.toggleMaximize()}>
         <Icon name="square" size={12} />
       </button>
-      <button type="button" class="close" aria-label="Fermer" onclick={() => win?.close()}>
+      <button type="button" class="close" aria-label={t('Fermer')} onclick={() => win?.close()}>
         <Icon name="x" size={14} />
       </button>
     {/if}

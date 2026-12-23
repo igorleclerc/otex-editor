@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../../i18n/index.svelte'
   import { editor } from '../../editor/editor.svelte'
   import { insertTable } from '../../editor/table'
   import RibbonButton from './RibbonButton.svelte'
@@ -41,8 +42,8 @@
   <RibbonButton large label="Tableau" icon="table" onclick={open} />
 </div>
 
-<div bind:this={popup} popover="auto" role="dialog" aria-label="Taille du tableau" tabindex="-1" {onkeydown}>
-  <p aria-live="polite">{rows} {rows > 1 ? 'lignes' : 'ligne'} × {columns} {columns > 1 ? 'colonnes' : 'colonne'}</p>
+<div bind:this={popup} popover="auto" role="dialog" aria-label={t('Taille du tableau')} tabindex="-1" {onkeydown}>
+  <p aria-live="polite">{t('{rows} {rows|ligne|lignes} × {columns} {columns|colonne|colonnes}', { rows, columns })}</p>
   <!-- Le clavier passe par les flèches et Entrée, sur le panneau entier. -->
   <div class="grid" style:grid-template-columns="repeat({COLUMNS}, 20px)">
     {#each { length: ROWS }, i (i)}

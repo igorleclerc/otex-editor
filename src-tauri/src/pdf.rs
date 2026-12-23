@@ -31,10 +31,11 @@ use crate::bib_file;
 use crate::documents::{
     choose_destination, describe, is_new_image, write_atomically, ChosenPaths, Format,
 };
+use crate::lang::tr;
 
 const PDF: Format = Format {
-    title: "Exporter en PDF",
-    name: "Document PDF",
+    title: ("Exporter en PDF", "Export as PDF"),
+    name: ("Document PDF", "PDF document"),
     extension: "pdf",
 };
 
@@ -242,9 +243,12 @@ impl Compiler {
             .stdout(Stdio::piped())
             .stderr(Stdio::piped());
         hide_console(&mut command);
-        let mut child = command
-            .spawn()
-            .map_err(|error| format!("Le moteur PDF n'a pas pu démarrer : {error}"))?;
+        let mut child = command.spawn().map_err(|error| {
+            tr(
+                format!("Le moteur PDF n'a pas pu démarrer : {error}"),
+                format!("The PDF engine could not start: {error}"),
+            )
+        })?;
         let stdout = child.stdout.take().expect("sortie redirigée");
         let mut stderr = child.stderr.take().expect("erreurs redirigées");
         *self.running.lock().unwrap() = Some(child);
@@ -506,16 +510,23 @@ fn explain(log: &str) -> String {
         "error decoding response body",
     ];
     if NETWORK.iter().any(|sign| log.contains(sign)) {
-        return "Le moteur PDF doit télécharger des fichiers LaTeX et n'y arrive pas. \
-                Vérifiez votre connexion à Internet, puis réessayez."
-            .into();
+        return tr(
+            "Le moteur PDF doit télécharger des fichiers LaTeX et n'y arrive pas. \
+             Vérifiez votre connexion à Internet, puis réessayez.",
+            "The PDF engine needs to download LaTeX files and cannot. \
+             Check your internet connection, then try again.",
+        )
+        .into();
     }
     if let Some((_, rest)) = log.split_once("! Undefined control sequence.\n") {
         // LaTeX coupe la ligne juste après la commande qu'il ne connaît pas.
         let place = rest.lines().find_map(|line| line.strip_prefix("l."));
         if let Some((line, read)) = place.and_then(|place| place.split_once(' ')) {
             if let Some(name) = read.rfind('\\').map(|start| read[start..].trim_end()) {
-                return format!("LaTeX ne connaît pas la commande « {name} », à la ligne {line} du fichier. Il manque peut-être une extension.");
+                return tr(
+                    format!("LaTeX ne connaît pas la commande « {name} », à la ligne {line} du fichier. Il manque peut-être une extension."),
+                    format!("LaTeX does not know the command “{name}”, on line {line} of the file. A package may be missing."),
+                );
             }
         }
     }
@@ -523,8 +534,14 @@ fn explain(log: &str) -> String {
         .lines()
         .find_map(|line| line.strip_prefix("! "))
         .or_else(|| log.lines().find_map(|line| line.strip_prefix("error: ")))
-        .unwrap_or("le moteur s'est arrêté sans explication");
-    format!("Le moteur PDF s'est arrêté : {cause}")
+        .unwrap_or(tr(
+            "le moteur s'est arrêté sans explication",
+            "the engine gave no explanation",
+        ));
+    tr(
+        format!("Le moteur PDF s'est arrêté : {cause}"),
+        format!("The PDF engine stopped: {cause}"),
+    )
 }
 
 #[cfg(test)]

@@ -8,7 +8,7 @@ const ids = Object.keys(TEMPLATES) as TemplateId[]
 describe('modèles', () => {
   it('créent des documents valables, qui s’enregistrent et se traduisent', () => {
     for (const id of ids) {
-      const doc = createDocument(id)
+      const doc = createDocument(id, 'fr')
       expect(() => doc.check(), id).not.toThrow()
       expect(fromJson(toJson(doc)).eq(doc), id).toBe(true)
       expect(() => toLatex(doc), id).not.toThrow()

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../../i18n/index.svelte'
   import { editor } from '../../editor/editor.svelte'
   import { insertFootnote, nextFootnote } from '../../editor/footnote'
   import { bibliography } from '../../state/bibliography.svelte'
@@ -11,7 +12,7 @@
 <RibbonGroup label="Citer">
   <RibbonButton large label="Insérer une citation" icon="book-marked" onclick={() => bibliography.open()} />
   <div class="col">
-    <span class="style">Style de citation</span>
+    <span class="style">{t('Style de citation')}</span>
     <CitationStyle width="170px" />
   </div>
 </RibbonGroup>

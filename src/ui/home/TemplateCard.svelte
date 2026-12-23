@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { language, t } from '../../i18n/index.svelte'
   import Icon from '../icons/Icon.svelte'
   import { DOMSerializer } from 'prosemirror-model'
   import { schema } from '../../editor/schema'
@@ -11,7 +12,7 @@
 
   const HEIGHT = 200
   const template = $derived(templateOf(id))
-  const doc = $derived(createDocument(id))
+  const doc = $derived(createDocument(id, language()))
   const { font, fontSize, lineSpacing, titlePage } = $derived(doc.attrs)
   const sheet = $derived(sheetOf(doc.attrs))
   const scale = $derived(HEIGHT / sheet.height)
@@ -26,7 +27,7 @@
       {#if id === 'blank'}
         <Icon name="plus" size={28} strokeWidth={1.3} />
       {:else if titlePage}
-        <TitlePageView page={titlePage} {font} {sheet} samples width={sheet.width * scale} />
+        <TitlePageView page={titlePage} {font} {sheet} language={language()} samples width={sheet.width * scale} />
       {:else}
         <span
           class="page"
@@ -41,8 +42,8 @@
       {/if}
     </span>
   </span>
-  <span class="label">{template.label}</span>
-  <span class="description">{template.description}</span>
+  <span class="label">{t(template.label)}</span>
+  <span class="description">{t(template.description)}</span>
 </button>
 
 <style>

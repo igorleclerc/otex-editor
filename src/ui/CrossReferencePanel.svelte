@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n/index.svelte'
   import { setCrossReferenceForm } from '../editor/cross-reference'
   import { editor } from '../editor/editor.svelte'
   import { describe, targetsById, type CrossReferenceForm } from '../editor/targets'
@@ -14,10 +15,10 @@
   )
 </script>
 
-<h2>Renvoi</h2>
+<h2>{t('Renvoi')}</h2>
 {#if target}
   <div class="field">
-    Texte
+    {t('Texte')}
     <Select
       label="Texte"
       large
@@ -28,11 +29,11 @@
       }
     />
   </div>
-  <button type="button" class="action" onclick={() => editor.goTo(target.pos)}>Voir la cible</button>
+  <button type="button" class="action" onclick={() => editor.goTo(target.pos)}>{t('Voir la cible')}</button>
 {/if}
-<button type="button" class="action" onclick={crossReference.open}>{target ? 'Changer la cible…' : 'Choisir une cible…'}</button>
+<button type="button" class="action" onclick={crossReference.open}>{t(target ? 'Changer la cible…' : 'Choisir une cible…')}</button>
 {#if target}
-  <p>Le numéro suit sa cible, même si l'ordre du document change. Un double clic sur le renvoi mène aussi à sa cible.</p>
+  <p>{t("Le numéro suit sa cible, même si l'ordre du document change. Un double clic sur le renvoi mène aussi à sa cible.")}</p>
 {:else}
-  <p>L'élément auquel ce renvoi menait n'est plus dans le document.</p>
+  <p>{t("L'élément auquel ce renvoi menait n'est plus dans le document.")}</p>
 {/if}

@@ -1,4 +1,5 @@
 import type { Node } from 'prosemirror-model'
+import type { Language } from '../i18n/translate'
 import { getNumbers, getOutline } from './outline'
 
 export type TargetKind = 'heading' | 'figure' | 'table_figure' | 'equation'
@@ -18,6 +19,8 @@ export interface Target {
   /** Le LaTeX d'une équation. */
   latex: string
   level: number
+  /** Celle du document, pour écrire « tableau 1 » ou « table 1 ». */
+  language: Language
   /** Le nom écrit dans le code, pour un élément d'un bloc LaTeX. */
   label?: string
 }
@@ -33,11 +36,12 @@ export function labelId(label: string): string {
 
 export function listTargets(doc: Node): Target[] {
   const raw: Target[] = []
+  const { language } = doc.attrs
   const numbers = new Map<number, string>([
     ...getOutline(doc).map(({ pos, number }) => [pos, number] as const),
     ...(['figure', 'table_figure', 'equation'] as const).flatMap((type) => [
       ...getNumbers(doc, type, (labels, number, pos) => {
-        for (const label of labels) raw.push({ pos, kind: type, id: labelId(label), number, title: null, latex: '', level: 0, label })
+        for (const label of labels) raw.push({ pos, kind: type, id: labelId(label), number, title: null, latex: '', level: 0, language, label })
       }),
     ]),
   ])
@@ -54,6 +58,7 @@ export function listTargets(doc: Node): Target[] {
       title: kind === 'equation' ? null : kind === 'heading' ? node : node.firstChild,
       latex: node.attrs.latex ?? '',
       level: (node.attrs.level ?? 0) + (doc.attrs.hasChapters ? 0 : 1),
+      language,
     })
     return false
   })
@@ -67,8 +72,12 @@ export const targetsById = (doc: Node): Targets =>
 
 export const MISSING_TARGET = '(renvoi sans cible)'
 
-const wordFor = ({ kind, level }: Target) =>
-  kind === 'heading' ? (level === 1 ? 'chapitre' : 'section') : { figure: 'figure', table_figure: 'tableau', equation: 'équation' }[kind]
+const WORDS: Record<Language, Record<Exclude<TargetKind, 'heading'> | 'chapter' | 'section', string>> = {
+  fr: { chapter: 'chapitre', section: 'section', figure: 'figure', table_figure: 'tableau', equation: 'équation' },
+  en: { chapter: 'chapter', section: 'section', figure: 'figure', table_figure: 'table', equation: 'equation' },
+}
+const wordFor = ({ kind, level, language }: Target) =>
+  WORDS[language][kind === 'heading' ? (level === 1 ? 'chapter' : 'section') : kind]
 
 /**
  * Ce qu'un renvoi écrit vraiment. Sans numéro, il se rabat sur le titre. `null` s'il n'a rien à écrire.

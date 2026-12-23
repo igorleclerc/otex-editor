@@ -7,6 +7,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { createServer } from 'vite'
 
 const folder = fileURLToPath(new URL('../src-tauri/binaries/', import.meta.url))
@@ -18,6 +19,7 @@ const stamp = join(folder, 'latex-files.id')
 async function trialDocuments() {
   const vite = await createServer({
     configFile: false,
+    plugins: [svelte()],
     appType: 'custom',
     logLevel: 'error',
     server: { middlewareMode: true, hmr: false, ws: false, watch: null },

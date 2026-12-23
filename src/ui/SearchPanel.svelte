@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './icons/Icon.svelte'
+  import { t } from '../i18n/index.svelte'
   import { editor } from '../editor/editor.svelte'
   import { searchPanel } from '../state/search.svelte'
   import IconButton from './IconButton.svelte'
@@ -8,8 +9,8 @@
   const count = $derived(editor.matches.length)
   const status = $derived.by(() => {
     if (!searchPanel.text) return ''
-    if (!count) return 'Aucun résultat'
-    return editor.match < 0 ? `${count} résultat${count > 1 ? 's' : ''}` : `${editor.match + 1} sur ${count}`
+    if (!count) return t('Aucun résultat')
+    return editor.match < 0 ? t('{count} {count|résultat|résultats}', { count }) : t('{match} sur {count}', { match: editor.match + 1, count })
   })
 
   /** Entrée passe au résultat suivant, Maj+Entrée au précédent. */
@@ -32,12 +33,12 @@
 
 {#if searchPanel.isOpen}
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-  <div class="search" role="search" aria-label="Rechercher dans le document" {onkeydown}>
+  <div class="search" role="search" aria-label={t('Rechercher dans le document')} {onkeydown}>
     <div class="line">
       <input
         type="text"
-        aria-label="Rechercher"
-        placeholder="Rechercher"
+        aria-label={t('Rechercher')}
+        placeholder={t('Rechercher')}
         spellcheck="false"
         bind:value={searchPanel.text}
         oninput={searchPanel.update}
@@ -66,13 +67,13 @@
         <input
           type="text"
           name="replacement"
-          aria-label="Remplacer par"
-          placeholder="Remplacer par"
+          aria-label={t('Remplacer par')}
+          placeholder={t('Remplacer par')}
           spellcheck="false"
           bind:value={searchPanel.replacement}
         />
-        <button type="button" disabled={!count} onclick={searchPanel.replaceOne}>Remplacer</button>
-        <button type="button" disabled={!count} onclick={searchPanel.replaceAll}>Tout remplacer</button>
+        <button type="button" disabled={!count} onclick={searchPanel.replaceOne}>{t('Remplacer')}</button>
+        <button type="button" disabled={!count} onclick={searchPanel.replaceAll}>{t('Tout remplacer')}</button>
       </div>
     {/if}
   </div>

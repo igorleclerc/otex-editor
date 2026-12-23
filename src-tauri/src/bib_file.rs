@@ -10,6 +10,7 @@ use tauri::WebviewWindow;
 use tauri_plugin_dialog::DialogExt;
 
 use crate::bibliography::{Fields, Source, SourceType};
+use crate::lang::tr;
 
 /// Demande un fichier `.bib` et renvoie ses sources, ou `None` si l'utilisateur annule.
 #[tauri::command]
@@ -18,8 +19,11 @@ pub async fn import_sources(window: WebviewWindow) -> Result<Option<Vec<Source>>
         .dialog()
         .file()
         .set_parent(&window)
-        .set_title("Importer des sources")
-        .add_filter("Bibliographie BibTeX", &["bib", "bibtex"])
+        .set_title(tr("Importer des sources", "Import sources"))
+        .add_filter(
+            tr("Bibliographie BibTeX", "BibTeX bibliography"),
+            &["bib", "bibtex"],
+        )
         .blocking_pick_file();
     let Some(picked) = picked else {
         return Ok(None);
@@ -257,13 +261,18 @@ fn describe(error: &ParseError, contents: &str) -> String {
         .get(..error.span.start)
         .map_or(1, |before| before.lines().count().max(1));
     match &error.kind {
-        ParseErrorKind::DuplicateKey(key) => {
-            format!("La clé « {key} » apparaît deux fois dans ce fichier.")
-        }
-        ParseErrorKind::UnknownAbbreviation(name) => {
-            format!("Ligne {line} : l'abréviation « {name} » n'est pas définie dans ce fichier.")
-        }
-        _ => format!("Ce fichier .bib contient une erreur près de la ligne {line}."),
+        ParseErrorKind::DuplicateKey(key) => tr(
+            format!("La clé « {key} » apparaît deux fois dans ce fichier."),
+            format!("The key “{key}” appears twice in this file."),
+        ),
+        ParseErrorKind::UnknownAbbreviation(name) => tr(
+            format!("Ligne {line} : l'abréviation « {name} » n'est pas définie dans ce fichier."),
+            format!("Line {line}: the abbreviation “{name}” is not defined in this file."),
+        ),
+        _ => tr(
+            format!("Ce fichier .bib contient une erreur près de la ligne {line}."),
+            format!("This .bib file has an error near line {line}."),
+        ),
     }
 }
 

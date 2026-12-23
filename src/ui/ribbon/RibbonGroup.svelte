@@ -1,12 +1,13 @@
 <script lang="ts">
+  import { t } from '../../i18n/index.svelte'
   import type { Snippet } from 'svelte'
 
   let { label, children }: { label: string; children: Snippet } = $props()
 </script>
 
-<div class="group" role="group" aria-label={label}>
+<div class="group" role="group" aria-label={t(label)}>
   <div class="tools">{@render children()}</div>
-  <div class="label" aria-hidden="true">{label}</div>
+  <div class="label" aria-hidden="true">{t(label)}</div>
 </div>
 
 <style>

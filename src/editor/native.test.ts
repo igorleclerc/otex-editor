@@ -38,7 +38,7 @@ function withoutEnd(doc: Node) {
 
 describe('fichiers .tex créés par OTex', () => {
   const documents: [string, Node][] = [
-    ...(Object.keys(TEMPLATES) as TemplateId[]).map((id): [string, Node] => [id, createDocument(id)]),
+    ...(Object.keys(TEMPLATES) as TemplateId[]).map((id): [string, Node] => [id, createDocument(id, 'fr')]),
     ['visite', sampleDocument],
     ...trialDocuments.map((doc, index): [string, Node] => [`essai ${index}`, doc]),
   ]
@@ -51,7 +51,7 @@ describe('fichiers .tex créés par OTex', () => {
   })
 
   it('gardent ce que l’auteur ajoute, et ses réglages', () => {
-    const doc = createDocument('report')
+    const doc = createDocument('report', 'fr')
     const { source } = writeTex(doc, newTexFile(doc))
     const changed = source.replace('\\begin{document}', '\\usepackage{tikz}\n\\begin{document}').replace('\n\\chapter{', '\n% note\n\\chapter{')
     const opened = reopen(changed, doc)
@@ -64,7 +64,7 @@ describe('fichiers .tex créés par OTex', () => {
   })
 
   it('deviennent des .tex ordinaires si leur préambule est modifié', () => {
-    const doc = createDocument('blank')
+    const doc = createDocument('blank', 'fr')
     const { source } = writeTex(doc, newTexFile(doc))
     const changed = source.replace('\\parindent}{0pt}', '\\parindent}{1cm}')
     const opened = reopen(changed, doc)

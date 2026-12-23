@@ -84,10 +84,10 @@ const bands: Bands = {
 /**
  * Documents d'essai pour `scripts/collect-latex.mjs`. Ils doivent employer tout ce que le schéma
  * permet : un fichier LaTeX qu'ils n'utilisent pas ne serait pas livré avec l'application.
- * Il en faut un par taille de base, car LaTeX a un fichier de réglages pour chacune.
+ * Il en faut un par taille de base, car LaTeX a un fichier de réglages pour chacune, et un par langue.
  */
-export const trialDocuments = [10, 11, 12].map((fontSize) =>
-  schema.node('doc', { fontSize, titlePage, bands }, [
+export const trialDocuments = ([[10, 'fr'], [11, 'fr'], [12, 'fr'], [10, 'en']] as const).map(([fontSize, language]) =>
+  schema.node('doc', { fontSize, language, titlePage, bands }, [
     ...[1, 2, 3].flatMap((level) =>
       [true, false].map((numbered) =>
         schema.node('heading', { level, numbered, id: `titre${level}${numbered}` }, [

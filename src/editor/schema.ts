@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.svelte'
 import { DOMParser, Fragment, Schema, type Node, type DOMOutputSpec, type MarkSpec, type NodeSpec } from 'prosemirror-model'
 
 import type { CrossReferenceForm } from './targets'
@@ -205,6 +206,13 @@ const nodes = {
       lineSpacing: { default: 1.5, validate: 'number' },
       /** Tout ce que l'auteur peut citer. Le document se suffit à lui-même. */
       sources: { default: [], validate: checkSources },
+      /** Pour les mots que LaTeX écrit lui-même, les coupures et l'orthographe. L'interface a la sienne. */
+      language: {
+        default: 'fr',
+        validate: (value: unknown) => {
+          if (value !== 'fr' && value !== 'en') throw new RangeError('Langue inconnue')
+        },
+      },
       citationStyle: { default: 'apa', validate: checkCitationStyle },
       /** Le premier niveau de titre est un chapitre. Faux dans un article écrit en LaTeX. */
       hasChapters: { default: true, validate: 'boolean' },
@@ -258,7 +266,7 @@ const nodes = {
     group: 'block',
     atom: true,
     parseDOM: [{ tag: 'div[data-page-break]' }],
-    toDOM: (): DOMOutputSpec => ['div', { 'data-page-break': '', class: 'page-break' }, 'Saut de page'],
+    toDOM: (): DOMOutputSpec => ['div', { 'data-page-break': '', class: 'page-break' }, t('Saut de page')],
   },
   /** Une équation sur sa propre ligne, écrite en LaTeX par l'éditeur d'équation. */
   equation: {

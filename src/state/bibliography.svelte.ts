@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.svelte'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { tick } from 'svelte'
 import { editor } from '../editor/editor.svelte'
@@ -65,12 +66,11 @@ class BibliographyState {
         editor.runInGroup(setSources(merged))
         this.selected = merged[before.length].key
       }
-      const s = (count: number) => (count > 1 ? 's' : '')
       await dialog.notify(
         'Import terminé',
         [
-          added ? `${added} source${s(added)} ajoutée${s(added)}.` : 'Aucune nouvelle source dans ce fichier.',
-          known ? `${known} source${s(known)} déjà dans la bibliographie, laissée${s(known)} telle${s(known)} quelle${s(known)}.` : '',
+          added ? t('{added} {added|source ajoutée|sources ajoutées}.', { added }) : t('Aucune nouvelle source dans ce fichier.'),
+          known ? t('{known} {known|source déjà dans la bibliographie, laissée telle quelle|sources déjà dans la bibliographie, laissées telles quelles}.', { known }) : '',
         ]
           .filter(Boolean)
           .join(' '),

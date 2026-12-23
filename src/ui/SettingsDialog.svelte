@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { t } from '../i18n/index.svelte'
   import { settings, type Theme } from '../state/settings.svelte'
   import IconButton from './IconButton.svelte'
   import Icon from './icons/Icon.svelte'
+  import Select from './Select.svelte'
   import { ICON_SETS, type IconName } from './icons/sets'
 
   const THEMES: { id: Theme; label: string }[] = [
@@ -9,6 +11,8 @@
     { id: 'dark', label: 'Sombre' },
     { id: 'system', label: 'Comme le système' },
   ]
+  const LANGUAGES = { system: 'Celle du système', fr: 'Français', en: 'English' } as const
+  const languages = Object.keys(LANGUAGES) as (keyof typeof LANGUAGES)[]
   const SAMPLES: IconName[] = ['save', 'search', 'image', 'table', 'book-marked']
   const close = () => (settings.isOpen = false)
 </script>
@@ -16,19 +20,19 @@
 {#if settings.isOpen}
   <dialog aria-labelledby="settings-title" {@attach (element) => element.showModal()} onclose={close}>
     <header>
-      <h2 id="settings-title">Réglages</h2>
+      <h2 id="settings-title">{t('Réglages')}</h2>
       <IconButton label="Fermer" onclick={close}><Icon name="x" size={14} /></IconButton>
     </header>
     <div class="body">
       <section>
-        <h3>Apparence</h3>
+        <h3>{t('Apparence')}</h3>
         <fieldset>
-          <legend>Thème</legend>
+          <legend>{t('Thème')}</legend>
           <div class="themes">
             {#each THEMES as { id, label } (id)}
               <label class="choice">
                 <input type="radio" name="theme" checked={settings.theme === id} onchange={() => settings.set({ theme: id })} />
-                {label}
+                {t(label)}
               </label>
             {/each}
           </div>
@@ -36,12 +40,12 @@
         <label class="check">
           <input type="checkbox" checked={settings.darkPage} onchange={(event) => settings.set({ darkPage: event.currentTarget.checked })} />
           <span>
-            Page sombre en thème sombre
-            <small>Sinon, la page reste blanche comme le papier. Le PDF n'est jamais modifié.</small>
+            {t('Page sombre en thème sombre')}
+            <small>{t("Sinon, la page reste blanche comme le papier. Le PDF n'est jamais modifié.")}</small>
           </span>
         </label>
         <fieldset>
-          <legend>Icônes</legend>
+          <legend>{t('Icônes')}</legend>
           <div class="sets">
             {#each ICON_SETS as { id, label } (id)}
               <label class="choice set">
@@ -54,14 +58,28 @@
         </fieldset>
       </section>
       <section>
-        <h3>Enregistrement</h3>
+        <h3>{t('Langue')}</h3>
+        <div class="language">
+          <Select
+            label="Langue de l'interface"
+            large
+            options={Object.values(LANGUAGES)}
+            bind:value={
+              () => LANGUAGES[settings.language],
+              (label) => settings.set({ language: languages.find((id) => LANGUAGES[id] === label)! })
+            }
+          />
+        </div>
+        <small>{t('Celle des nouveaux documents aussi. Chaque document garde ensuite la sienne, que vous choisissez en bas de la fenêtre.')}</small>
+      </section>
+      <section>
+        <h3>{t('Enregistrement')}</h3>
         <label class="check">
           <input type="checkbox" checked={settings.autosave} onchange={(event) => settings.set({ autosave: event.currentTarget.checked })} />
           <span>
-            Enregistrer automatiquement
+            {t('Enregistrer automatiquement')}
             <small>
-              Écrit dans le fichier dès que vous faites une pause. Sans cela, OTex garde tout de même une copie de secours, proposée après un
-              arrêt brutal.
+              {t('Écrit dans le fichier dès que vous faites une pause. Sans cela, OTex garde tout de même une copie de secours, proposée après un arrêt brutal.')}
             </small>
           </span>
         </label>
@@ -71,6 +89,9 @@
 {/if}
 
 <style>
+  .language {
+    width: 220px;
+  }
   dialog {
     width: 520px;
     padding: 0;

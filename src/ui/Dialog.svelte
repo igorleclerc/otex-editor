@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n/index.svelte'
   import Icon from './icons/Icon.svelte'
   import { dialog } from '../state/dialog.svelte'
   import IconButton from './IconButton.svelte'
@@ -21,16 +22,16 @@
     }}
   >
     <header>
-      <h2 id="dialog-title">{question.title}</h2>
+      <h2 id="dialog-title">{t(question.title)}</h2>
       <IconButton label="Fermer" onclick={() => question.answer(question.cancel)}>
         <Icon name="x" size={14} />
       </IconButton>
     </header>
-    {#if question.message}<p id="dialog-message">{question.message}</p>{/if}
+    {#if question.message}<p id="dialog-message">{t(question.message)}</p>{/if}
     {#if question.rows}
       <dl>
         {#each question.rows as [name, value] (name)}
-          <div><dt>{name}</dt><dd>{#if question.areShortcuts}<Shortcut keys={value} />{:else}{value}{/if}</dd></div>
+          <div><dt>{t(name)}</dt><dd>{#if question.areShortcuts}<Shortcut keys={value} />{:else}{t(value)}{/if}</dd></div>
         {/each}
       </dl>
     {/if}
@@ -41,7 +42,7 @@
           class={{ primary: i === question.actions.length - 1 }}
           onclick={() => question.answer(action.id)}
         >
-          {action.label}
+          {t(action.label)}
         </button>
       {/each}
     </footer>

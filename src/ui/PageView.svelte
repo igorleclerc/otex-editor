@@ -1,5 +1,6 @@
 <script lang="ts">
   import 'prosemirror-view/style/prosemirror.css'
+  import { t } from '../i18n/index.svelte'
   import { editor } from '../editor/editor.svelte'
   import { chapterStarts } from '../editor/bands'
   import { SHEET_GAP, sheetTop } from '../editor/sheet'
@@ -73,8 +74,8 @@
           </div>
         {/each}
         {#if editor.titlePage}
-          <button type="button" class="title-page" aria-label="Modifier la page de garde" onclick={titlePageWizard.open}>
-            <TitlePageView page={editor.titlePage} font={editor.settings.font} {sheet} samples={!editor.titlePage.fields.title} />
+          <button type="button" class="title-page" aria-label={t('Modifier la page de garde')} onclick={titlePageWizard.open}>
+            <TitlePageView page={editor.titlePage} font={editor.settings.font} language={editor.language} {sheet} samples={!editor.titlePage.fields.title} />
           </button>
         {/if}
         <div class="content" {@attach (element) => editor.mount(element)}></div>

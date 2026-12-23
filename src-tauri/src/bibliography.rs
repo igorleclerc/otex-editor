@@ -3,6 +3,7 @@
 use std::str::FromStr;
 use std::sync::{LazyLock, OnceLock};
 
+use crate::lang::Language;
 use hayagriva::archive::{locales, ArchivedStyle};
 use hayagriva::citationberg::taxonomy::Locator;
 use hayagriva::citationberg::{
@@ -33,10 +34,19 @@ pub enum StyleName {
 
 impl StyleName {
     /// Lire un style prend du temps : chacun n'est lu qu'une fois.
-    fn load(self) -> &'static IndependentStyle {
-        static STYLES: [OnceLock<IndependentStyle>; 7] = [const { OnceLock::new() }; 7];
-        STYLES[self as usize].get_or_init(|| {
+    fn load(self, language: Language) -> &'static IndependentStyle {
+        static STYLES: [[OnceLock<IndependentStyle>; 7]; 2] =
+            [const { [const { OnceLock::new() }; 7] }; 2];
+        let biblatex = || match language {
+            Language::Fr => BIBLATEX.to_string(),
+            Language::En => english_biblatex(),
+        };
+        STYLES[language as usize][self as usize].get_or_init(|| {
             let archived = match self {
+                Self::Iso690AuthorDate if language == Language::En => {
+                    ArchivedStyle::Iso690AuthorDate
+                }
+                Self::Iso690Numeric if language == Language::En => ArchivedStyle::Iso690Numeric,
                 Self::Apa => ArchivedStyle::AmericanPsychologicalAssociation,
                 Self::Ieee => ArchivedStyle::InstituteOfElectricalAndElectronicsEngineers,
                 Self::ChicagoAuthorDate => ArchivedStyle::ChicagoAuthorDate,
@@ -45,13 +55,10 @@ impl StyleName {
                     return parse_style(include_str!("../styles/iso690-author-date-fr.csl"))
                 }
                 // Le style « authoryear » de BibLaTeX, que suivent les fichiers `.tex` écrits ailleurs.
-                Self::Biblatex => {
-                    return parse_style(include_str!("../styles/biblatex-authoryear.csl"))
-                }
+                Self::Biblatex => return parse_style(&biblatex()),
                 Self::BiblatexInitials => {
                     return parse_style(
-                        &include_str!("../styles/biblatex-authoryear.csl")
-                            .replace("initialize=\"false\"", "initialize-with=\". \""),
+                        &biblatex().replace("initialize=\"false\"", "initialize-with=\". \""),
                     )
                 }
                 Self::Iso690Numeric => {
@@ -64,6 +71,19 @@ impl StyleName {
             }
         })
     }
+}
+
+const BIBLATEX: &str = include_str!("../styles/biblatex-authoryear.csl");
+
+/// Le même style avec babel en anglais : les mots propres au français laissent la place à ceux de la langue.
+fn english_biblatex() -> String {
+    let (before, rest) = BIBLATEX
+        .split_once("<locale>")
+        .expect("le style a ses mots");
+    let (_, after) = rest.split_once("</locale>").expect("le style a ses mots");
+    format!("{before}{after}")
+        .replace("fr-FR", "en-US")
+        .replace("value=\"éd\"", "value=\"ed\"")
 }
 
 fn parse_style(xml: &str) -> IndependentStyle {
@@ -165,15 +185,20 @@ pub struct References {
 #[tauri::command(async)]
 pub fn format_references(
     style: StyleName,
+    language: Language,
     sources: Vec<Source>,
     citations: Vec<Vec<CitedItem>>,
 ) -> References {
     let entries: Vec<Entry> = sources
         .iter()
-        .map(|source| to_entry(source, style))
+        .map(|source| to_entry(source, style, language))
         .collect();
-    let csl = style.load();
-    let locale = || Some(LocaleCode("fr-FR".into()));
+    let csl = style.load(language);
+    let code = match language {
+        Language::Fr => "fr-FR",
+        Language::En => "en-US",
+    };
+    let locale = || Some(LocaleCode(code.into()));
     let mut driver = BibliographyDriver::new();
     // BibLaTeX donne « 2026a » au premier de la liste des références, et Hayagriva au premier cité :
     // une citation de plus, dans l'ordre de la liste, les met d'accord.
@@ -244,7 +269,8 @@ pub fn format_references(
         .into_iter()
         .map(|item| {
             let mut text = to_spans(&item.content);
-            if let Some(source) = sources.iter().find(|source| source.key == item.key) {
+            let source = sources.iter().find(|source| source.key == item.key);
+            if let (Some(source), Language::Fr) = (source, language) {
                 reorder_date(&mut text, &source.fields.date);
             }
             for span in &mut text {
@@ -270,7 +296,7 @@ pub fn format_references(
     }
 }
 
-fn to_entry(source: &Source, style: StyleName) -> Entry {
+fn to_entry(source: &Source, style: StyleName, language: Language) -> Entry {
     let fields = &source.fields;
     let kind = match source.kind {
         SourceType::Book => EntryType::Book,
@@ -323,7 +349,7 @@ fn to_entry(source: &Source, style: StyleName) -> Entry {
         SourceType::Book | SourceType::Thesis | SourceType::Report => None,
     };
     let Some(kind) = container else {
-        set_publication(&mut entry, fields, style);
+        set_publication(&mut entry, fields, style, language);
         if let Some(number) = filled(&fields.number) {
             entry.set_keyed_serial_number("serial", number.to_string());
         }
@@ -343,32 +369,44 @@ fn to_entry(source: &Source, style: StyleName) -> Entry {
     if let Some(number) = filled(&fields.number) {
         parent.set_issue(typed(number));
     }
-    set_publication(&mut parent, fields, style);
+    set_publication(&mut parent, fields, style, language);
     entry.set_parents(vec![parent]);
     entry
 }
 
-fn set_publication(entry: &mut Entry, fields: &Fields, style: StyleName) {
+fn set_publication(entry: &mut Entry, fields: &Fields, style: StyleName, language: Language) {
     let (name, place) = (text(&fields.publisher), text(&fields.place));
     if name.is_some() || place.is_some() {
         entry.set_publisher(Publisher::new(name, place));
     }
     if let Some(edition) = filled(&fields.edition) {
         entry.set_edition(match edition.parse::<u32>() {
-            // Les versions françaises d'ISO 690 reprennent l'édition telle quelle.
+            // ISO 690 reprend l'édition telle quelle.
             Ok(number)
                 if matches!(
                     style,
                     StyleName::Iso690AuthorDate | StyleName::Iso690Numeric
                 ) =>
             {
-                MaybeTyped::String(format!(
-                    "{number}{} éd",
-                    if number == 1 { "ʳᵉ" } else { "ᵉ" }
-                ))
+                MaybeTyped::String(match (language, number) {
+                    (Language::Fr, 1) => "1ʳᵉ éd".into(),
+                    (Language::Fr, _) => format!("{number}ᵉ éd"),
+                    (Language::En, _) => format!("{number}{} ed", ordinal(number)),
+                })
             }
             _ => typed(edition),
         });
+    }
+}
+
+/// La fin d'un ordinal anglais, comme dans « 2nd ».
+fn ordinal(number: u32) -> &'static str {
+    match (number % 10, number % 100) {
+        (_, 11..=13) => "th",
+        (1, _) => "st",
+        (2, _) => "nd",
+        (3, _) => "rd",
+        _ => "th",
     }
 }
 
@@ -549,6 +587,7 @@ mod tests {
     fn format(sources: &str, citations: &str) -> References {
         format_references(
             StyleName::Apa,
+            Language::Fr,
             serde_json::from_str(sources).unwrap(),
             serde_json::from_str(citations).unwrap(),
         )
@@ -655,6 +694,7 @@ mod tests {
         let citations = r#"[[{"key":"b","page":""}],[{"key":"a","page":"12"}],[{"key":"c","page":""},{"key":"d","page":""}]]"#;
         let references = format_references(
             style,
+            Language::Fr,
             serde_json::from_str(sources).unwrap(),
             serde_json::from_str(citations).unwrap(),
         );
@@ -743,6 +783,7 @@ mod tests {
             {"key":"a","type":"web","author":"Le Siècle","title":"Avions","date":"2026-05-02"}]"#;
         let references = format_references(
             StyleName::Biblatex,
+            Language::Fr,
             serde_json::from_str(sources).unwrap(),
             serde_json::from_str(r#"[[{"key":"z","page":""}],[{"key":"a","page":""}]]"#).unwrap(),
         );
@@ -765,5 +806,38 @@ mod tests {
             list[2],
             "|Sand, George. 2020. « Une page ». Le Monde, 20 mai. https://a.fr/b."
         );
+    }
+
+    #[test]
+    fn follows_the_language_of_the_document() {
+        let first = |style| {
+            let references = format_references(
+                style,
+                Language::En,
+                serde_json::from_str(
+                    r#"[{"key":"l","type":"book","author":"Lamport, Leslie\nKnuth, Donald","title":"LaTeX","date":"1994-05-20","edition":"2","publisher":"Addison-Wesley"}]"#,
+                )
+                .unwrap(),
+                serde_json::from_str(r#"[[{"key":"l","page":"12"}]]"#).unwrap(),
+            );
+            (
+                spaced(&references.citations[0]),
+                spaced(&references.list[0].text),
+            )
+        };
+        for style in [
+            StyleName::Apa,
+            StyleName::Ieee,
+            StyleName::Iso690AuthorDate,
+            StyleName::Iso690Numeric,
+            StyleName::ChicagoAuthorDate,
+            StyleName::Biblatex,
+            StyleName::BiblatexInitials,
+        ] {
+            let (citation, text) = first(style);
+            assert!(!citation.contains(" et "), "{citation}");
+            assert!(!text.contains("éd") && !text.contains(" et "), "{text}");
+            assert!(text.contains("ed."), "{text}");
+        }
     }
 }

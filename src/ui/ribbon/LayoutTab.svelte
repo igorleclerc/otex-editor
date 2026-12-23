@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { language, t } from '../../i18n/index.svelte'
   import { hasPageNumbers, togglePageNumbers } from '../../editor/bands'
   import { setDocumentAttr, setDocumentAttrs } from '../../editor/commands'
   import { editor } from '../../editor/editor.svelte'
@@ -10,6 +11,8 @@
   import Select from '../Select.svelte'
   import RibbonButton from './RibbonButton.svelte'
   import RibbonGroup from './RibbonGroup.svelte'
+
+  const decimal = (text: string) => (language() === 'fr' ? text.replace('.', ',') : text)
 
   // La visite guidée a la même allure qu'un document vierge.
   const templates = (Object.keys(TEMPLATES) as TemplateId[]).filter((id) => id !== 'tour')
@@ -33,7 +36,7 @@
 <RibbonGroup label="Modèle">
   <RibbonButton large label="Modèles" icon="layout-template" onclick={() => session.showHome('templates')} />
   <div class="col">
-    <span class="caption">Allure du document</span>
+    <span class="caption">{t('Allure du document')}</span>
     <Select
       label="Allure du document"
       width="190px"
@@ -50,7 +53,7 @@
   <div class="col">
     {#each page as { name, label, choices } (name)}
       <div class="field">
-        <span aria-hidden="true">{label}</span>
+        <span aria-hidden="true">{t(label)}</span>
         <Select
           {label}
           width="90px"
@@ -65,7 +68,7 @@
 <RibbonGroup label="Texte">
   <div class="col">
     <div class="field">
-      <span aria-hidden="true">Police</span>
+      <span aria-hidden="true">{t('Police')}</span>
       <Select
         label="Police du document"
         width="150px"
@@ -76,7 +79,7 @@
       />
     </div>
     <div class="field">
-      <span aria-hidden="true">Taille</span>
+      <span aria-hidden="true">{t('Taille')}</span>
       <Select
         label="Taille du document"
         width="150px"
@@ -87,13 +90,13 @@
       />
     </div>
     <div class="field">
-      <span aria-hidden="true">Interligne</span>
+      <span aria-hidden="true">{t('Interligne')}</span>
       <Select
         label="Interligne du document"
         width="150px"
-        options={['1', '1,5', '2']}
+        options={['1', decimal('1.5'), '2']}
         bind:value={
-          () => String(editor.settings.lineSpacing).replace('.', ','),
+          () => decimal(String(editor.settings.lineSpacing)),
           (value) => editor.run(setDocumentAttr('lineSpacing', Number(value.replace(',', '.'))))
         }
       />

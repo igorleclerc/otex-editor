@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './icons/Icon.svelte'
+  import { t } from '../i18n/index.svelte'
   import type { PDFDocumentProxy } from 'pdfjs-dist'
   import { onMount, tick } from 'svelte'
   import { editor } from '../editor/editor.svelte'
@@ -67,19 +68,19 @@
 
 <svelte:window {onkeydown} />
 
-<section class="preview" aria-label="Aperçu PDF">
+<section class="preview" aria-label={t('Aperçu PDF')}>
   <div class="bar">
     <button type="button" class="secondary" onclick={ui.closePreview}>
       <Icon name="arrow-left" size={14} />
-      Revenir au document
+      {t('Revenir au document')}
     </button>
     {#if count}
-      <span>Page {Math.min(page, count)} sur {count}</span>
+      <span>{t('Page {page} sur {pages}', { page: Math.min(page, count), pages: count })}</span>
       <div class="zoom">
         <IconButton label="Zoom arrière" disabled={!zoom.canZoomOut} onclick={zoom.out}>
           <Icon name="zoom-out" size={16} />
         </IconButton>
-        <span>{zoom.value} %</span>
+        <span>{t('{value} %', { value: zoom.value })}</span>
         <IconButton label="Zoom avant" disabled={!zoom.canZoomIn} onclick={zoom.in}>
           <Icon name="zoom-in" size={16} />
         </IconButton>
@@ -88,34 +89,34 @@
     <div class="end">
       <PdfStatus />
       {#if pdf.compiling}
-        <button type="button" class="secondary" onclick={pdf.cancel}>Annuler</button>
+        <button type="button" class="secondary" onclick={pdf.cancel}>{t('Annuler')}</button>
       {:else}
-        <button type="button" class="primary" onclick={pdf.export}>Exporter en PDF</button>
+        <button type="button" class="primary" onclick={pdf.export}>{t('Exporter en PDF')}</button>
       {/if}
     </div>
   </div>
 
   {#if pdf.compiling && pdf.downloads > 0}
     <p class="note">
-      Le moteur PDF télécharge des fichiers LaTeX qui lui manquent. Cela n'arrive qu'une fois.
-      {pdf.downloads}
-      {pdf.downloads > 1 ? 'fichiers reçus' : 'fichier reçu'}.
+      {t("Le moteur PDF télécharge des fichiers LaTeX qui lui manquent. Cela n'arrive qu'une fois. {count} {count|fichier reçu|fichiers reçus}.", {
+        count: pdf.downloads,
+      })}
     </p>
   {/if}
   {#if pdf.error}
     <div class="note" role="alert">
-      {pdf.error}
-      <button type="button" class="secondary" onclick={pdf.retry}>Réessayer</button>
+      {t(pdf.error)}
+      <button type="button" class="secondary" onclick={pdf.retry}>{t('Réessayer')}</button>
     </div>
   {:else if pdf.missing.length}
     <p class="note" role="alert">
-      La police choisie ne contient pas ces caractères, qui manquent dans le PDF : {pdf.missing.slice(0, 20).join(' ')}
+      {t('La police choisie ne contient pas ces caractères, qui manquent dans le PDF :')} {pdf.missing.slice(0, 20).join(' ')}
     </p>
   {/if}
 
   <div class="content">
     {#if source}
-      <nav aria-label="Pages">
+      <nav aria-label={t('Pages')}>
         {#each { length: count }, i (i)}
           <button type="button" aria-current={page === i + 1 ? 'page' : undefined} onclick={() => goTo(i + 1)}>
             <PdfPage {source} number={i + 1} width={THUMBNAIL_WIDTH} />
@@ -125,7 +126,7 @@
       </nav>
     {/if}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex -->
-    <div class="pages" role="region" aria-label="Pages du PDF" tabindex="0" bind:this={pages} {onscroll} {@attach zoom.watch}>
+    <div class="pages" role="region" aria-label={t('Pages du PDF')} tabindex="0" bind:this={pages} {onscroll} {@attach zoom.watch}>
       {#if source}
         {#each { length: count }, i (i)}
           <PdfPage {source} number={i + 1} {width} />

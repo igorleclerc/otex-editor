@@ -1,3 +1,4 @@
+import { translate, type Language } from '../i18n/translate'
 import { IMAGE_SOURCE, type Picture } from './image'
 import type { Sheet } from './sheet'
 
@@ -413,11 +414,12 @@ export const titleScale = ({ width, height }: Sheet) => Math.min(1, width / DRAW
 
 /**
  * Compose la page, à l'échelle 1. `margin` est la marge de la feuille à cette échelle.
- * `samples` montre un exemple à la place de chaque champ vide.
+ * Les libellés s'écrivent dans la langue du document. `samples` montre un exemple à la place de chaque champ vide.
  */
-export function composeTitlePage(page: TitlePage, margin: number, samples = false): Item[] {
+export function composeTitlePage(page: TitlePage, margin: number, language: Language, samples = false): Item[] {
   const { layout, logos, logoHeight } = page
   const kind = KINDS[page.kind]
+  const tr = (text: string) => translate(text, language)
 
   type Style = Omit<Extract<Item, { type: 'text' }>, 'type' | 'text' | 'sample'>
   /** Ce qu'écrit un champ, ou `null` s'il n'y a rien à écrire. */
@@ -425,13 +427,13 @@ export function composeTitlePage(page: TitlePage, margin: number, samples = fals
     const field = kind.fields.find((known) => known.name === name)
     const text = oneLine(page.fields[name])
     if (!field || (!text && !samples)) return null
-    return { field, text: text || `[${field.example}]`, sample: !text }
+    return { field, text: text || `[${tr(field.example)}]`, sample: !text }
   }
   const line = (name: FieldName, style: Style, before = ''): Item[] => {
     const found = read(name)
     return found ? [{ type: 'text', text: `${before}${found.text}`, sample: found.sample, ...style }] : []
   }
-  const lines = (list: Line[], style: Style) => list.flatMap(([before, field]) => line(field, style, before))
+  const lines = (list: Line[], style: Style) => list.flatMap(([before, field]) => line(field, style, tr(before)))
   const space = (height: number): Item => ({ type: 'space', height })
   const fill = (share: number): Item => ({ type: 'fill', share })
   const rule = (width: number, thickness: number): Item => ({ type: 'rule', width, thickness })
@@ -451,12 +453,12 @@ export function composeTitlePage(page: TitlePage, margin: number, samples = fals
         },
       ]
     : []
-  const heading = (ink: Ink): Item[] => (kind.heading ? [{ type: 'text', text: kind.heading, size: 13, bold: true, ink }] : [])
+  const heading = (ink: Ink): Item[] => (kind.heading ? [{ type: 'text', text: tr(kind.heading), size: 13, bold: true, ink }] : [])
   const small = { size: 12 }
   const place = kind.place.flatMap((name) => line(name, { size: 14 }))
   const name = line('author', { size: 15, bold: true })
   const signature: Item[] = [
-    ...(kind.presented && name.length ? [{ type: 'text', text: kind.presented, ...small } as const, space(4)] : []),
+    ...(kind.presented && name.length ? [{ type: 'text', text: tr(kind.presented), ...small } as const, space(4)] : []),
     ...name,
   ]
   const details = lines(kind.details, small)
@@ -465,9 +467,9 @@ export function composeTitlePage(page: TitlePage, margin: number, samples = fals
 
   const abstractLabel = read('abstract')?.field.label
   const abstract: Item[] = [
-    ...(abstractLabel ? [{ type: 'text', text: abstractLabel, size: 11, bold: true, ink: 'accent' } as const, space(4)] : []),
+    ...(abstractLabel ? [{ type: 'text', text: tr(abstractLabel), size: 11, bold: true, ink: 'accent' } as const, space(4)] : []),
     ...line('abstract', { size: 11, justify: true }),
-    ...after(abstractLabel ? 10 : 0, line('keywords', { size: 11, justify: true }, 'Mots-clés : ')),
+    ...after(abstractLabel ? 10 : 0, line('keywords', { size: 11, justify: true }, tr('Mots-clés : '))),
   ]
 
   switch (layout) {
@@ -543,7 +545,7 @@ export function composeTitlePage(page: TitlePage, margin: number, samples = fals
         const found = ['title', 'subtitle', 'abstract', 'keywords'].includes(field) ? null : read(field)
         if (!found) return []
         const { text: value, sample } = found
-        return [space(8), { type: 'row', label: short ?? label, value, sample, size: 12 }, space(8), rule(100, 1)]
+        return [space(8), { type: 'row', label: tr(short ?? label), value, sample, size: 12 }, space(8), rule(100, 1)]
       })
       return [
         ...before(logoRow, 40),
