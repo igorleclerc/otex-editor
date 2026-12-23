@@ -43,7 +43,10 @@ suite('commandes de l’auteur', () => {
 
   it('s’arrête sur une commande qui se contient elle-même', () => {
     expect(() => expand('\\a', readDefinitions('\\newcommand{\\a}{\\a\\a}'))).toThrow(RangeError)
-    expect(paint('\\a', context('\\newcommand{\\a}{x\\a}'))).toBeNull()
+    // Le reste du passage se lit quand même.
+    const painting = paint('\\a{} suite', context('\\newcommand{\\a}{x\\a}'))!
+    expect(paintedText(painting.children).trim()).toBe('suite')
+    expect(paint('{', context())).toBeNull()
   })
 
   it('comprend un nouveau nom pour une commande que l’auteur redéfinit', () => {

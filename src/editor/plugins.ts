@@ -25,7 +25,7 @@ import {
   leaveFootnote,
   skipFootnote,
 } from './footnote'
-import { latexBlockView, latexInlineView, latexPreviews, type DrawingResult, type Sketch } from './latex-preview'
+import { closeLatex, latexBlockView, latexInlineView, openLatex, selectLatexBeside, latexPreviews, type DrawingResult, type Sketch } from './latex-preview'
 import { links } from './link'
 import { getNumbers, getOutline } from './outline'
 import { pagesBefore, pagination, type Layout } from './pagination'
@@ -158,13 +158,13 @@ export const createPlugins = ({
     'Mod-i': toggleMark(marks.em),
     'Mod-u': toggleMark(marks.underline),
     'Mod-Enter': insertPageBreak,
-    Backspace: chainCommands(undoInputRule, backspaceFootnote, deletePageBreakBefore, stopAtCaptionStart),
-    Delete: chainCommands(deleteBeforeFootnote, stopAtCaptionEnd),
+    Backspace: chainCommands(undoInputRule, selectLatexBeside(-1), backspaceFootnote, deletePageBreakBefore, stopAtCaptionStart),
+    Delete: chainCommands(selectLatexBeside(1), deleteBeforeFootnote, stopAtCaptionEnd),
     ArrowLeft: skipFootnote(-1),
     ArrowRight: skipFootnote(1),
-    Escape: leaveFootnote,
+    Escape: chainCommands(leaveFootnote, closeLatex),
     'Mod-Alt-f': insertFootnote,
-    Enter: chainCommands(leaveFootnote, enterTable, leaveCaption, breakCellLine, splitListItem(nodes.list_item)),
+    Enter: chainCommands(leaveFootnote, openLatex, enterTable, leaveCaption, breakCellLine, splitListItem(nodes.list_item)),
     'Shift-Enter': lineBreak,
     Tab: chainCommands(nextCell, sinkListItem(nodes.list_item)),
     'Shift-Tab': chainCommands(previousCell, liftListItem(nodes.list_item)),

@@ -1,8 +1,8 @@
 import type { Node } from 'prosemirror-model'
-import { NodeSelection, Plugin, PluginKey, TextSelection, type EditorState } from 'prosemirror-state'
+import { NodeSelection, Plugin, PluginKey, TextSelection, type Command, type EditorState } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView, type NodeView } from 'prosemirror-view'
 import type { LatexSettings } from './from-tex'
-import { inlineText, paint, toDom, type PaintContext, type Painting } from './latex-paint'
+import { inlineText, paint, toDom, type PaintContext, type Painted, type Painting } from './latex-paint'
 import { noDefinitions } from './latex-macros'
 import { rawItems } from './outline'
 import { createSpacer } from './page-spacer'
@@ -190,6 +190,8 @@ interface State {
   drawings: ReadonlyMap<string, DrawingResult>
   /** L'auteur n'est pas de confiance : LaTeX ne dessinera rien. */
   isRefused: boolean
+  /** Le bloc dont l'auteur a demandé le code. */
+  open: number | null
   blocks: Map<number, Block>
   decorations: DecorationSet
 }
@@ -197,8 +199,39 @@ interface News {
   settings?: LatexSettings
   drawings?: ReadonlyMap<string, DrawingResult>
   isRefused?: boolean
+  open?: number
 }
 const key = new PluginKey<State>('latex-preview')
+
+/** Montre le code du bloc LaTeX sélectionné. */
+export const openLatex: Command = ({ doc, selection, tr }, dispatch) => {
+  if (!(selection instanceof NodeSelection) || selection.node.type !== schema.nodes.latex_block) return false
+  dispatch?.(tr.setSelection(TextSelection.create(doc, selection.from + 1)).setMeta(key, { open: selection.from } satisfies News))
+  return true
+}
+
+/** Cache de nouveau le code du bloc où se trouve le curseur. */
+export const closeLatex: Command = ({ doc, selection: { $from }, tr }, dispatch) => {
+  if ($from.parent.type !== schema.nodes.latex_block) return false
+  dispatch?.(tr.setSelection(NodeSelection.create(doc, $from.before())))
+  return true
+}
+
+/** Effacer au bord d'un bloc LaTeX le sélectionne : sinon, le texte voisin rejoindrait son code sans qu'on le voie. */
+export const selectLatexBeside =
+  (direction: 1 | -1): Command =>
+  ({ doc, selection, tr }, dispatch) => {
+    const { $from, empty } = selection
+    if (!(selection instanceof TextSelection) || !empty || $from.depth !== 1) return false
+    if ($from.parentOffset !== (direction < 0 ? 0 : $from.parent.content.size)) return false
+    const isInside = $from.parent.type === schema.nodes.latex_block
+    const beside = doc.maybeChild($from.index(0) + direction)
+    if (!beside || !(isInside || beside.type === schema.nodes.latex_block)) return false
+    // Le code ouvert n'avale pas non plus le paragraphe voisin.
+    if (isInside) return true
+    dispatch?.(tr.setSelection(NodeSelection.create(doc, direction < 0 ? $from.before() - beside.nodeSize : $from.after())).scrollIntoView())
+    return true
+  }
 
 /** Donne à la page les commandes du fichier, et les schémas déjà dessinés un autre jour. */
 export const showLatex = (state: EditorState, settings: LatexSettings, drawings: ReadonlyMap<string, DrawingResult>): EditorState =>
@@ -212,8 +245,8 @@ export const previewsChanged = (before: EditorState, after: EditorState) =>
 
 /** Montre les passages LaTeX mis en forme, tout de suite. Le code ne revient que si le curseur y entre. */
 export function latexPreviews(draw: (sketches: Sketch[]) => Promise<DrawingResult[] | null>): Plugin<State> {
-  const decorate = (doc: Node, state: Omit<State, 'decorations'>, lookups: Lookups, from: number) => {
-    const { paintings, drawings, isRefused, blocks } = state
+  const decorate = (doc: Node, state: Omit<State, 'decorations'>, lookups: Lookups) => {
+    const { paintings, drawings, isRefused, open, blocks } = state
     const decorations: Decoration[] = []
     doc.descendants((node, pos) => {
       const end = pos + node.nodeSize
@@ -221,7 +254,7 @@ export function latexPreviews(draw: (sketches: Sketch[]) => Promise<DrawingResul
         const painting = paintings.get(node.attrs.latex, '', { fontSize: doc.attrs.fontSize, textWidth: 0, textHeight: 0, nextNumber: () => '' }, lookups, true)
         decorations.push(Decoration.node(pos, end, {}, { painting } satisfies LatexSpec))
       }
-      if (node.type !== schema.nodes.latex_block || (from > pos && from < end)) return
+      if (node.type !== schema.nodes.latex_block || pos === open) return
       const { painting = null, sketch = null } = blocks.get(pos) ?? {}
       const result = sketch ? drawings.get(keyOf(sketch)) : null
       decorations.push(
@@ -234,22 +267,27 @@ export function latexPreviews(draw: (sketches: Sketch[]) => Promise<DrawingResul
     })
     return DecorationSet.create(doc, decorations)
   }
-  const complete = (doc: Node, from: number, state: Omit<State, 'blocks' | 'decorations'>, references: References | undefined): State => {
+  const complete = (doc: Node, state: Omit<State, 'blocks' | 'decorations'>, references: References | undefined): State => {
     const lookups = lookupsOf(doc, references)
     const blocks = readBlocks(doc, state.paintings, lookups)
-    return { ...state, blocks, decorations: decorate(doc, { ...state, blocks }, lookups, from) }
+    return { ...state, blocks, decorations: decorate(doc, { ...state, blocks }, lookups) }
   }
   return new Plugin<State>({
     key,
     state: {
       init: (_, state) =>
-        complete(state.doc, state.selection.from, { paintings: new Paintings(NO_SETTINGS), drawings: new Map(), isRefused: false }, referencesKey.getState(state)?.references),
+        complete(state.doc, { paintings: new Paintings(NO_SETTINGS), drawings: new Map(), isRefused: false, open: null }, referencesKey.getState(state)?.references),
       apply: (tr, value, before, after) => {
         const news = tr.getMeta(key) as News | undefined
         const references = referencesKey.getState(after)?.references
         const isCiting = references !== referencesKey.getState(before)?.references
         if (!news && !tr.docChanged && !tr.selectionSet && !isCiting) return value
-        const next = complete(tr.doc, tr.selection.from, {
+        const { $from, $to } = tr.selection
+        const inside = $from.sameParent($to) && $from.parent.type === schema.nodes.latex_block ? $from.before() : null
+        const opened = news?.open ?? (value.open === null ? null : tr.mapping.map(value.open))
+        const next = complete(tr.doc, {
+          // Un passage trouvé par une recherche se montre aussi.
+          open: inside !== null && (inside === opened || !tr.selection.empty) ? inside : null,
           paintings: news?.settings ? new Paintings(news.settings) : value.paintings,
           drawings: news?.drawings ? new Map([...value.drawings, ...news.drawings]) : value.drawings,
           isRefused: news?.isRefused ?? value.isRefused,
@@ -265,7 +303,17 @@ export function latexPreviews(draw: (sketches: Sketch[]) => Promise<DrawingResul
         return isSame ? { ...next, decorations: value.decorations } : next
       },
     },
-    props: { decorations: (state) => key.getState(state)!.decorations },
+    // Un clic à côté d'un bloc ou une flèche y place le curseur : le bloc se sélectionne, sans montrer son code.
+    appendTransaction: (_, __, state) => {
+      const { $from, empty } = state.selection
+      if (!empty || $from.parent.type !== schema.nodes.latex_block || key.getState(state)!.open === $from.before()) return null
+      return state.tr.setSelection(NodeSelection.create(state.doc, $from.before()))
+    },
+    props: {
+      decorations: (state) => key.getState(state)!.decorations,
+      // Une frappe ne doit pas remplacer un bloc entier.
+      handleTextInput: ({ state: { selection } }) => selection instanceof NodeSelection && selection.node.type === schema.nodes.latex_block,
+    },
     view: (view) => {
       let timer: ReturnType<typeof setTimeout> | undefined
       let isDrawing = false
@@ -306,6 +354,8 @@ export function latexPreviews(draw: (sketches: Sketch[]) => Promise<DrawingResul
   })
 }
 
+const UNREADABLE: Painted = { tag: 'div', class: 'chip', children: ['Passage LaTeX que la page ne sait pas montrer'] }
+
 const PARTS = '.par, tr:not(.sizes, .page-spacer), figcaption, li, pre, .equation'
 
 /** Les paragraphes et les lignes de tableau d'un bloc, entre lesquels une page peut finir. */
@@ -331,7 +381,7 @@ export function latexBlockView(node: Node, view: EditorView, getPos: () => numbe
   const show = (decorations: readonly Decoration[]) => {
     const specs = decorations.map(({ spec }) => spec as LatexSpec)
     const spec = specs.find((spec) => spec.painting !== undefined)
-    const isDrawn = !!(spec?.painting || spec?.drawing)
+    const isDrawn = !!spec
     dom.classList.toggle('drawn', isDrawn)
     for (const state of ['waiting', 'failed', 'refused']) dom.classList.toggle(state, spec?.state === state)
     if (!isDrawn) return
@@ -350,7 +400,7 @@ export function latexBlockView(node: Node, view: EditorView, getPos: () => numbe
       painted.replaceChildren(image)
       return
     }
-    painted.replaceChildren(...painting!.children.map(toDom))
+    painted.replaceChildren(...(painting?.children ?? [UNREADABLE]).map(toDom))
     const parts = partsOf(dom)
     for (const index of breaks) {
       const part = parts[index]
@@ -364,7 +414,8 @@ export function latexBlockView(node: Node, view: EditorView, getPos: () => numbe
     const pos = getPos()
     if (pos === undefined || event.button) return
     const { doc, tr } = view.state
-    view.dispatch(tr.setSelection(event.detail > 1 ? TextSelection.create(doc, pos + 1) : NodeSelection.create(doc, pos)))
+    view.dispatch(tr.setSelection(NodeSelection.create(doc, pos)))
+    if (event.detail > 1) openLatex(view.state, view.dispatch)
     view.focus()
   })
 

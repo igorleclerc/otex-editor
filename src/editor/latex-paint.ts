@@ -1532,7 +1532,12 @@ export function paint(latex: string, context: PaintContext, isInline = false): P
     painter.run(source, scope, flow)
     return { children: painter.finish(flow, scope, isInline), isExact: painter.isExact, isFullPage: painter.isFullPage }
   } catch (error) {
-    if (error instanceof TexError || error instanceof RangeError) return null
+    if (!(error instanceof TexError || error instanceof RangeError)) throw error
+    // Une commande de l'auteur peut être illisible hors de LaTeX : le reste du passage se lit sans elle.
+    const { commands, environments } = context.definitions
+    if (!commands.size && !environments.size) return null
+    const painting = paint(latex, { ...context, definitions: { ...context.definitions, commands: new Map(), environments: new Map() } }, isInline)
+    return painting && { ...painting, isExact: false }
     throw error
   }
 }
