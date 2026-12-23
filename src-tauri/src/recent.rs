@@ -185,10 +185,10 @@ mod tests {
     fn garde_les_derniers_documents_sans_doublon() {
         let mut entries = Vec::new();
         for i in 0..30 {
-            put_first(&mut entries, entry(&format!("/a/{}.otex", i % 25)));
+            put_first(&mut entries, entry(&format!("/a/{}.tex", i % 25)));
         }
         assert_eq!(entries.len(), LONGEST);
-        assert_eq!(entries[0].path, Path::new("/a/4.otex"));
+        assert_eq!(entries[0].path, Path::new("/a/4.tex"));
         let same = entries.iter().filter(|e| e.path == entries[0].path);
         assert_eq!(same.count(), 1);
     }
@@ -198,8 +198,8 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let file = folder.path().join("nouveau").join(FILE);
         assert!(read(&file).is_empty());
-        write(&file, &[entry("/a/é.otex")]).unwrap();
-        assert_eq!(read(&file)[0].path, Path::new("/a/é.otex"));
+        write(&file, &[entry("/a/é.tex")]).unwrap();
+        assert_eq!(read(&file)[0].path, Path::new("/a/é.tex"));
         fs::write(&file, "abîmé").unwrap();
         assert!(read(&file).is_empty());
     }
@@ -207,13 +207,13 @@ mod tests {
     #[test]
     fn abrege_le_dossier_personnel_et_signale_un_fichier_absent() {
         let home = Path::new("/maison");
-        let shown = show(entry("/maison/Documents/a.otex"), Some(home)).unwrap();
-        assert_eq!((shown.name.as_str(), shown.modified), ("a.otex", None));
+        let shown = show(entry("/maison/Documents/a.tex"), Some(home)).unwrap();
+        assert_eq!((shown.name.as_str(), shown.modified), ("a.tex", None));
         assert_eq!(Path::new(&shown.folder), Path::new("~/Documents"));
         assert_eq!(
-            show(entry("/maison/a.otex"), Some(home)).unwrap().folder,
+            show(entry("/maison/a.tex"), Some(home)).unwrap().folder,
             "~"
         );
-        assert_eq!(show(entry("/b/a.otex"), Some(home)).unwrap().folder, "/b");
+        assert_eq!(show(entry("/b/a.tex"), Some(home)).unwrap().folder, "/b");
     }
 }

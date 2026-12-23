@@ -57,15 +57,15 @@ async function compileApart(sketches: Sketch[]): Promise<DrawingResult[]> {
 }
 
 export async function drawLatex(sketches: Sketch[]): Promise<DrawingResult[] | null> {
-  const { tex, origin } = session
-  if (!isTauri() || !tex || (origin && refused.has(origin))) return null
-  if (!(await isTrusted(origin, tex, editor.document))) {
-    if (origin) refused.add(origin)
+  const { tex, path } = session
+  if (!isTauri() || !tex || (path && refused.has(path))) return null
+  if (!(await isTrusted(path, tex, editor.document))) {
+    if (path) refused.add(path)
     return null
   }
   const { document: doc } = editor
   // Si l'auteur vient d'être accepté.
-  await measureLayout(tex, session.path, origin)
+  await measureLayout(tex, path)
   const results = await compileApart(sketches)
   rememberDrawings(doc, tex, sketches, results)
   return results

@@ -1,87 +1,101 @@
 # OTex Editor
 
-Éditeur LaTeX moderne et simple : on écrit dans une interface visuelle, sans taper de commandes LaTeX.
+A modern, simple editor for LaTeX: you write on the page, as it will be printed, without typing LaTeX commands. The O stands for *open*.
 
-**État actuel :** on part d'un modèle ou d'une page vierge depuis l'écran d'accueil, on écrit sur la page telle qu'elle sera, et le PDF s'exporte. L'éditeur gère les styles, les images, les tableaux, les équations, les notes, les liens, la bibliographie (DOI, ISBN, `.bib`), les renvois, les tables automatiques, la page de garde, le format de la page, l'en-tête et le pied de page. Les documents sont des fichiers `.tex`, avec leurs images dans `images/` et leurs sources dans un `.bib`. L'éditeur ouvre aussi les `.tex` écrits ailleurs : il montre leurs schémas et leurs tableaux, et ne réécrit que ce que l'on modifie. Les anciens documents `.otex` s'ouvrent encore et s'enregistrent en `.tex`. Tout ce qui est visible dans l'interface fonctionne.
+OTex works directly in `.tex` files. It creates them, and it opens the ones written elsewhere.
 
-Prévu pour la v2 : glossaire, mise en page sur deux colonnes, mode concentration, notes de fin, blocs de code, vue du code LaTeX, correcteur orthographique.
+> OTex Editor is still in its 0.x versions. Keep a copy of important documents.
 
-## Lancer l'application
+## What it does
 
-Il faut [Rust](https://rustup.rs) 1.94 ou plus récent (`rustup update stable` pour le mettre à jour), [Node.js](https://nodejs.org) 22 ou plus récent, et les [prérequis de Tauri](https://tauri.app/start/prerequisites/) pour votre système.
+- **Write visually.** Styles, lists, images side by side, tables, equations, footnotes, links, cross-references, table of contents, title page, page format, header and footer.
+- **Cite.** Add a source from a DOI, an ISBN or a `.bib` file, and choose the citation style.
+- **Start quickly.** Templates for reports, articles, technical documentation, books and more.
+- **Export to PDF offline.** The LaTeX engine ships with the application: there is no distribution to install.
+- **Open any `.tex`.** Title pages, tables, boxes and TikZ figures appear in the page. The passages you do not touch are written back exactly as they were.
+
+Planned for later: glossary, two-column layout, focus mode, endnotes, code blocks, a LaTeX code view.
+
+## Run it from source
+
+You need [Rust](https://rustup.rs) 1.94 or newer (`rustup update stable` updates it), [Node.js](https://nodejs.org) 22 or newer, and the [Tauri prerequisites](https://tauri.app/start/prerequisites/) for your system.
 
 ```sh
 npm install
 npm run tauri dev
 ```
 
-La première fois, cette commande télécharge Tectonic, le moteur qui produit les PDF (environ 25 Mo), puis les fichiers LaTeX livrés avec l'application (environ 45 Mo). Comptez quelques minutes. L'application installée, elle, contient déjà tout et produit des PDF hors ligne.
+The first run downloads Tectonic, the engine that makes the PDFs (about 25 MB), then the LaTeX files that ship with the application (about 45 MB). Allow a few minutes. The installed application already contains everything.
 
-Autres commandes :
+Other commands:
 
-| Commande | Effet |
+| Command | What it does |
 | --- | --- |
-| `npm run dev` | L'interface seule, dans un navigateur : <http://localhost:1420> |
-| `npm run check` | Vérifie les types de l'interface |
-| `npm test` | Lance les tests de l'éditeur |
-| `npm run tectonic` | Installe Tectonic et ses fichiers LaTeX dans `src-tauri/binaries`, à faire avant un `cargo` lancé à la main |
-| `npm run tauri build` | Produit l'installateur pour votre système |
+| `npm run dev` | Runs the interface alone, in a browser: <http://localhost:1420> |
+| `npm run check` | Checks the types of the interface |
+| `npm test` | Runs the editor tests |
+| `npm run tectonic` | Installs Tectonic and its LaTeX files in `src-tauri/binaries`. Run it before calling `cargo` by hand |
+| `npm run tauri build` | Builds the installer for your system |
 
-### Créer les installateurs
+### Build the installers
 
-L'onglet **Actions** de GitHub, **Installateurs**, puis **Run workflow** construit ceux pour Mac (Apple Silicon et Intel) et pour Windows. Ils se téléchargent en bas de la page, une vingtaine de minutes plus tard.
+On GitHub, open **Actions**, **Installateurs**, then **Run workflow**. It builds the installers for Mac (Apple Silicon and Intel) and Windows. Download them at the bottom of the page about twenty minutes later.
 
-Sur votre machine, `npm run tauri build` écrit l'installateur de votre système dans `src-tauri/target/release/bundle/`.
+On your own machine, `npm run tauri build` writes the installer for your system to `src-tauri/target/release/bundle/`.
 
-Les installateurs associent les fichiers `.tex` et `.otex` à l'application, mais ils ne sont pas signés par un compte développeur payant. Le système demande donc une confirmation au premier lancement :
+The installers are not signed with a paid developer account, so the system asks for confirmation the first time:
 
-- **Mac** : après le refus, ouvrir Réglages Système, Confidentialité et sécurité, puis cliquer sur « Ouvrir quand même ».
-- **Windows** : cliquer sur « Informations complémentaires », puis « Exécuter quand même ».
+- **Mac:** after the refusal, open System Settings, Privacy & Security, then click “Open Anyway”.
+- **Windows:** click “More info”, then “Run anyway”.
 
-### Publier une version
+### Publish a version
 
-1. Changer `version` dans `package.json`, puis fusionner dans `main`.
-2. Poser l'étiquette du même numéro : `git tag v1.2.0 && git push origin v1.2.0`.
+1. Change `version` in `package.json`, then merge into `main`.
+2. Push a tag with the same number: `git tag v1.2.0 && git push origin v1.2.0`.
 
-GitHub construit les installateurs, les signe et les publie dans **Releases**. Au démarrage suivant, les applications déjà installées téléchargent cette version derrière l'écran d'accueil, vérifient sa signature et redémarrent. « Plus tard » ouvre l'éditeur sans attendre.
+GitHub builds the installers, signs them and publishes them in **Releases**. The next time they start, installed applications download that version behind the splash screen, check its signature and restart. “Later” opens the editor without waiting.
 
-La signature demande deux secrets du dépôt, `TAURI_SIGNING_PRIVATE_KEY` et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Sans la clé privée, les applications installées refuseraient toute mise à jour : il faut la garder en lieu sûr. La clé publique est dans `src-tauri/tauri.conf.json`.
+Signing needs two repository secrets, `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Without the private key, installed applications would refuse every update: keep it somewhere safe. The public key is in `src-tauri/tauri.conf.json`.
 
-## Fichiers LaTeX
+## How OTex treats LaTeX files
 
-Un document créé par OTex est un `.tex` ordinaire (XeLaTeX) : ses réglages sont dans un commentaire du préambule, que l'application relit. Les commandes ajoutées après « fin des réglages d'OTex » sont gardées. Si ce préambule est modifié à la main, le fichier est traité comme un `.tex` venu d'ailleurs.
+A document created by OTex is an ordinary `.tex` file (XeLaTeX), with its images in `images/` and its sources in a `.bib` file. Its settings live in a comment of the preamble, which the application reads back. Commands added after “fin des réglages d'OTex” are kept. If the preamble is edited by hand, the file is treated like one written elsewhere.
 
-OTex ouvre aussi les fichiers `.tex` écrits ailleurs et travaille directement dedans. Les passages que l'on ne touche pas sont réécrits à l'identique, et le LaTeX inconnu s'affiche comme du code, modifiable dans la page. Le PDF suit les réglages du fichier, avec ses images, ses chapitres et sa bibliographie, BibTeX ou `biblatex`. Tectonic ne sait pas empêcher un document d'écrire des fichiers : OTex demande donc, une fois par dossier, si l'auteur est de confiance.
+In a file written elsewhere, the PDF follows the settings of that file, with its images, its chapters and its bibliography, BibTeX or `biblatex`. LaTeX that OTex does not know is compiled and shown as a picture; double-click it to edit its code.
+
+Tectonic cannot prevent a document from writing files on your computer. OTex therefore asks, once per folder, whether you trust its author.
 
 ## Structure
 
 ```
-src-tauri/          Le cœur en Rust : fenêtre, fichiers et compilation en PDF
-scripts/            L'installation de Tectonic et de ses fichiers LaTeX
-src/styles/         La charte en variables CSS (tokens.css), clair et sombre
-src/editor/         L'éditeur ProseMirror : schéma, commandes, plan, pagination, traduction en LaTeX
-src/ui/             Menus, plan, page, panneau de droite, barre d'état
-src/ui/home/        L'écran d'accueil : modèles et documents récents
-src/ui/menus.ts     Toutes les commandes : menus du haut, clic droit et recherche
-src/ui/ribbon/      Le ruban : un fichier par onglet
-src/state/          L'état partagé de l'interface
-src/assets/fonts/   Latin Modern et TeX Gyre, les polices des documents (licence GUST)
+src-tauri/          The Rust core: window, files, PDF compilation
+scripts/            Installs Tectonic and its LaTeX files
+src/styles/         The design tokens as CSS variables (tokens.css), light and dark
+src/editor/         The ProseMirror editor: schema, commands, outline, pagination, LaTeX reader and writer
+src/ui/             Menus, outline, page, right panel, status bar
+src/ui/home/        The home screen: templates and recent documents
+src/ui/menus.ts     Every command: top menus, right click and command search
+src/ui/ribbon/      The ribbon, one file per tab
+src/state/          The shared state of the interface
+src/assets/fonts/   The document fonts (each with its licence)
 ```
 
-## Pile
+Code comments are in French for now. Contributions in English are welcome.
 
-- [Tauri 2](https://tauri.app) et Rust pour l'application
-- [Svelte 5](https://svelte.dev) et TypeScript pour l'interface
-- [ProseMirror](https://prosemirror.net) pour l'édition
-- [Tectonic](https://tectonic-typesetting.github.io) (licence MIT) pour produire le PDF, [PDF.js](https://mozilla.github.io/pdf.js/) pour l'afficher
-- [MathLive](https://mathlive.io) (licence MIT) pour écrire et dessiner les équations
+## Built with
 
-L'icône actuelle est provisoire.
+- [Tauri 2](https://tauri.app) and Rust for the application
+- [Svelte 5](https://svelte.dev) and TypeScript for the interface
+- [ProseMirror](https://prosemirror.net) for editing
+- [Tectonic](https://tectonic-typesetting.github.io) (MIT) to make the PDF, [PDF.js](https://mozilla.github.io/pdf.js/) to show it
+- [MathLive](https://mathlive.io) (MIT) to write and draw equations
 
-## Auteurs
+The current icon is a placeholder.
 
-Un projet de [@igorleclerc](https://github.com/igorleclerc), développé avec Claude (Anthropic).
+## Authors
+
+A project by [@igorleclerc](https://github.com/igorleclerc), developed with Claude (Anthropic).
 
 ## Licence
 
-OTex Editor est un logiciel libre, sous [licence GPL version 3](LICENSE) : chacun peut l'utiliser, le modifier et le partager, à condition que les versions modifiées qu'il diffuse restent libres. Les polices et les outils cités plus haut gardent leur propre licence.
+OTex Editor is free software under the [GNU General Public License, version 3](LICENSE): anyone may use, change and share it, as long as the modified versions they distribute stay free. The fonts and tools listed above keep their own licences.

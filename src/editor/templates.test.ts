@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { parseDocument, serializeDocument } from './file'
+import { fromJson, toJson } from './json'
 import { toLatex } from './latex'
 import { createDocument, FEATURED, SECTORS, TEMPLATES, templateOf, titlePageOf, type TemplateId } from './templates'
 
@@ -10,7 +10,7 @@ describe('modèles', () => {
     for (const id of ids) {
       const doc = createDocument(id)
       expect(() => doc.check(), id).not.toThrow()
-      expect(parseDocument(serializeDocument(doc)).eq(doc), id).toBe(true)
+      expect(fromJson(toJson(doc)).eq(doc), id).toBe(true)
       expect(() => toLatex(doc), id).not.toThrow()
     }
   })

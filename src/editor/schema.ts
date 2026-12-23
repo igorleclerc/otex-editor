@@ -203,7 +203,7 @@ const nodes = {
       font: { default: DEFAULT_FONT, validate: checkFont },
       fontSize: { default: 12, validate: 'number' },
       lineSpacing: { default: 1.5, validate: 'number' },
-      /** Tout ce que l'auteur peut citer. Le fichier `.otex` se suffit à lui-même. */
+      /** Tout ce que l'auteur peut citer. Le document se suffit à lui-même. */
       sources: { default: [], validate: checkSources },
       citationStyle: { default: 'apa', validate: checkCitationStyle },
       /** Le premier niveau de titre est un chapitre. Faux dans un article écrit en LaTeX. */
@@ -390,7 +390,7 @@ const nodes = {
     parseDOM: [{ tag: 'span[data-footnote]' }],
     toDOM: (): DOMOutputSpec => ['span', { 'data-footnote': '' }, 0],
   },
-  /** Une image et sa légende. L'image est dans le document : le fichier `.otex` se suffit à lui-même. */
+  /** Une image et sa légende. L'image est dans le document, qui se suffit à lui-même. */
   figure: {
     content: 'caption',
     group: 'block',
