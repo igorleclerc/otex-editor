@@ -6,7 +6,9 @@ import { editor } from '../editor/editor.svelte'
 import { parseDocument } from '../editor/file'
 import { newTexFile, writeTex, type TexFile } from '../editor/to-tex'
 import { createDocument, type TemplateId } from '../editor/templates'
+import type { DrawingResult } from '../editor/latex-preview'
 import { dialog } from './dialog.svelte'
+import { knownDrawings } from './known-drawings'
 import { messageOf } from './error'
 import { bibliographyName, suggestName } from './file-name'
 import { recent } from './recent.svelte'
@@ -98,8 +100,8 @@ class DocumentSession {
     return answer === 'save' ? this.#save(this.path) : answer === 'discard'
   }
 
-  #show(doc: Node, path: string | null, tex: TexFile = newTexFile(doc)) {
-    editor.load(doc, !tex.native)
+  #show(doc: Node, path: string | null, tex: TexFile = newTexFile(doc), drawings?: ReadonlyMap<string, DrawingResult>) {
+    editor.load(doc, !tex.native, tex.latex, drawings)
     this.tex = tex
     this.path = path
     this.#converted = null
@@ -111,7 +113,7 @@ class DocumentSession {
   async #showFile({ path, contents }: OpenedFile) {
     if (/\.tex$/i.test(path)) {
       const { doc, tex } = await openTex(path, contents)
-      this.#show(doc, path, tex)
+      this.#show(doc, path, tex, await knownDrawings(doc, tex))
     } else {
       // L'ancien format se lit encore, mais s'enregistre en `.tex`. Le fichier d'origine reste en place.
       this.#show(parseDocument(contents), null)

@@ -25,8 +25,7 @@ import {
   leaveFootnote,
   skipFootnote,
 } from './footnote'
-import { latexInlineView } from './latex-inline-view'
-import { latexBlockView, latexPreviews, type DrawingResult, type Sketch } from './latex-preview'
+import { latexBlockView, latexInlineView, latexPreviews, type DrawingResult, type Sketch } from './latex-preview'
 import { links } from './link'
 import { getNumbers, getOutline } from './outline'
 import { pagesBefore, pagination, type Layout } from './pagination'
@@ -107,7 +106,7 @@ const documentStyle = new Plugin({
       const size = fontSize * PX_PER_PT
       const sheet = sheetOf(doc.attrs)
       const top = sheet.margin + sheetTop(sheet, pagesBefore(doc))
-      return { style: `font-family: ${family}; font-size: ${size}px; line-height: ${lineHeightOf(lineSpacing)}; --note-size: ${size * NOTE_SCALE}px; padding: ${top}px ${sheet.margin}px ${sheet.margin}px` }
+      return { style: `font-family: ${family}; font-size: ${size}px; line-height: ${lineHeightOf(lineSpacing)}; --note-size: ${size * NOTE_SCALE}px; --text-height: ${sheet.textHeight}px; padding: ${top}px ${sheet.margin}px ${sheet.margin}px` }
     },
   },
 })

@@ -24,7 +24,7 @@ ${DRAWING}
 ${DRAWING}
 
 \bibliographystyle{plain}`)
-    const [first, equation, second, ...others] = [...findSketches(doc).values()]
+    const [first, equation, second, ...others] = findSketches(doc)
     expect(others).toEqual([])
     expect(first.setup).toContain('\\newcommand{\\rouge}{red}')
     expect(first.setup).toContain('\\setcounter{chapter}{1}')

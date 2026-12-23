@@ -2,8 +2,9 @@ import type { Node } from 'prosemirror-model'
 import { Plugin, PluginKey, type EditorState } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView } from 'prosemirror-view'
 import { describe, targetsById, withWord } from './targets'
-import { isFullPage, previewsChanged } from './latex-preview'
+import { isFullPage, partsOf, previewsChanged } from './latex-preview'
 import { listEntries } from './outline'
+import { createSpacer } from './page-spacer'
 import { referencesKey } from './references'
 import { sheetOf, sheetTop } from './sheet'
 import { isLongTable } from './table-layout'
@@ -28,14 +29,6 @@ interface Break {
 
 const key = new PluginKey<DecorationSet>('pagination')
 
-export function createSpacer({ inline, columns }: Pick<Break, 'inline' | 'columns'>) {
-  const spacer = document.createElement(columns ? 'tr' : inline ? 'span' : 'div')
-  if (columns) spacer.append(Object.assign(document.createElement('td'), { colSpan: columns }))
-  spacer.className = 'page-spacer'
-  spacer.dataset.inline = String(inline)
-  return spacer
-}
-
 function spacersFor(doc: Node, breaks: Break[]) {
   return DecorationSet.create(
     doc,
@@ -47,7 +40,7 @@ function spacersFor(doc: Node, breaks: Break[]) {
             key: `page-${i}-${at.inline}-${at.columns ?? 0}`,
             inline: at.inline,
           })
-        : Decoration.node(at.pos, at.pos + 1, {}, { inline: false, entry }),
+        : Decoration.node(at.pos, at.pos + doc.nodeAt(at.pos)!.nodeSize, {}, { inline: false, entry }),
     ),
   )
 }
@@ -105,9 +98,10 @@ const NOTE_SPACING = 3
 function findNotes(view: EditorView): Note[] {
   const notes: Note[] = []
   view.state.doc.descendants((node, pos) => {
-    if (node.type.name !== 'footnote') return
-    const body = (view.nodeDOM(pos) as HTMLElement).querySelector<HTMLElement>('.footnote-body')!
-    notes.push({ pos, body, height: body.offsetHeight })
+    if (node.type.name !== 'footnote' && !node.type.name.startsWith('latex_')) return
+    for (const body of (view.nodeDOM(pos) as HTMLElement).querySelectorAll<HTMLElement>('.footnote-body')) {
+      notes.push({ pos, body, height: body.offsetHeight })
+    }
     return false
   })
   return notes
@@ -169,6 +163,16 @@ function writePageNumbers(view: EditorView): boolean {
       changed = true
     })
   }
+  const inLatex = view.dom.querySelectorAll<HTMLElement>('[data-page-of]')
+  if (inLatex.length) {
+    const targets = targetsById(doc)
+    for (const dom of inLatex) {
+      const target = targets.get(dom.dataset.pageOf!)
+      const text = target ? String(pageAt(view.state, target.pos)) : '?'
+      changed ||= dom.textContent !== text
+      dom.textContent = text
+    }
+  }
   doc.forEach((node, pos) => {
     if (node.type.name !== 'contents') return
     const cells = (view.nodeDOM(pos) as HTMLElement).querySelectorAll('.page')
@@ -177,6 +181,13 @@ function writePageNumbers(view: EditorView): boolean {
     })
   })
   return changed
+}
+
+/** Un bloc LaTeX plus haut qu'une page se coupe entre deux de ses paragraphes ou de ses lignes de tableau. */
+function longParts(dom: HTMLElement, textHeight: number): HTMLElement[] | null {
+  if (!dom.classList.contains('drawn') || dom.offsetHeight <= textHeight + EPSILON) return null
+  const parts = partsOf(dom)
+  return parts.length > 1 ? parts : null
 }
 
 /** Calcule où couper le document. À appeler quand les espaces entre pages sont masqués. */
@@ -206,8 +217,9 @@ function findBreaks(view: EditorView): Break[] {
       titles = null
       return false
     }
-    if (node.type.name === 'bibliography' || node.type.name === 'contents') {
-      const { children } = view.nodeDOM(pos) as HTMLElement
+    const parts = node.type.name === 'latex_block' ? longParts(view.nodeDOM(pos) as HTMLElement, textHeight) : null
+    if (node.type.name === 'bibliography' || node.type.name === 'contents' || parts) {
+      const children = parts ?? (view.nodeDOM(pos) as HTMLElement).children
       let entry = 0
       for (const child of children) {
         if (child.classList.contains('page-spacer')) continue

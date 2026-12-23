@@ -1,10 +1,8 @@
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { sketchesToLatex, type DrawingResult, type Sketch } from '../editor/latex-preview'
-import { toLatex } from '../editor/latex'
-import { listTargets } from '../editor/targets'
-import { forTectonic } from '../editor/tectonic'
 import { editor } from '../editor/editor.svelte'
 import { session } from './document.svelte'
+import { labelsOf, preambleOf, rememberDrawings } from './known-drawings'
 import { isTrusted } from './trust'
 
 /** Un bloc qui n'est qu'un réglage donne une page presque vide. */
@@ -17,15 +15,9 @@ async function compile(sketches: Sketch[]): Promise<DrawingResult[] | null> {
   const { tex, path } = session
   if (!tex) return null
   const doc = editor.document
-  const labels = new Map(
-    listTargets(doc).flatMap(({ id, number }) => (id && number ? [[tex.labels.get(id) ?? id, number] as const] : [])),
-  )
-  const preamble = tex.native
-    ? toLatex(doc.type.create(doc.attrs), undefined, tex.native.extra).source.split('\\begin{document}')[0]
-    : forTectonic(tex.source.slice(0, tex.bodyStart).replace(/\\begin\{document\}$/, ''))
   let data: ArrayBuffer
   try {
-    data = await invoke<ArrayBuffer>('draw_latex', { latex: sketchesToLatex(preamble, sketches, labels), texFile: path })
+    data = await invoke<ArrayBuffer>('draw_latex', { latex: sketchesToLatex(preambleOf(doc, tex), sketches, labelsOf(doc, tex)), texFile: path })
   } catch (error) {
     console.warn(error)
     return null
@@ -70,5 +62,8 @@ export async function drawLatex(sketches: Sketch[]): Promise<DrawingResult[] | n
     if (origin) refused.add(origin)
     return null
   }
-  return compileApart(sketches)
+  const { document: doc } = editor
+  const results = await compileApart(sketches)
+  rememberDrawings(doc, tex, sketches, results)
+  return results
 }

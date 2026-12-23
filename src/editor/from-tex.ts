@@ -5,6 +5,9 @@ import { schema, type SideAlign } from './schema'
 import { DEFAULT_SHEET, sheetOf } from './sheet'
 import type { CitationStyle, Source } from './sources'
 import { fontCommand } from './latex'
+import { ACCENTS, CHARACTERS, LIGATURES } from './latex-characters'
+import { readDefinitions, type Definitions } from './latex-macros'
+import { inlineText } from './latex-paint'
 import { readDescribed, readNative, TITLE_COMMAND, type Native } from './native'
 import { labelId } from './targets'
 import { TexError, tokenize, type TexNode } from './tex-tokens'
@@ -29,14 +32,26 @@ export interface TexDocument {
   labels: Map<string, string>
   /** Les réglages du fichier que la page peut suivre. */
   settings: { hasChapters: boolean; fontSize: number; lineSpacing: number; citationStyle: CitationStyle; sources: Source[] }
+  latex: LatexSettings
+  /** Les fichiers que le préambule inclut, à la suite. */
+  included?: string
   /** Présent si OTex a créé le fichier : il peut alors en changer tous les réglages. */
   native?: Native
+}
+
+/** Ce qu'il faut savoir du fichier pour montrer les passages laissés en LaTeX. */
+export interface LatexSettings {
+  definitions: Definitions
+  pictures: ReadonlyMap<string, Picture>
+  isFrench: boolean
 }
 
 export interface TexFiles {
   /** Les images, d'après le chemin écrit dans le fichier. */
   pictures: ReadonlyMap<string, Picture>
   sources: Source[]
+  /** Les fichiers que le préambule inclut, à la suite. */
+  included?: string
 }
 
 /** Levée quand un passage n'a pas d'équivalent : il reste en LaTeX. */
@@ -67,64 +82,6 @@ const SWITCHES: Record<string, () => Mark> = {
   sc: MARKS.textsc,
   scshape: MARKS.textsc,
 }
-
-const CHARACTERS: Record<string, string> = {
-  ...Object.fromEntries([...'%&_#${}'].map((character) => [character, character])),
-  textbackslash: '\\',
-  textasciitilde: '~',
-  textasciicircum: '^',
-  textquotedbl: '"',
-  ldots: '…',
-  dots: '…',
-  textellipsis: '…',
-  og: '«\u00a0',
-  fg: '\u00a0»',
-  oe: 'œ',
-  OE: 'Œ',
-  ae: 'æ',
-  AE: 'Æ',
-  ss: 'ß',
-  o: 'ø',
-  O: 'Ø',
-  aa: 'å',
-  AA: 'Å',
-  euro: '€',
-  texteuro: '€',
-  textendash: '–',
-  textemdash: '—',
-  textregistered: '®',
-  copyright: '©',
-  textcopyright: '©',
-  textdegree: '°',
-  ',': '\u202f',
-  ' ': ' ',
-  '\n': ' ',
-  '-': '\u00ad',
-  i: 'ı',
-}
-const ACCENTS: Record<string, string> = {
-  '`': '\u0300',
-  "'": '\u0301',
-  '^': '\u0302',
-  '~': '\u0303',
-  '"': '\u0308',
-  '=': '\u0304',
-  '.': '\u0307',
-  c: '\u0327',
-  v: '\u030c',
-  u: '\u0306',
-  H: '\u030b',
-  r: '\u030a',
-  k: '\u0328',
-}
-const LIGATURES: [RegExp, string][] = [
-  [/---/g, '—'],
-  [/--/g, '–'],
-  [/``/g, '“'],
-  [/''/g, '”'],
-  [/`/g, '‘'],
-  [/'/g, '’'],
-]
 
 /** « {\\fontsize{14}{16.8}\\selectfont texte} » ou « {\\otextexgyreheros texte} ». */
 const FONT_GROUP = /^\{\\(?:fontsize\{([\d.]{1,5})\}\{[\d.]+\}\\(selectfont)|(otex[a-z]+)) /
@@ -221,7 +178,10 @@ class TexReader {
   readonly #isNative: boolean
   readonly #ligatures: typeof LIGATURES
 
-  constructor(source: string, files: TexFiles, firstLevel: number, items: TexNode[], isNative: boolean) {
+  readonly #latex: LatexSettings
+
+  constructor(source: string, files: TexFiles, firstLevel: number, items: TexNode[], isNative: boolean, latex: LatexSettings) {
+    this.#latex = latex
     // OTex écrit les apostrophes courbes telles quelles : une droite l'est restée exprès.
     this.#ligatures = isNative ? LIGATURES.slice(0, -2) : LIGATURES
     this.#source = source
@@ -273,7 +233,8 @@ class TexReader {
   }
 
   #raw(start: number, end: number): Node {
-    return nodes.latex_inline.create({ latex: this.#source.slice(start, end) })
+    const latex = this.#source.slice(start, end)
+    return nodes.latex_inline.create({ latex, text: inlineText(latex, this.#latex) })
   }
 
   /** Le contenu d'un paragraphe, d'un titre, d'une légende ou d'une cellule. */
@@ -748,13 +709,17 @@ export function readTex(source: string, files: TexFiles): TexDocument {
   const [, options = '', documentClass = ''] = /^[^%\n]*\\documentclass\s*(?:\[([^\]]*)\])?\s*\{([^{}]*)\}/m.exec(source) ?? []
   // Une classe inconnue a des chapitres si le document en contient.
   const hasChapters = /report|book|memoir/i.test(documentClass) || /^[^%\n]*\\chapter\b/m.test(source.slice(bodyStart, bodyEnd))
-  const reader = new TexReader(source, files, hasChapters ? 0 : 1, items, !!native)
   const preamble = source.slice(0, begin.index)
+  const setup = `${files.included ?? ''}\n${preamble}`
+  const latex = { definitions: readDefinitions(setup), pictures: files.pictures, isFrench: /^[^%\n]*(french|francais)/m.test(setup) }
+  const reader = new TexReader(source, files, hasChapters ? 0 : 1, items, !!native, latex)
   return {
     blocks: reader.blocks(items),
     bodyStart,
     bodyEnd,
     labels: reader.labels,
+    latex,
+    included: files.included,
     ...(native && { native: { extra: native.extra } }),
     settings: {
       hasChapters,

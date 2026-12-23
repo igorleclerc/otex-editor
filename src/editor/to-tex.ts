@@ -2,6 +2,7 @@ import type { Mark, Node } from 'prosemirror-model'
 import { ReplaceAroundStep, ReplaceStep, type Step, AddMarkStep, DocAttrStep, AttrStep } from 'prosemirror-transform'
 import { readTex, type TexDocument } from './from-tex'
 import { IMAGE_SOURCE, type Picture } from './image'
+import { noDefinitions } from './latex-macros'
 import { escapeLatex, fontCommand, linkTarget } from './latex'
 import { citeCommand, describeBlock, fingerprint, nativeHeader, usesFiles } from './native'
 import type { CitedItem } from './references'
@@ -276,6 +277,7 @@ export const newTexFile = (doc: Node): TexFile => ({
   bodyEnd: 0,
   labels: new Map(),
   images: new Map(),
+  latex: { definitions: noDefinitions(), pictures: new Map(), isFrench: true },
   settings: doc.attrs as TexFile['settings'],
   native: { extra: '' },
 })

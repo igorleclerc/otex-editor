@@ -3,7 +3,7 @@ import { Plugin, PluginKey } from 'prosemirror-state'
 import { Decoration, DecorationSet, type NodeViewConstructor } from 'prosemirror-view'
 import { targetsById, type Targets } from './targets'
 import { listEntries, type ListEntry } from './outline'
-import { createSpacer } from './pagination'
+import { createSpacer } from './page-spacer'
 import { referencesKey, type References } from './references'
 import { titleParts } from './title-parts'
 

@@ -2,6 +2,7 @@ import { invoke, isTauri } from '@tauri-apps/api/core'
 import type { Node } from 'prosemirror-model'
 import { Plugin, PluginKey } from 'prosemirror-state'
 import { Decoration, DecorationSet } from 'prosemirror-view'
+import { rawCitations } from './latex-paint'
 import { usedFields, type CitationStyle, type Source } from './sources'
 
 /** Une source dans une citation, avec les pages citées. */
@@ -62,8 +63,12 @@ interface Request {
 /** Les citations différentes du document, dans l'ordre, et leurs sources. */
 function requestFor(doc: Node): Request {
   const citations = new Map<string, CitedItem[]>()
+  const known = new Set((doc.attrs.sources as Source[]).map(({ key }) => key))
   doc.descendants((node) => {
     if (node.type.name === 'citation') citations.set(citationId(node.attrs.items), node.attrs.items)
+    const latex = node.type.name === 'latex_block' ? node.textContent : node.type.name === 'latex_inline' ? node.attrs.latex : ''
+    if (!latex.includes('cite')) return
+    for (const items of rawCitations(latex)) if (items.every(({ key }) => known.has(key))) citations.set(citationId(items), items)
   })
   const cited = new Set([...citations.values()].flat().map(({ key }) => key))
   return {

@@ -19,6 +19,8 @@ import { activeEquation, placeEquation, type EquationDraft } from './equation'
 import { activeFigure, insertImageFiles, setFigure } from './figure'
 import { activeFootnote, findClicksInNotes } from './footnote'
 import { columnsAt } from './figure-row'
+import type { LatexSettings } from './from-tex'
+import { showLatex, type DrawingResult } from './latex-preview'
 import { pickImages, readImage } from './image'
 import { activeLink, linkDraft, pasteUrl, placeLink } from './link'
 import { countAll, countWords, documentTitle, getNumbers, getOutline } from './outline'
@@ -212,9 +214,10 @@ class Editor {
   }
 
   /** Remplace le document. L'historique repart de zéro. */
-  load(doc: Node, isTex = false) {
+  load(doc: Node, isTex = false, latex?: LatexSettings, drawings: ReadonlyMap<string, DrawingResult> = new Map()) {
     this.isTex = isTex
-    this.#state = EditorState.create({ doc, plugins: this.#state.plugins, selection: firstCursor(doc) })
+    const state = EditorState.create({ doc, plugins: this.#state.plugins, selection: firstCursor(doc) })
+    this.#state = latex ? showLatex(state, latex, drawings) : state
     this.#saved = doc
     this.#view?.updateState(this.#state)
     this.#view?.dom.closest('main')?.scrollTo(0, 0)

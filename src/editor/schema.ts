@@ -305,7 +305,12 @@ const nodes = {
     inline: true,
     group: 'inline',
     atom: true,
-    attrs: { latex: { validate: 'string' } },
+    attrs: {
+      latex: { validate: 'string' },
+      /** Ce qui s'en lit, pour le plan du document. */
+      text: { default: '', validate: 'string' },
+    },
+    leafText: (node) => node.attrs.text,
     parseDOM: [{ tag: 'code[data-latex-code]', getAttrs: (dom) => ({ latex: dom.textContent ?? '' }) }],
     toDOM: ({ attrs: { latex } }): DOMOutputSpec => ['code', { 'data-latex-code': '' }, latex],
   },

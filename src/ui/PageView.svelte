@@ -652,18 +652,177 @@
     .latex-block {
       margin: 0 0 12px;
     }
-    .latex-block > img {
+    /* Un passage LaTeX, mis en forme comme dans le PDF. */
+    .latex-block > .painted {
       display: none;
-      width: 100%;
       cursor: pointer;
-      border-radius: var(--radius-sm);
     }
-    .latex-block > img:hover {
+    .latex-block > .painted:hover {
+      border-radius: var(--radius-sm);
       outline: 1px solid var(--line-strong);
       outline-offset: 4px;
     }
-    .latex-block.drawn > img {
+    .latex-block.drawn.ProseMirror-selectednode {
+      outline: 2px solid var(--accent);
+      outline-offset: 4px;
+    }
+    .latex-block.drawn > .painted {
+      display: flow-root;
+    }
+    .latex-block.drawn:has(> .painted:empty) {
+      margin: 0;
+    }
+    .painted.image img {
       display: block;
+      width: 100%;
+    }
+    .painted > .full-page,
+    .latex-block.drawn > .painted.full-page {
+      display: flex;
+      flex-direction: column;
+      min-height: var(--text-height);
+    }
+    .painted div.fill,
+    .painted span.fill {
+      flex: 1;
+    }
+    .painted .filled {
+      display: flex;
+      align-items: baseline;
+    }
+    .painted .fill.rule {
+      border-bottom: 0.5px solid;
+    }
+    .painted .fill.dots {
+      border-bottom: 1px dotted;
+    }
+    .painted .par {
+      text-align: justify;
+    }
+    .painted .box {
+      display: inline-block;
+      max-width: 100%;
+      box-sizing: border-box;
+      text-indent: 0;
+    }
+    .painted .box > .par {
+      text-align: inherit;
+    }
+    .painted .spaced {
+      margin: 10px 0;
+    }
+    .painted .float {
+      margin: 20px 0;
+    }
+    .painted > :is(.spaced, .float):first-child {
+      margin-top: 0;
+    }
+    .painted > :is(.spaced, .float):last-child {
+      margin-bottom: 0;
+    }
+    .painted .quote {
+      padding: 0 32px;
+    }
+    .painted span.rule {
+      display: inline-block;
+    }
+    .painted .rule-line {
+      border-top: 0.5px solid;
+    }
+    .painted figcaption {
+      margin: 8px 0;
+      font-size: 0.9em;
+      text-align: center;
+    }
+    .painted img {
+      display: inline-block;
+      max-width: 100%;
+      vertical-align: baseline;
+    }
+    .painted table {
+      display: inline-table;
+      width: auto;
+      max-width: 100%;
+      line-height: calc(1.2 * var(--stretch, 1));
+      table-layout: auto;
+      vertical-align: middle;
+    }
+    .painted td {
+      padding: 0.05em 7.5px;
+      line-height: 1.2;
+      vertical-align: top;
+      box-shadow: none;
+    }
+    .painted tr:not(.sizes) td {
+      padding-block: calc(0.08em + 0.6em * (var(--stretch, 1) - 1));
+    }
+    .painted .sizes td {
+      height: 0;
+      padding-block: 0;
+      line-height: 0;
+    }
+    .painted .box-body {
+      padding: 8px 14px;
+    }
+    .painted .box-title {
+      padding: 4px 14px;
+    }
+    .painted .framed-box {
+      margin: 10px 0;
+      border: 1px solid;
+      overflow: hidden;
+    }
+    .painted pre {
+      margin: 8px 0;
+      font: 400 0.85em/1.35 var(--mono);
+      text-align: left;
+      white-space: pre-wrap;
+    }
+    .painted .unknown-source {
+      font-weight: bold;
+    }
+    .painted .chip,
+    .painted .sketch {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-sizing: border-box;
+      border-radius: var(--radius-sm);
+      background: #f3f3f3;
+      color: #6a6a6a;
+      font: 400 12px/18px var(--sans);
+    }
+    .painted .chip {
+      padding: 4px 10px;
+    }
+    .painted .sketch {
+      width: 100%;
+      min-height: 180px;
+    }
+    .painted .sketch::before {
+      content: 'Schéma en préparation…';
+    }
+    .failed .painted .sketch::before {
+      content: "LaTeX n'a pas pu dessiner ce schéma";
+    }
+    .refused .painted .sketch::before {
+      content: 'Schéma non dessiné : ses commandes ne sont pas autorisées';
+    }
+    .latex-inline > .painted {
+      cursor: pointer;
+    }
+    .latex-inline > input {
+      display: none;
+    }
+    .latex-inline.editing > .painted {
+      display: none;
+    }
+    .latex-inline.editing > input {
+      display: inline-block;
+    }
+    .latex-inline.ProseMirror-selectednode {
+      border-radius: var(--radius-sm);
+      outline: 2px solid var(--accent);
     }
     .latex-block.drawn > pre {
       display: none;
@@ -688,12 +847,6 @@
       color: #767676;
       font: 400 11px/18px var(--sans);
     }
-    .waiting > pre[data-latex-code]::after {
-      content: 'Aperçu en cours…';
-    }
-    .failed > pre[data-latex-code]::after {
-      content: 'Aperçu impossible';
-    }
     .latex-inline input {
       max-width: 100%;
       padding: 1px 4px;
@@ -702,10 +855,9 @@
       background: #f3f3f3;
       color: #3d3d3d;
       font: 400 12px/1.4 var(--mono);
-      box-sizing: content-box;
+      box-sizing: border-box;
     }
-    .latex-inline input:focus-visible,
-    .latex-inline.ProseMirror-selectednode input {
+    .latex-inline input:focus-visible {
       outline: 2px solid var(--accent);
     }
   }

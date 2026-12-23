@@ -4,12 +4,13 @@ import { imagePaths, readTex } from '../editor/from-tex'
 import { readImage, type Picture } from '../editor/image'
 import { schema } from '../editor/schema'
 import type { Source } from '../editor/sources'
-import { bibliographyFiles } from '../editor/tectonic'
+import { bibliographyFiles, includedFiles } from '../editor/tectonic'
 import type { TexFile } from '../editor/to-tex'
 
 interface TexFiles {
   images: Record<string, string>
   sources: Source[]
+  included: string
 }
 
 /** Lit un fichier `.tex`, avec ses images et ses sources. */
@@ -19,6 +20,7 @@ export async function openTex(path: string, source: string): Promise<{ doc: Node
     images: imagePaths(source),
     folders: [...source.matchAll(/\\graphicspath\s*\{((?:\s*\{[^{}]*\})+)\s*\}/g)].flatMap(([, list]) => list.match(/[^{}\s][^{}]*/g) ?? []),
     bibliographies: bibliographyFiles(source),
+    included: includedFiles(source),
   })
   const pictures = new Map<string, Picture>()
   const images = new Map<string, string>()
@@ -34,7 +36,7 @@ export async function openTex(path: string, source: string): Promise<{ doc: Node
       }
     }),
   )
-  const tex = readTex(source, { pictures, sources: files.sources })
+  const tex = readTex(source, { pictures, sources: files.sources, included: files.included })
   const blocks = tex.blocks.map(({ node }) => node)
   // Il faut pouvoir écrire après une image ou un bloc de code.
   if (!blocks.length || !blocks.at(-1)!.isTextblock || blocks.at(-1)!.type === schema.nodes.latex_block) blocks.push(schema.nodes.paragraph.create())

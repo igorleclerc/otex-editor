@@ -4,7 +4,7 @@ use std::fs;
 
 use biblatex::{
     Bibliography, ChunksExt, Date, DateValue, Entry, EntryType, ParseError, ParseErrorKind,
-    PermissiveType, Person,
+    PermissiveType, Person, RawBibliography,
 };
 use tauri::WebviewWindow;
 use tauri_plugin_dialog::DialogExt;
@@ -45,6 +45,89 @@ pub fn read(contents: &str) -> Result<Vec<Source>, String> {
         }
     }
     Ok(sources)
+}
+
+/// Comme `read`, mais une source mal écrite n'emporte pas les autres : LaTeX aussi les lirait.
+pub fn read_leniently(contents: &str) -> Vec<Source> {
+    if let Ok(sources) = read(contents) {
+        return sources;
+    }
+    let entries = entries(contents);
+    let strings: String = entries
+        .iter()
+        .filter(|entry| kind_of(entry) == "string" && Bibliography::parse(entry).is_ok())
+        .map(|entry| format!("{entry}\n"))
+        .collect();
+    let mut sources: Vec<Source> = Vec::new();
+    for entry in entries {
+        if matches!(kind_of(entry).as_str(), "string" | "comment" | "preamble") {
+            continue;
+        }
+        let entry = format!("{strings}{entry}");
+        let found = read(&entry).unwrap_or_else(|_| read_field_by_field(&entry));
+        for source in found {
+            // Pour une clé en double, LaTeX garde la première.
+            if sources.iter().all(|known| known.key != source.key) {
+                sources.push(source);
+            }
+        }
+    }
+    sources
+}
+
+fn kind_of(entry: &str) -> String {
+    entry[1..]
+        .chars()
+        .take_while(char::is_ascii_alphabetic)
+        .collect::<String>()
+        .to_lowercase()
+}
+
+/// Découpe le fichier à chaque « @type{ » qui commence une ligne.
+fn entries(contents: &str) -> Vec<&str> {
+    let mut starts: Vec<usize> = Vec::new();
+    let mut position = 0;
+    for line in contents.split_inclusive('\n') {
+        let text = line.trim_start();
+        let is_start = text.strip_prefix('@').is_some_and(|rest| {
+            let after = rest.trim_start_matches(|c: char| c.is_ascii_alphabetic());
+            after.len() < rest.len() && after.trim_start().starts_with(['{', '('])
+        });
+        if is_start {
+            starts.push(position + line.len() - text.len());
+        }
+        position += line.len();
+    }
+    let ends = starts.iter().skip(1).copied().chain([contents.len()]);
+    starts
+        .iter()
+        .zip(ends)
+        .map(|(start, end)| contents[*start..end].trim_end())
+        .collect()
+}
+
+/// Une source dont un champ est illisible, sans ce champ.
+fn read_field_by_field(entry: &str) -> Vec<Source> {
+    let Ok(raw) = RawBibliography::parse(entry) else {
+        return Vec::new();
+    };
+    let mut kept = raw.clone();
+    for entry in &mut kept.entries {
+        let whole = entry.v.fields.clone();
+        entry.v.fields.retain(|field| {
+            let mut alone = raw.clone();
+            alone.entries.truncate(1);
+            alone.entries[0].v.fields = whole
+                .iter()
+                .filter(|other| other.key.span == field.key.span)
+                .cloned()
+                .collect();
+            Bibliography::from_raw(alone).is_ok()
+        });
+    }
+    Bibliography::from_raw(kept)
+        .map(|bibliography| bibliography.iter().filter_map(to_source).collect())
+        .unwrap_or_default()
 }
 
 /// En tête des fichiers écrits par OTex.
@@ -430,5 +513,22 @@ mod tests {
     fn reads_old_encodings() {
         assert_eq!(decode(b"\xc9mile".to_vec()), "Émile");
         assert_eq!(decode("\u{feff}Émile".into()), "Émile");
+    }
+
+    #[test]
+    fn une_source_mal_ecrite_n_emporte_pas_les_autres() {
+        let contents = "@string{ed = {Dunod}}
+@book{a, title={Un}, publisher=ed}
+@book{b, title={Deux}, note={12 M$}, publisher=inconnu}
+@book{a, title={Double}}
+@book{c, title={Trois
+@online{d, title={Quatre}, date={2026-01}}
+";
+        assert!(read(contents).is_err());
+        let sources = read_leniently(contents);
+        let keys: Vec<_> = sources.iter().map(|source| source.key.as_str()).collect();
+        assert_eq!(keys, ["a", "b", "d"]);
+        assert_eq!(sources[0].fields.publisher, "Dunod");
+        assert_eq!(sources[1].fields.title, "Deux");
     }
 }
