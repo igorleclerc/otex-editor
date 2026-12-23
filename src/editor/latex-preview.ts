@@ -1,5 +1,5 @@
 import type { Node } from 'prosemirror-model'
-import { NodeSelection, Plugin, PluginKey, TextSelection, type Command, type EditorState } from 'prosemirror-state'
+import { NodeSelection, Plugin, PluginKey, TextSelection, type Command, type EditorState, type Transaction } from 'prosemirror-state'
 import { Decoration, DecorationSet, type EditorView, type NodeView } from 'prosemirror-view'
 import type { LatexSettings } from './from-tex'
 import { inlineText, paint, toDom, type PaintContext, type Painted, type Painting } from './latex-paint'
@@ -221,6 +221,12 @@ export const openLatex: Command = ({ doc, selection, tr }, dispatch) => {
   return true
 }
 
+/** Montre le code où tombe une sélection demandée par l'application, comme un résultat de recherche. */
+export function revealLatex(tr: Transaction): Transaction {
+  const { $from } = tr.selection
+  return $from.parent.type === schema.nodes.latex_block ? tr.setMeta(key, { open: $from.before() } satisfies News) : tr
+}
+
 /** Cache de nouveau le code du bloc où se trouve le curseur. */
 export const closeLatex: Command = ({ doc, selection: { $from }, tr }, dispatch) => {
   if ($from.parent.type !== schema.nodes.latex_block) return false
@@ -254,7 +260,7 @@ export const latexSettings = (state: EditorState) => key.getState(state)!.painti
 export const previewsChanged = (before: EditorState, after: EditorState) =>
   key.getState(before)?.decorations !== key.getState(after)?.decorations
 
-/** Montre les passages LaTeX mis en forme, tout de suite. Le code ne revient que si le curseur y entre. */
+/** Montre les passages LaTeX mis en forme, tout de suite. Le code ne revient que si l'auteur le demande. */
 export function latexPreviews(draw: (sketches: Sketch[]) => Promise<DrawingResult[] | null>): Plugin<State> {
   const decorate = (doc: Node, state: Omit<State, 'decorations'>, lookups: Lookups) => {
     const { paintings, drawings, isRefused, open, blocks } = state
@@ -297,8 +303,7 @@ export function latexPreviews(draw: (sketches: Sketch[]) => Promise<DrawingResul
         const inside = $from.sameParent($to) && $from.parent.type === schema.nodes.latex_block ? $from.before() : null
         const opened = news?.open ?? (value.open === null ? null : tr.mapping.map(value.open))
         const next = complete(tr.doc, {
-          // Un passage trouvé par une recherche se montre aussi.
-          open: inside !== null && (inside === opened || !tr.selection.empty) ? inside : null,
+          open: inside === opened ? inside : null,
           paintings: news?.settings ? new Paintings(news.settings) : value.paintings,
           drawings: news?.drawings ? new Map([...value.drawings, ...news.drawings]) : value.drawings,
           isRefused: news?.isRefused ?? value.isRefused,
@@ -314,10 +319,10 @@ export function latexPreviews(draw: (sketches: Sketch[]) => Promise<DrawingResul
         return isSame ? { ...next, decorations: value.decorations } : next
       },
     },
-    // Un clic à côté d'un bloc ou une flèche y place le curseur : le bloc se sélectionne, sans montrer son code.
+    // Un clic à côté d'un bloc, une flèche ou le navigateur y place la sélection : le bloc se sélectionne, sans montrer son code.
     appendTransaction: (_, __, state) => {
-      const { $from, empty } = state.selection
-      if (!empty || $from.parent.type !== schema.nodes.latex_block || key.getState(state)!.open === $from.before()) return null
+      const { $from, $to } = state.selection
+      if (!$from.sameParent($to) || $from.parent.type !== schema.nodes.latex_block || key.getState(state)!.open === $from.before()) return null
       return state.tr.setSelection(NodeSelection.create(state.doc, $from.before()))
     },
     props: {
@@ -424,9 +429,11 @@ export function latexBlockView(node: Node, view: EditorView, getPos: () => numbe
     event.preventDefault()
     const pos = getPos()
     if (pos === undefined || event.button) return
-    const { doc, tr } = view.state
+    const { doc, tr, selection } = view.state
+    // Le premier des deux clics a pu tomber sur ce que la page vient de remplacer.
+    const isSelected = selection instanceof NodeSelection && selection.from === pos
     view.dispatch(tr.setSelection(NodeSelection.create(doc, pos)))
-    if (event.detail > 1) openLatex(view.state, view.dispatch)
+    if (event.detail > 1 && isSelected) openLatex(view.state, view.dispatch)
     view.focus()
   })
 

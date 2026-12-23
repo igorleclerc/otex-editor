@@ -1,7 +1,7 @@
 import { describe as suite, expect, it } from 'vitest'
 import { readTex } from './from-tex'
 import { EditorState, NodeSelection, TextSelection, type Command } from 'prosemirror-state'
-import { closeLatex, findSketches, latexPreviews, openLatex, selectLatexBeside, sketchesToLatex } from './latex-preview'
+import { closeLatex, findSketches, latexPreviews, openLatex, revealLatex, selectLatexBeside, sketchesToLatex } from './latex-preview'
 import { schema } from './schema'
 import { labelId, targetsById } from './targets'
 import { bibliographyFiles, forTectonic } from './tectonic'
@@ -84,6 +84,13 @@ suite('code des blocs LaTeX', () => {
     const typed = opened.apply(opened.tr.insertText('Un mot', 1))
     expect(typed.selection).toBeInstanceOf(TextSelection)
     expect(at(at(opened, 1), block + 5).selection).toBeInstanceOf(NodeSelection)
+  })
+
+  it('reste caché quand le navigateur y sélectionne du texte', () => {
+    const select = (state: EditorState) => state.tr.setSelection(TextSelection.create(state.doc, block + 2, block + 9))
+    expect(start().apply(select(start())).selection).toBeInstanceOf(NodeSelection)
+    // Un résultat de recherche, lui, se montre dans le code.
+    expect(start().apply(revealLatex(select(start()))).selection).toBeInstanceOf(TextSelection)
   })
 
   it('n’avale pas le texte voisin quand on efface', () => {

@@ -17,6 +17,13 @@ import { openTex } from './tex'
 import { isTrusted, trust } from './trust'
 import { ui, type HomeView } from './ui.svelte'
 
+/** Laisse à l'écran le temps de montrer ce qui vient de changer. Une fenêtre cachée ne se dessine pas. */
+const painted = () =>
+  new Promise<void>((resolve) => {
+    if (document.hidden) resolve()
+    else requestAnimationFrame(() => setTimeout(resolve))
+  })
+
 interface OpenedFile {
   path: string
   contents: string
@@ -31,6 +38,8 @@ class DocumentSession {
   #converted = $state<string | null>(null)
   /** Le fichier dont il faut connaître l'auteur avant d'exécuter ses commandes. */
   readonly origin = $derived(this.path ?? this.#converted)
+  /** Le nom du fichier en cours d'ouverture, que l'écran d'attente affiche. */
+  opening = $state<string | null>(null)
   /** Un document a été créé ou ouvert : l'écran d'accueil peut y revenir. */
   isActive = $state(false)
   readonly name = $derived(this.origin?.split(/[\\/]/).at(-1)!.replace(/\.otex$/i, '.tex') ?? 'Sans titre')
@@ -111,6 +120,22 @@ class DocumentSession {
     ui.homeOpen = false
   }
 
+  /** Montre l'écran d'attente jusqu'à ce que la page soit dessinée. Il reçoit aussi les clics impatients. */
+  async #whileOpening(path: string, action: () => Promise<void>) {
+    this.opening = path.split(/[\\/]/).at(-1)!
+    await tick()
+    await painted()
+    try {
+      await action()
+      await tick()
+      // La mise en page se calcule à la première image et se voit à la suivante.
+      await painted()
+      await painted()
+    } finally {
+      this.opening = null
+    }
+  }
+
   async #showFile({ path, contents }: OpenedFile) {
     if (/\.tex$/i.test(path)) {
       const { doc: read, tex } = await openTex(path, contents)
@@ -138,7 +163,7 @@ class DocumentSession {
       if (!(await this.#canLeave())) return
       try {
         const file = await invoke<OpenedFile | null>('open_document')
-        if (file) await this.#showFile(file)
+        if (file) await this.#whileOpening(file.path, () => this.#showFile(file))
       } catch (error) {
         await dialog.notify("Le document n'a pas été ouvert", messageOf(error))
       }
@@ -149,7 +174,7 @@ class DocumentSession {
     this.#exclusive(async () => {
       if (!(await this.#canLeave())) return
       try {
-        await this.#showFile(await invoke<OpenedFile>('open_recent', { path }))
+        await this.#whileOpening(path, async () => this.#showFile(await invoke<OpenedFile>('open_recent', { path })))
       } catch (error) {
         const answer = await dialog.ask({
           title: "Le document n'a pas été ouvert",
@@ -169,7 +194,7 @@ class DocumentSession {
     if (!isTauri()) return
     try {
       const file = await invoke<OpenedFile | null>('open_requested_document')
-      if (file) await this.#showFile(file)
+      if (file) await this.#whileOpening(file.path, () => this.#showFile(file))
     } catch (error) {
       await dialog.notify("Le document n'a pas été ouvert", messageOf(error))
     }

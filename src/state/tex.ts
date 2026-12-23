@@ -8,7 +8,6 @@ import { bibliographyFiles, includedFiles } from '../editor/tectonic'
 import type { TexFile } from '../editor/to-tex'
 
 interface TexFiles {
-  images: Record<string, string>
   sources: Source[]
   included: string
 }
@@ -17,22 +16,21 @@ interface TexFiles {
 export async function openTex(path: string, source: string): Promise<{ doc: Node; tex: TexFile }> {
   const files = await invoke<TexFiles>('read_tex_files', {
     path,
-    images: imagePaths(source),
-    folders: [...source.matchAll(/\\graphicspath\s*\{((?:\s*\{[^{}]*\})+)\s*\}/g)].flatMap(([, list]) => list.match(/[^{}\s][^{}]*/g) ?? []),
     bibliographies: bibliographyFiles(source),
     included: includedFiles(source),
   })
+  const folders = [...source.matchAll(/\\graphicspath\s*\{((?:\s*\{[^{}]*\})+)\s*\}/g)].flatMap(([, list]) => list.match(/[^{}\s][^{}]*/g) ?? [])
   const pictures = new Map<string, Picture>()
   const images = new Map<string, string>()
   await Promise.all(
-    Object.entries(files.images).map(async ([name, data]) => {
+    imagePaths(source).map(async (name) => {
       try {
-        const bytes = Uint8Array.from(atob(data), (character) => character.charCodeAt(0))
+        const bytes = new Uint8Array(await invoke<ArrayBuffer>('read_tex_image', { path, name, folders }))
         const picture = await readImage(new Blob([bytes], { type: bytes[0] === 0x89 ? 'image/png' : 'image/jpeg' }))
         pictures.set(name, picture)
         images.set(picture.src, name)
       } catch {
-        // Une image illisible reste en LaTeX.
+        // Une image absente ou illisible reste en LaTeX.
       }
     }),
   )

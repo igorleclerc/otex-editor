@@ -20,6 +20,7 @@
   import MenuBar from './ui/MenuBar.svelte'
   import { showAbout } from './ui/menus'
   import { isMac } from './ui/platform'
+  import Opening from './ui/Opening.svelte'
   import Outline from './ui/Outline.svelte'
   import PageView from './ui/PageView.svelte'
   import PdfPreview from './ui/PdfPreview.svelte'
@@ -73,7 +74,7 @@
       // Sur un clavier français, le zéro du haut demande la touche Maj.
       const isZero = event.code === 'Digit0' || event.code === 'Numpad0'
       const available = ui.homeOpen ? everywhere : isZero ? { [key]: zoom.reset } : shortcuts
-      const action = available[event.shiftKey && !isZero ? `shift+${key}` : key]
+      const action = session.opening === null && available[event.shiftKey && !isZero ? `shift+${key}` : key]
       if (action) {
         event.preventDefault()
         if (!event.repeat && !document.querySelector('dialog[open]')) action()
@@ -105,7 +106,7 @@
   <TitleBar />
   <!-- L'écran d'accueil recouvre l'éditeur, qui garde sa place dans le document. -->
   <div class="content">
-    <div class="editor" inert={ui.homeOpen}>
+    <div class="editor" inert={ui.homeOpen || session.opening !== null}>
       <MenuBar />
       <Ribbon />
       <div class="workspace">
@@ -119,6 +120,7 @@
       {#if ui.statusBarOpen}<StatusBar />{/if}
     </div>
     {#if ui.homeOpen}<Home />{/if}
+    {#if session.opening !== null}<Opening name={session.opening} />{/if}
   </div>
 </div>
 <BandsDialog />

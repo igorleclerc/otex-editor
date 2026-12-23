@@ -1,6 +1,7 @@
 import type { Node } from 'prosemirror-model'
 import { Plugin, PluginKey, TextSelection, type Command, type EditorState } from 'prosemirror-state'
 import { Decoration, DecorationSet } from 'prosemirror-view'
+import { revealLatex } from './latex-preview'
 
 export interface Query {
   text: string
@@ -87,7 +88,7 @@ export function selectMatch(direction: 1 | -1, from?: number): Command {
       direction > 0
         ? (matches.find((match) => match.from >= start) ?? matches[0])
         : (matches.findLast((match) => match.to <= selection.from) ?? matches.at(-1)!)
-    dispatch?.(state.tr.setSelection(TextSelection.create(state.doc, next.from, next.to)))
+    dispatch?.(revealLatex(state.tr.setSelection(TextSelection.create(state.doc, next.from, next.to))))
     return true
   }
 }

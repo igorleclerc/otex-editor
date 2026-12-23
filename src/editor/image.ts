@@ -95,9 +95,14 @@ export async function readImage(file: Blob): Promise<Picture> {
   const type = isPng(bytes) ? 'image/png' : isJpeg(bytes) ? 'image/jpeg' : null
 
   const image = new Image()
-  image.src = await toDataUrl(type ? new Blob([bytes], { type }) : file)
+  const src = await toDataUrl(type ? new Blob([bytes], { type }) : file)
   try {
-    await image.decode()
+    // Sans décoder l'image entière : une photo y prendrait un long moment.
+    await new Promise((resolve, reject) => {
+      image.onload = resolve
+      image.onerror = reject
+      image.src = src
+    })
   } catch {
     throw new Error("Ce fichier n'est pas une image que l'application sait lire.")
   }
@@ -109,7 +114,7 @@ export async function readImage(file: Blob): Promise<Picture> {
   canvas.width = Math.round((pixelWidth || 300) * scale)
   canvas.height = Math.round((pixelHeight || 150) * scale)
   canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height)
-  const src = type ? canvas.toDataURL(type, 0.92) : canvas.toDataURL('image/png')
-  if (!IMAGE_SOURCE.test(src)) throw new Error('Cette image est trop grande pour être convertie.')
-  return { src, pixelWidth: canvas.width, pixelHeight: canvas.height }
+  const converted = type ? canvas.toDataURL(type, 0.92) : canvas.toDataURL('image/png')
+  if (!IMAGE_SOURCE.test(converted)) throw new Error('Cette image est trop grande pour être convertie.')
+  return { src: converted, pixelWidth: canvas.width, pixelHeight: canvas.height }
 }

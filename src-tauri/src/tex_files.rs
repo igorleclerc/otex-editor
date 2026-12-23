@@ -1,14 +1,12 @@
 //! Lecture des fichiers dont un document `.tex` a besoin : ses images et sa bibliographie.
 
 use std::{
-    collections::HashMap,
     fs,
     path::{Path, PathBuf},
 };
 
-use base64::{prelude::BASE64_STANDARD, Engine};
 use serde::Serialize;
-use tauri::State;
+use tauri::{ipc::Response, State};
 
 use crate::{bib_file, bibliography::Source, documents::ChosenPaths};
 
@@ -19,21 +17,16 @@ const LARGEST_LATEX: u64 = 1 << 20;
 
 #[derive(Serialize)]
 pub struct TexFiles {
-    /// Le contenu des images trouvées, en base64, d'après le nom qu'emploie le document.
-    images: HashMap<String, String>,
     sources: Vec<Source>,
     /// Le contenu des fichiers que le préambule inclut, à la suite.
     included: String,
 }
 
 /// Lit les fichiers que cite `path`, un document déjà choisi par l'utilisateur.
-/// `folders` sont les dossiers où le document dit de chercher ses images.
 #[tauri::command(async)]
 pub fn read_tex_files(
     chosen: State<'_, ChosenPaths>,
     path: PathBuf,
-    images: Vec<String>,
-    folders: Vec<String>,
     bibliographies: Vec<String>,
     included: Vec<String>,
 ) -> Result<TexFiles, String> {
@@ -42,36 +35,42 @@ pub fn read_tex_files(
     }
     Ok(read(
         path.parent().unwrap_or(Path::new("")),
-        images,
-        &folders,
         bibliographies,
         &included,
     ))
 }
 
-/// Un fichier absent ou abîmé n'empêche pas d'ouvrir le document : ce qui le cite reste en LaTeX.
-fn read(
-    root: &Path,
-    images: Vec<String>,
-    folders: &[String],
-    mut bibliographies: Vec<String>,
-    included: &[String],
-) -> TexFiles {
-    let images = images
-        .into_iter()
-        .filter_map(|name| {
-            let path = std::iter::once("")
-                .chain(folders.iter().map(String::as_str))
-                .flat_map(|folder| {
-                    ["", ".png", ".jpg", ".jpeg"]
-                        .map(|end| root.join(folder).join(format!("{name}{end}")))
-                })
-                .find(|path| is_picture(path) && path.is_file())?;
-            let is_small = fs::metadata(&path).is_ok_and(|data| data.len() <= LARGEST_IMAGE);
-            let contents = is_small.then(|| fs::read(&path).ok()).flatten()?;
-            Some((name, BASE64_STANDARD.encode(contents)))
+/// Lit une image que cite `path`, un document déjà choisi par l'utilisateur. Ses octets passent
+/// tels quels : en texte, quelques photos retarderaient l'ouverture de plusieurs secondes.
+/// `folders` sont les dossiers où le document dit de chercher ses images.
+#[tauri::command(async)]
+pub fn read_tex_image(
+    chosen: State<'_, ChosenPaths>,
+    path: PathBuf,
+    name: String,
+    folders: Vec<String>,
+) -> Result<Response, String> {
+    if !chosen.contains(&path) {
+        return Err("Ce fichier n'a pas été choisi dans l'application.".into());
+    }
+    find_image(path.parent().unwrap_or(Path::new("")), &name, &folders)
+        .and_then(|path| fs::read(path).ok())
+        .map(Response::new)
+        .ok_or_else(|| format!("L'image « {name} » est introuvable."))
+}
+
+fn find_image(root: &Path, name: &str, folders: &[String]) -> Option<PathBuf> {
+    std::iter::once("")
+        .chain(folders.iter().map(String::as_str))
+        .flat_map(|folder| {
+            ["", ".png", ".jpg", ".jpeg"].map(|end| root.join(folder).join(format!("{name}{end}")))
         })
-        .collect();
+        .find(|path| is_picture(path) && path.is_file())
+        .filter(|path| fs::metadata(path).is_ok_and(|data| data.len() <= LARGEST_IMAGE))
+}
+
+/// Un fichier absent ou abîmé n'empêche pas d'ouvrir le document : ce qui le cite reste en LaTeX.
+fn read(root: &Path, mut bibliographies: Vec<String>, included: &[String]) -> TexFiles {
     let included: String = included
         .iter()
         .filter(|name| is_latex(Path::new(name)))
@@ -101,11 +100,7 @@ fn read(
         })
         .flatten()
         .collect();
-    TexFiles {
-        images,
-        sources,
-        included,
-    }
+    TexFiles { sources, included }
 }
 
 /// Les fichiers `.bib` que déclarent ces réglages.
@@ -157,14 +152,11 @@ mod tests {
         let names = ["a", "b.jpg", "img/a.png", "secret.txt", "absente"];
         let files = read(
             root,
-            names.map(String::from).into(),
-            &["img/".into()],
             vec!["refs".into(), "absent.bib".into()],
             &["reglages.tex".into(), "secret.txt".into()],
         );
-        let mut found: Vec<_> = files.images.keys().map(String::as_str).collect();
-        found.sort_unstable();
-        assert_eq!(found, ["a", "b.jpg", "img/a.png"]);
+        let found = names.map(|name| find_image(root, name, &["img/".into()]).is_some());
+        assert_eq!(found, [true, true, true, false, false]);
         assert_eq!(files.sources.len(), 2);
         assert!(files.included.contains("\\atlas") && !files.included.contains("secret"));
     }
