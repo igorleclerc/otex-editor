@@ -22,14 +22,13 @@ import { activeEquation, placeEquation, type EquationDraft } from './equation'
 import { activeFigure, insertImageFiles, setFigure } from './figure'
 import { activeFootnote, findClicksInNotes } from './footnote'
 import { columnsAt } from './figure-row'
-import type { LatexSettings } from './from-tex'
-import { showLatex, type DrawingResult } from './latex-preview'
 import { pickImages, readImage } from './image'
 import { activeLink, linkDraft, pasteUrl, placeLink } from './link'
 import { countAll, countWords, documentTitle, getNumbers, getOutline } from './outline'
 import { pageAt, type Layout } from './pagination'
 import { hasWholeParts } from './parts'
 import { createPlugins } from './plugins'
+import type { Known } from './references'
 import { emptyDocument } from './sample'
 import { checkAgain, mistakeAt, type Mistake } from './spelling'
 import { currentMatch, matchesOf, selectedText } from './search'
@@ -231,10 +230,10 @@ class Editor {
   }
 
   /** Remplace le document. L'historique repart de zéro. */
-  load(doc: Node, isTex = false, latex?: LatexSettings, drawings: ReadonlyMap<string, DrawingResult> = new Map()) {
+  load(doc: Node, isTex = false, known: Pick<Known, 'latex' | 'drawings' | 'references'> = {}) {
     this.isTex = isTex
-    const state = EditorState.create({ doc, plugins: this.#state.plugins, selection: firstCursor(doc) })
-    this.#state = latex ? showLatex(state, latex, drawings) : state
+    const config: Known = { ...known, doc, plugins: this.#state.plugins, selection: firstCursor(doc) }
+    this.#state = EditorState.create(config)
     this.#saved = doc
     this.#view?.updateState(this.#state)
     this.#view?.dom.closest('main')?.scrollTo(0, 0)

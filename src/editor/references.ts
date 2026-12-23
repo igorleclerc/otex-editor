@@ -1,6 +1,8 @@
+import type { LatexSettings } from './from-tex'
+import type { DrawingResult } from './latex-preview'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import type { Node } from 'prosemirror-model'
-import { Plugin, PluginKey } from 'prosemirror-state'
+import { Plugin, PluginKey, type EditorStateConfig } from 'prosemirror-state'
 import { Decoration, DecorationSet } from 'prosemirror-view'
 import { t } from '../i18n/index.svelte'
 import type { Language } from '../i18n/translate'
@@ -134,14 +136,33 @@ function decorate(doc: Node, references: References) {
   return DecorationSet.create(doc, decorations)
 }
 
+export type Answer = Pick<State, 'references' | 'request'>
+
+/** Ce qu'on sait d'un document avant de le montrer, donné à la création de l'état. */
+export interface Known extends EditorStateConfig {
+  latex?: LatexSettings
+  drawings?: ReadonlyMap<string, DrawingResult>
+  references?: Answer
+}
+
+/** Le texte des citations d'un document qui n'est pas encore à l'écran. */
+export async function prepareReferences(doc: Node): Promise<Answer> {
+  const wanted = requestFor(doc)
+  return { references: await format(wanted), request: JSON.stringify(wanted) }
+}
+
 /** Garde le texte des citations à jour. L'application le calcule à part : il arrive un instant après la frappe. */
 export const references = () =>
   new Plugin<State>({
     key: referencesKey,
     state: {
-      init: (_, { doc }) => ({ references: NO_REFERENCES, request: '', decorations: decorate(doc, NO_REFERENCES) }),
+      init: (config, { doc }) => {
+        // Déjà prêt, le texte des citations évite de mettre en page un long document deux fois à son ouverture.
+        const { references, request } = (config as Known).references ?? { references: NO_REFERENCES, request: '' }
+        return { references, request, decorations: decorate(doc, references) }
+      },
       apply: (tr, state) => {
-        const answer: Pick<State, 'references' | 'request'> | undefined = tr.getMeta(referencesKey)
+        const answer: Answer | undefined = tr.getMeta(referencesKey)
         if (!answer && !tr.docChanged) return state
         const { references, request } = answer ?? state
         return { references, request, decorations: decorate(tr.doc, references) }

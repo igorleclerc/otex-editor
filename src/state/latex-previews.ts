@@ -59,6 +59,9 @@ async function compileApart(sketches: Sketch[]): Promise<DrawingResult[]> {
 export async function drawLatex(sketches: Sketch[]): Promise<DrawingResult[] | null> {
   const { tex, path } = session
   if (!isTauri() || !tex || (path && refused.has(path))) return null
+  // La question attend que la page soit visible : la poser plus tôt retarderait l'ouverture d'un long document.
+  while (session.opening !== null && !(await isTrusted(path, tex, editor.document, false))) await new Promise((resolve) => setTimeout(resolve, 50))
+  if (session.tex !== tex) return null
   if (!(await isTrusted(path, tex, editor.document))) {
     if (path) refused.add(path)
     return null
