@@ -42,10 +42,12 @@
     }
     // La fenêtre reste cachée derrière l'écran d'accueil jusqu'à cet appel.
     void Promise.all([recent.load(), session.openStartupDocument()]).then(() => {
-      if (isTauri()) void invoke('finish_startup')
+      if (isTauri()) void invoke('finish_startup').then(session.offerRecovery)
     })
     return session.watchWindow()
   })
+
+  $effect(() => session.protect())
 
   $effect(() => {
     if (isTauri()) void getCurrentWindow().setTitle(session.title)
