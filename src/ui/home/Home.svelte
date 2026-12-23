@@ -13,6 +13,7 @@
   import { session } from '../../state/document.svelte'
   import { recent } from '../../state/recent.svelte'
   import { ui, type HomeView } from '../../state/ui.svelte'
+  import Shortcut from '../Shortcut.svelte'
   import RecentCard from './RecentCard.svelte'
   import RecentTable from './RecentTable.svelte'
   import TemplateCard from './TemplateCard.svelte'
@@ -45,7 +46,7 @@
     {#if session.isActive}
       <button type="button" class="item back" onclick={session.leaveHome}><ArrowLeft {...icon} />Revenir au document</button>
     {/if}
-    <button type="button" class="new" onclick={session.create}><Plus {...icon} />Nouveau document<small>Ctrl+N</small></button>
+    <button type="button" class="new" onclick={session.create}><Plus {...icon} />Nouveau document<Shortcut keys="Ctrl+N" /></button>
     <button type="button" class="open" onclick={session.open}><FolderOpen {...icon} />Ouvrir…</button>
     <h2>Bibliothèque</h2>
     {#each views as { id, label, Icon } (id)}
@@ -180,10 +181,6 @@
     background: var(--accent);
     color: var(--on-accent);
     font-weight: 600;
-  }
-  .new small {
-    color: inherit;
-    opacity: 0.85;
   }
   .new:focus-visible {
     outline-offset: 2px;

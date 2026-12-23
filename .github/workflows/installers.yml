@@ -1,0 +1,62 @@
+# Construit les installateurs. À lancer à la main depuis l'onglet Actions, ou en poussant une étiquette « v1.0.0 ».
+name: Installateurs
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ['v*']
+  # Une machine Mac coûte cher en minutes : une pull request ne construit tout que si elle change ce fichier.
+  pull_request:
+    paths: ['.github/workflows/installers.yml']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: installers-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Mac Apple Silicon, runner: macos-latest, bundle: dmg }
+          - { name: Mac Intel, runner: macos-15-intel, bundle: dmg }
+          - { name: Windows, runner: windows-latest, bundle: nsis }
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run tauri build -- --bundles ${{ matrix.bundle }}
+
+      - name: Ouvrir un document dans l'application
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p "$RUNNER_TEMP/essai" && cd "$RUNNER_TEMP/essai"
+          hdiutil attach -nobrowse -mountpoint "$PWD/dmg" "$GITHUB_WORKSPACE"/src-tauri/target/release/bundle/dmg/*.dmg
+          cp -R "dmg/OTex Editor.app" . && hdiutil detach dmg
+          codesign --verify --deep --strict --verbose=2 "OTex Editor.app"
+          echo '{"format":"otex","version":13,"document":{"type":"doc","content":[{"type":"heading","attrs":{"level":1},"content":[{"type":"text","text":"Essai sur Mac"}]},{"type":"paragraph","content":[{"type":"text","text":"Bonjour."}]}]}}' > essai.otex
+          open -a "$PWD/OTex Editor.app" essai.otex
+          sleep 30
+          screencapture -x "$RUNNER_TEMP/ecran.png"
+          pgrep -x otex-editor
+
+      - uses: actions/upload-artifact@v7
+        if: always() && runner.os == 'macOS'
+        with:
+          name: Capture ${{ matrix.name }}
+          path: ${{ runner.temp }}/ecran.png
+      - uses: actions/upload-artifact@v7
+        with:
+          name: OTex Editor pour ${{ matrix.name }}
+          path: src-tauri/target/release/bundle/${{ matrix.bundle }}/*.${{ matrix.bundle == 'dmg' && 'dmg' || 'exe' }}
+          if-no-files-found: error

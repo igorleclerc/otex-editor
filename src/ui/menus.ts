@@ -287,11 +287,11 @@ async function showShortcuts() {
     ['Résultat précédent', 'Maj+F3'],
     ['Aller à la ligne sans changer de paragraphe', 'Maj+Entrée'],
     ['Ouvrir un lien', 'Ctrl+clic'],
-  ])
+  ], true)
   editor.focus()
 }
 
-async function showAbout() {
+export async function showAbout() {
   await dialog.notify(
     'OTex Editor',
     "Un éditeur LaTeX moderne et simple. On écrit la page telle qu'elle sera, et LaTeX produit le PDF.",

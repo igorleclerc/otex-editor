@@ -1,6 +1,7 @@
 <script lang="ts">
   import Check from '@lucide/svelte/icons/check'
   import type { MenuEntry, MenuItem } from './menus'
+  import Shortcut from './Shortcut.svelte'
 
   interface Props {
     label: string
@@ -42,7 +43,7 @@
       >
         <span class="check">{#if checked}<Check size={14} strokeWidth={1.5} aria-hidden="true" />{/if}</span>
         {item.label}
-        <span class="shortcut">{item.shortcut}</span>
+        {#if item.shortcut}<span class="shortcut"><Shortcut keys={item.shortcut} /></span>{/if}
       </button>
     {/if}
   {/each}
@@ -83,7 +84,6 @@
   }
   .shortcut {
     margin-left: auto;
-    color: var(--ink-muted);
   }
   .separator {
     height: 1px;

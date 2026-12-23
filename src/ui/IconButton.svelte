@@ -1,5 +1,6 @@
 <script lang="ts">
   import type { Snippet } from 'svelte'
+  import { withKeys } from './platform'
 
   interface Props {
     label: string
@@ -11,7 +12,7 @@
   let { label, pressed, disabled, onclick, children }: Props = $props()
 </script>
 
-<button type="button" aria-label={label} title={label} aria-pressed={pressed} {disabled} {onclick}>
+<button type="button" aria-label={withKeys(label)} title={withKeys(label)} aria-pressed={pressed} {disabled} {onclick}>
   {@render children()}
 </button>
 
