@@ -8,6 +8,7 @@
   import { session } from './state/document.svelte'
   import { recent } from './state/recent.svelte'
   import { searchPanel } from './state/search.svelte'
+  import { settings } from './state/settings.svelte'
   import { ui } from './state/ui.svelte'
   import { zoom } from './state/zoom.svelte'
   import BandsDialog from './ui/BandsDialog.svelte'
@@ -25,6 +26,7 @@
   import PageView from './ui/PageView.svelte'
   import PdfPreview from './ui/PdfPreview.svelte'
   import Ribbon from './ui/ribbon/Ribbon.svelte'
+  import SettingsDialog from './ui/SettingsDialog.svelte'
   import SidePanel from './ui/SidePanel.svelte'
   import StatusBar from './ui/StatusBar.svelte'
   import TitleBar from './ui/TitleBar.svelte'
@@ -38,6 +40,7 @@
         if (document.querySelector('dialog[open]')) return
         if (payload === 'quit') void session.close()
         else if (payload === 'about') void showAbout()
+        else if (payload === 'settings') settings.open()
       })
     }
     // La fenêtre reste cachée derrière l'écran d'accueil jusqu'à cet appel.
@@ -54,7 +57,7 @@
   })
 
   /** Les raccourcis qui marchent aussi sur l'écran d'accueil. */
-  const everywhere: Record<string, () => void> = { n: session.create, o: session.open }
+  const everywhere: Record<string, () => void> = { n: session.create, o: session.open, ',': settings.open }
   const shortcuts: Record<string, () => void> = {
     ...everywhere,
     s: session.save,
@@ -131,6 +134,7 @@
 <CrossReferenceDialog />
 <EquationEditor />
 <LinkDialog />
+<SettingsDialog />
 <TitlePageWizard />
 
 <style>

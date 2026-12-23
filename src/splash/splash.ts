@@ -1,7 +1,8 @@
 import '@fontsource-variable/inter'
 import { Channel, invoke, isTauri } from '@tauri-apps/api/core'
 import { version } from '../../package.json'
-import { ui } from '../state/ui.svelte'
+// Applique le thème choisi.
+import '../state/settings.svelte'
 import '../styles/tokens.css'
 import './splash.css'
 
@@ -16,7 +17,6 @@ const status = document.querySelector<HTMLElement>('#status')!
 const later = document.querySelector<HTMLButtonElement>('#later')!
 const loading = status.textContent
 document.querySelector('#version')!.textContent = version
-document.documentElement.dataset.theme = ui.theme
 
 function show({ progress, update }: Shown) {
   bar.value = progress

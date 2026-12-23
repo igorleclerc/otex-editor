@@ -1,7 +1,4 @@
 <script lang="ts">
-  import Hash from '@lucide/svelte/icons/hash'
-  import LayoutTemplate from '@lucide/svelte/icons/layout-template'
-  import PanelTop from '@lucide/svelte/icons/panel-top'
   import { hasPageNumbers, togglePageNumbers } from '../../editor/bands'
   import { setDocumentAttr, setDocumentAttrs } from '../../editor/commands'
   import { editor } from '../../editor/editor.svelte'
@@ -34,7 +31,7 @@
 </script>
 
 <RibbonGroup label="Modèle">
-  <RibbonButton large label="Modèles" icon={LayoutTemplate} onclick={() => session.showHome('templates')} />
+  <RibbonButton large label="Modèles" icon="layout-template" onclick={() => session.showHome('templates')} />
   <div class="col">
     <span class="caption">Allure du document</span>
     <Select
@@ -105,11 +102,11 @@
 </RibbonGroup>
 
 <RibbonGroup label="En-têtes">
-  <RibbonButton large label="En-tête et pied" icon={PanelTop} onclick={bandsDialog.open} />
+  <RibbonButton large label="En-tête et pied" icon="panel-top" onclick={bandsDialog.open} />
   <RibbonButton
     large
     label="Numéros de page"
-    icon={Hash}
+    icon="hash"
     pressed={hasPageNumbers(editor.settings.bands)}
     onclick={() => editor.run(setDocumentAttr('bands', togglePageNumbers(editor.settings.bands)))}
   />

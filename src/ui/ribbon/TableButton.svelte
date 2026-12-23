@@ -1,5 +1,4 @@
 <script lang="ts">
-  import Table from '@lucide/svelte/icons/table'
   import { editor } from '../../editor/editor.svelte'
   import { insertTable } from '../../editor/table'
   import RibbonButton from './RibbonButton.svelte'
@@ -39,7 +38,7 @@
 </script>
 
 <div bind:this={place}>
-  <RibbonButton large label="Tableau" icon={Table} onclick={open} />
+  <RibbonButton large label="Tableau" icon="table" onclick={open} />
 </div>
 
 <div bind:this={popup} popover="auto" role="dialog" aria-label="Taille du tableau" tabindex="-1" {onkeydown}>

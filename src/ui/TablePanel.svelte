@@ -1,8 +1,5 @@
 <script lang="ts">
-  import Down from '@lucide/svelte/icons/arrow-down-to-line'
-  import Left from '@lucide/svelte/icons/arrow-left-to-line'
-  import Right from '@lucide/svelte/icons/arrow-right-to-line'
-  import Up from '@lucide/svelte/icons/arrow-up-to-line'
+  import Icon from './icons/Icon.svelte'
   import { setAlign } from '../editor/commands'
   import { editor } from '../editor/editor.svelte'
   import type { SideAlign, TableBorders } from '../editor/schema'
@@ -75,15 +72,15 @@
   <div class="field">
     Ajouter une ligne
     <div class="pair">
-      <button type="button" class="action" onclick={() => editor.run(addRowBefore)}><Up {...icon} />Au-dessus</button>
-      <button type="button" class="action" onclick={() => editor.run(addRowAfter)}><Down {...icon} />En dessous</button>
+      <button type="button" class="action" onclick={() => editor.run(addRowBefore)}><Icon name="arrow-up-to-line" size={16} />Au-dessus</button>
+      <button type="button" class="action" onclick={() => editor.run(addRowAfter)}><Icon name="arrow-down-to-line" size={16} />En dessous</button>
     </div>
   </div>
   <div class="field">
     Ajouter une colonne
     <div class="pair">
-      <button type="button" class="action" onclick={() => editor.run(addColumnBefore)}><Left {...icon} />À gauche</button>
-      <button type="button" class="action" onclick={() => editor.run(addColumnAfter)}><Right {...icon} />À droite</button>
+      <button type="button" class="action" onclick={() => editor.run(addColumnBefore)}><Icon name="arrow-left-to-line" size={16} />À gauche</button>
+      <button type="button" class="action" onclick={() => editor.run(addColumnAfter)}><Icon name="arrow-right-to-line" size={16} />À droite</button>
     </div>
   </div>
   <div class="field">

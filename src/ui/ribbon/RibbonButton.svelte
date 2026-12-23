@@ -1,19 +1,20 @@
 <script lang="ts">
-  import type LucideIcon from '@lucide/svelte/icons/file'
+  import Icon from '../icons/Icon.svelte'
+  import type { IconName } from '../icons/sets'
 
   interface Props {
     label: string
-    icon: typeof LucideIcon
+    icon: IconName
     /** Grand bouton : icône de 28px avec le libellé dessous. */
     large?: boolean
     pressed?: boolean
     onclick?: () => void
   }
-  let { label, icon: Icon, large = false, pressed, onclick }: Props = $props()
+  let { label, icon, large = false, pressed, onclick }: Props = $props()
 </script>
 
 <button type="button" class={{ large }} aria-pressed={pressed} {onclick}>
-  <Icon size={large ? 28 : 16} strokeWidth={large ? 1.3 : 1.5} aria-hidden="true" />
+  <Icon name={icon} size={large ? 28 : 16} strokeWidth={large ? 1.3 : 1.5} />
   <span>{label}</span>
 </button>
 

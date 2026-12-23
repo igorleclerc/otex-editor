@@ -1,6 +1,5 @@
 <script lang="ts">
-  import FileText from '@lucide/svelte/icons/file-text'
-  import X from '@lucide/svelte/icons/x'
+  import Icon from '../icons/Icon.svelte'
   import { isTemplate, templateOf } from '../../editor/templates'
   import { session } from '../../state/document.svelte'
   import { recent, type RecentDocument } from '../../state/recent.svelte'
@@ -27,7 +26,7 @@
         >
           <td>
             <button type="button" class="open" title={document.path} onclick={() => session.openRecent(document.path)}>
-              <FileText size={14} strokeWidth={1.5} aria-hidden="true" />
+              <Icon name="file-text" size={14} />
               <span>{document.name}</span>
             </button>
           </td>
@@ -36,7 +35,7 @@
           <td>{dayAndTime(document.opened)}</td>
           <td>
             <IconButton label="Retirer « {document.name} » de la liste" onclick={() => recent.forget(document.path)}>
-              <X size={14} strokeWidth={1.5} />
+              <Icon name="x" size={14} />
             </IconButton>
           </td>
         </tr>

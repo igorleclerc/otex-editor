@@ -59,7 +59,7 @@
 <style>
   .page {
     flex: none;
-    background: var(--page);
+    background: #fff;
     box-shadow: var(--shadow-page);
   }
   canvas {

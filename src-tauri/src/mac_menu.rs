@@ -9,6 +9,7 @@ use tauri::{
 };
 
 const ABOUT: &str = "about";
+const SETTINGS: &str = "settings";
 const QUIT: &str = "quit";
 
 pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
@@ -22,6 +23,8 @@ pub fn build(app: &AppHandle) -> tauri::Result<Menu<Wry>> {
                 true,
                 &[
                     &MenuItem::with_id(app, ABOUT, "À propos d'OTex Editor", true, None::<&str>)?,
+                    &separator()?,
+                    &MenuItem::with_id(app, SETTINGS, "Réglages…", true, Some("Cmd+,"))?,
                     &separator()?,
                     &Item::hide(app, Some("Masquer OTex Editor"))?,
                     &Item::hide_others(app, Some("Masquer les autres"))?,

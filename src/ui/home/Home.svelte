@@ -1,28 +1,22 @@
 <script lang="ts">
+  import Icon from '../icons/Icon.svelte'
   import { invoke, isTauri } from '@tauri-apps/api/core'
-  import ArrowLeft from '@lucide/svelte/icons/arrow-left'
-  import Clock from '@lucide/svelte/icons/clock'
-  import FolderOpen from '@lucide/svelte/icons/folder-open'
-  import House from '@lucide/svelte/icons/house'
-  import LayoutTemplate from '@lucide/svelte/icons/layout-template'
-  import Moon from '@lucide/svelte/icons/moon'
-  import Plus from '@lucide/svelte/icons/plus'
-  import Sun from '@lucide/svelte/icons/sun'
   import { version } from '../../../package.json'
   import { FEATURED, SECTORS, type TemplateId } from '../../editor/templates'
   import { session } from '../../state/document.svelte'
   import { recent } from '../../state/recent.svelte'
+  import { settings } from '../../state/settings.svelte'
   import { ui, type HomeView } from '../../state/ui.svelte'
+  import type { IconName } from '../icons/sets'
   import Shortcut from '../Shortcut.svelte'
   import RecentCard from './RecentCard.svelte'
   import RecentTable from './RecentTable.svelte'
   import TemplateCard from './TemplateCard.svelte'
 
-  const icon = { size: 16, strokeWidth: 1.5, 'aria-hidden': true } as const
-  const views: { id: HomeView; label: string; Icon: typeof House }[] = [
-    { id: 'home', label: 'Accueil', Icon: House },
-    { id: 'templates', label: 'Modèles', Icon: LayoutTemplate },
-    { id: 'recent', label: 'Récents', Icon: Clock },
+  const views: { id: HomeView; label: string; icon: IconName }[] = [
+    { id: 'home', label: 'Accueil', icon: 'house' },
+    { id: 'templates', label: 'Modèles', icon: 'layout-template' },
+    { id: 'recent', label: 'Récents', icon: 'clock' },
   ]
 
   let isLatexReady = $state(true)
@@ -44,19 +38,19 @@
       <span><b>OTex Editor</b><small>Version {version}</small></span>
     </div>
     {#if session.isActive}
-      <button type="button" class="item back" onclick={session.leaveHome}><ArrowLeft {...icon} />Revenir au document</button>
+      <button type="button" class="item back" onclick={session.leaveHome}><Icon name="arrow-left" />Revenir au document</button>
     {/if}
-    <button type="button" class="new" onclick={session.create}><Plus {...icon} />Nouveau document<Shortcut keys="Ctrl+N" /></button>
-    <button type="button" class="open" onclick={session.open}><FolderOpen {...icon} />Ouvrir…</button>
+    <button type="button" class="new" onclick={session.create}><Icon name="plus" />Nouveau document<Shortcut keys="Ctrl+N" /></button>
+    <button type="button" class="open" onclick={session.open}><Icon name="folder-open" />Ouvrir…</button>
     <h2>Bibliothèque</h2>
-    {#each views as { id, label, Icon } (id)}
+    {#each views as { id, label, icon } (id)}
       <button
         type="button"
         class="item"
         aria-current={ui.homeView === id ? 'page' : undefined}
         onclick={() => (ui.homeView = id)}
       >
-        <Icon {...icon} />{label}
+        <Icon name={icon} />{label}
         {#if id === 'recent' && recent.documents.length}<small>{recent.documents.length}</small>{/if}
       </button>
     {/each}
@@ -64,9 +58,10 @@
       <b class={{ ready: isLatexReady }}>{isLatexReady ? 'Moteur LaTeX prêt' : 'Moteur LaTeX incomplet'}</b>
       <small>{isLatexReady ? 'Les PDF se créent sans connexion.' : 'Le premier PDF demandera une connexion.'}</small>
     </div>
-    <button type="button" class="item" onclick={() => ui.setTheme(ui.theme === 'light' ? 'dark' : 'light')}>
-      {#if ui.theme === 'light'}<Moon {...icon} />Thème sombre{:else}<Sun {...icon} />Thème clair{/if}
+    <button type="button" class="item" onclick={() => settings.set({ theme: settings.isDark ? 'light' : 'dark' })}>
+      {#if settings.isDark}<Icon name="sun" />Thème clair{:else}<Icon name="moon" />Thème sombre{/if}
     </button>
+    <button type="button" class="item" onclick={settings.open}><Icon name="settings" />Réglages…</button>
   </nav>
 
   <main>

@@ -1,6 +1,5 @@
 <script lang="ts">
-  import Search from '@lucide/svelte/icons/search'
-  import X from '@lucide/svelte/icons/x'
+  import Icon from './icons/Icon.svelte'
   import type { Node } from 'prosemirror-model'
   import { editor } from '../editor/editor.svelte'
   import { mathMarkup } from '../editor/math-markup'
@@ -100,7 +99,7 @@
       <header>
         <h2 id="cross-reference-title">Renvoi</h2>
         <IconButton label="Fermer" onclick={() => crossReference.close()}>
-          <X size={14} strokeWidth={1.5} />
+          <Icon name="x" size={14} />
         </IconButton>
       </header>
       <div class="body">
@@ -114,7 +113,7 @@
         </div>
         <div class="work">
           <label class="search">
-            <Search size={14} strokeWidth={1.5} aria-hidden="true" />
+            <Icon name="search" size={14} />
             <input
               type="text"
               aria-label="Rechercher une cible"

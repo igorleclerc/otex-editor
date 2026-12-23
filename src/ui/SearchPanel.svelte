@@ -1,9 +1,5 @@
 <script lang="ts">
-  import ArrowDown from '@lucide/svelte/icons/arrow-down'
-  import ArrowUp from '@lucide/svelte/icons/arrow-up'
-  import CaseSensitive from '@lucide/svelte/icons/case-sensitive'
-  import WholeWord from '@lucide/svelte/icons/whole-word'
-  import X from '@lucide/svelte/icons/x'
+  import Icon from './icons/Icon.svelte'
   import { editor } from '../editor/editor.svelte'
   import { searchPanel } from '../state/search.svelte'
   import IconButton from './IconButton.svelte'
@@ -52,18 +48,18 @@
       />
       <span class={['status', { none: searchPanel.text && !count }]} role="status">{status}</span>
       <IconButton label="Respecter la casse" pressed={searchPanel.matchCase} onclick={toggle('matchCase')}>
-        <CaseSensitive {...icon} />
+        <Icon name="case-sensitive" size={16} />
       </IconButton>
       <IconButton label="Mot entier" pressed={searchPanel.wholeWord} onclick={toggle('wholeWord')}>
-        <WholeWord {...icon} />
+        <Icon name="whole-word" size={16} />
       </IconButton>
       <IconButton label="Résultat précédent (Maj+Entrée)" disabled={!count} onclick={searchPanel.previous}>
-        <ArrowUp {...icon} />
+        <Icon name="arrow-up" size={16} />
       </IconButton>
       <IconButton label="Résultat suivant (Entrée)" disabled={!count} onclick={searchPanel.next}>
-        <ArrowDown {...icon} />
+        <Icon name="arrow-down" size={16} />
       </IconButton>
-      <IconButton label="Fermer la recherche (Échap)" onclick={searchPanel.close}><X {...icon} /></IconButton>
+      <IconButton label="Fermer la recherche (Échap)" onclick={searchPanel.close}><Icon name="x" size={16} /></IconButton>
     </div>
     {#if searchPanel.replacing}
       <div class="line">

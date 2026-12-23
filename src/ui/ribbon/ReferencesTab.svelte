@@ -1,12 +1,4 @@
 <script lang="ts">
-  import ArrowDown from '@lucide/svelte/icons/arrow-down-to-line'
-  import ArrowRightToLine from '@lucide/svelte/icons/arrow-right-to-line'
-  import BookMarked from '@lucide/svelte/icons/book-marked'
-  import Import from '@lucide/svelte/icons/import'
-  import Library from '@lucide/svelte/icons/library'
-  import Note from '@lucide/svelte/icons/panel-bottom'
-  import Plus from '@lucide/svelte/icons/plus'
-  import ScanSearch from '@lucide/svelte/icons/scan-search'
   import { editor } from '../../editor/editor.svelte'
   import { insertFootnote, nextFootnote } from '../../editor/footnote'
   import { bibliography } from '../../state/bibliography.svelte'
@@ -17,7 +9,7 @@
 </script>
 
 <RibbonGroup label="Citer">
-  <RibbonButton large label="Insérer une citation" icon={BookMarked} onclick={() => bibliography.open()} />
+  <RibbonButton large label="Insérer une citation" icon="book-marked" onclick={() => bibliography.open()} />
   <div class="col">
     <span class="style">Style de citation</span>
     <CitationStyle width="170px" />
@@ -25,21 +17,21 @@
 </RibbonGroup>
 
 <RibbonGroup label="Bibliographie">
-  <RibbonButton large label="Gérer les sources" icon={Library} onclick={() => bibliography.open()} />
+  <RibbonButton large label="Gérer les sources" icon="library" onclick={() => bibliography.open()} />
   <div class="col">
-    <RibbonButton label="Ajouter une source" icon={Plus} onclick={bibliography.openNew} />
-    <RibbonButton label="Ajouter par DOI ou ISBN" icon={ScanSearch} onclick={bibliography.openLookup} />
-    <RibbonButton label="Importer (.bib, Zotero)" icon={Import} onclick={bibliography.import} />
+    <RibbonButton label="Ajouter une source" icon="plus" onclick={bibliography.openNew} />
+    <RibbonButton label="Ajouter par DOI ou ISBN" icon="scan-search" onclick={bibliography.openLookup} />
+    <RibbonButton label="Importer (.bib, Zotero)" icon="import" onclick={bibliography.import} />
   </div>
 </RibbonGroup>
 
 <RibbonGroup label="Renvois">
-  <RibbonButton large label="Renvoi" icon={ArrowRightToLine} onclick={crossReference.open} />
+  <RibbonButton large label="Renvoi" icon="arrow-right-to-line" onclick={crossReference.open} />
 </RibbonGroup>
 
 <RibbonGroup label="Notes">
-  <RibbonButton large label="Note de bas de page" icon={Note} onclick={() => editor.run(insertFootnote)} />
-  <RibbonButton large label="Note suivante" icon={ArrowDown} onclick={() => editor.run(nextFootnote)} />
+  <RibbonButton large label="Note de bas de page" icon="panel-bottom" onclick={() => editor.run(insertFootnote)} />
+  <RibbonButton large label="Note suivante" icon="arrow-down-to-line" onclick={() => editor.run(nextFootnote)} />
 </RibbonGroup>
 
 <style>

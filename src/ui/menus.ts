@@ -36,6 +36,7 @@ import { dialog } from '../state/dialog.svelte'
 import { session } from '../state/document.svelte'
 import { pdf } from '../state/pdf.svelte'
 import { searchPanel } from '../state/search.svelte'
+import { settings } from '../state/settings.svelte'
 import { titlePageWizard } from '../state/title-page.svelte'
 import { ui } from '../state/ui.svelte'
 import { zoom } from '../state/zoom.svelte'
@@ -98,6 +99,7 @@ export const menus: { label: string; items: MenuEntry[]; /** Ses commandes agiss
       { label: 'Enregistrer sous…', shortcut: 'Ctrl+Maj+S', action: session.saveAs },
       { label: 'Exporter en PDF…', action: pdf.export },
       'separator',
+      { label: 'Réglages…', shortcut: 'Ctrl+,', action: settings.open },
       { label: 'Quitter', action: session.close },
     ],
   },
@@ -131,8 +133,8 @@ export const menus: { label: string; items: MenuEntry[]; /** Ses commandes agiss
       { label: 'Pleine page', action: zoom.fitPage },
       { label: 'Largeur de page', action: zoom.fitWidth },
       'separator',
-      { label: 'Thème clair', action: () => ui.setTheme('light'), checked: () => ui.theme === 'light' },
-      { label: 'Thème sombre', action: () => ui.setTheme('dark'), checked: () => ui.theme === 'dark' },
+      { label: 'Thème clair', action: () => settings.set({ theme: 'light' }), checked: () => !settings.isDark },
+      { label: 'Thème sombre', action: () => settings.set({ theme: 'dark' }), checked: () => settings.isDark },
     ],
   },
   {

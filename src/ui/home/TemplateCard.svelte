@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Plus from '@lucide/svelte/icons/plus'
+  import Icon from '../icons/Icon.svelte'
   import { DOMSerializer } from 'prosemirror-model'
   import { schema } from '../../editor/schema'
   import { sheetOf } from '../../editor/sheet'
@@ -24,7 +24,7 @@
   <span class="place" aria-hidden="true">
     <span class="sheet" style:width="{sheet.width * scale}px" style:height="{HEIGHT}px">
       {#if id === 'blank'}
-        <Plus size={28} strokeWidth={1.3} />
+        <Icon name="plus" size={28} strokeWidth={1.3} />
       {:else if titlePage}
         <TitlePageView page={titlePage} {font} {sheet} samples width={sheet.width * scale} />
       {:else}
