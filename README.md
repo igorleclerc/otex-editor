@@ -12,6 +12,7 @@ OTex works directly in `.tex` files. It creates them, and it opens the ones writ
 - **Cite.** Add a source from a DOI, an ISBN or a `.bib` file, and choose the citation style.
 - **Start quickly.** Templates for reports, articles, technical documentation, books and more.
 - **Make it yours.** Interface in English and French, light or dark theme, four icon sets. Each document has its own language.
+- **Check spelling.** English and French, offline, with your own dictionary.
 - **Export to PDF offline.** The LaTeX engine ships with the application: there is no distribution to install.
 - **Open any `.tex`.** Title pages, tables, boxes and TikZ figures appear in the page. The passages you do not touch are written back exactly as they were.
 
@@ -79,6 +80,7 @@ src/ui/menus.ts     Every command: top menus, right click and command search
 src/ui/ribbon/      The ribbon, one file per tab
 src/state/          The shared state of the interface
 src/assets/fonts/   The document fonts (each with its licence)
+src-tauri/dictionaries/  The spelling dictionaries (each with its licence)
 ```
 
 Code comments are in French for now. Contributions in English are welcome.

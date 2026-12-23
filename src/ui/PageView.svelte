@@ -8,6 +8,7 @@
   import { pageNames } from '../editor/page-names'
   import { bandsDialog } from '../state/bands.svelte'
   import { settings } from '../state/settings.svelte'
+  import { spelling } from '../state/spelling.svelte'
   import { titlePageWizard } from '../state/title-page.svelte'
   import { zoom } from '../state/zoom.svelte'
   import ContextMenu from './ContextMenu.svelte'
@@ -29,6 +30,11 @@
     const isInMargin = inSheet < sheet.top || (inSheet > sheet.height - sheet.bottom && inSheet < sheet.height)
     if (isInMargin && !editor.isTex && !(page === 0 && editor.titlePage)) bandsDialog.open()
   }
+
+  $effect(() => {
+    void [settings.spelling, spelling.words]
+    editor.checkSpelling()
+  })
 
   let menu: ContextMenu
   let area: HTMLElement
@@ -421,6 +427,11 @@
       color: var(--accent);
       cursor: text;
       text-decoration: none;
+    }
+    .mistake {
+      text-decoration: underline wavy var(--danger) 1px;
+      text-decoration-skip-ink: none;
+      text-underline-offset: 2px;
     }
     .match {
       background: #ffe08a;

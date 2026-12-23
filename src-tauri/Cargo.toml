@@ -25,6 +25,7 @@ reqwest = { version = "0.13", default-features = false, features = ["native-tls"
 roxmltree = "0.21"
 serde = { version = "1.0.230", features = ["derive"] }
 serde_json = "1"
+spellbook = "0.4.2"
 tar = "0.4"
 tauri = { version = "2", features = [] }
 tauri-plugin-dialog = "2"
@@ -50,3 +51,4 @@ miniz_oxide.opt-level = 3
 quick-xml.opt-level = 3
 serde_json.opt-level = 3
 simd-adler32.opt-level = 3
+spellbook.opt-level = 3

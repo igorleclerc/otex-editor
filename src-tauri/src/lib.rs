@@ -10,6 +10,7 @@ mod mac_menu;
 mod pdf;
 mod recent;
 mod recovery;
+mod spelling;
 mod startup;
 mod tex_files;
 mod update;
@@ -36,6 +37,7 @@ pub fn run() {
         .manage(documents::RequestedPath::default())
         .manage(recent::Recent::default())
         .manage(recovery::Recoveries::default())
+        .manage(spelling::Personal::default())
         .manage(startup::Startup::default())
         .manage(update::Skip::default())
         .setup(|app| {
@@ -71,6 +73,11 @@ pub fn run() {
             recovery::list_recoveries,
             recovery::open_recovery,
             recovery::drop_recovery,
+            spelling::check_words,
+            spelling::suggest_words,
+            spelling::list_words,
+            spelling::learn_word,
+            spelling::forget_word,
             pdf::compile_pdf,
             pdf::draw_latex,
             pdf::cancel_pdf,
