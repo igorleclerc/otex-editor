@@ -1,7 +1,7 @@
 <script lang="ts">
   import { t } from '../../i18n/index.svelte'
   import Icon from '../icons/Icon.svelte'
-  import type { IconName } from '../icons/sets'
+  import type { IconName } from '../icons/names'
 
   interface Props {
     label: string

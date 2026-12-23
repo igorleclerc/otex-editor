@@ -6,6 +6,12 @@ outline: 2
 
 Ce qui change dans chaque version d'OTex. Les installateurs sont sur la [page des versions](https://github.com/igorleclerc/otex-editor/releases).
 
+## 0.1.1
+
+- Les réglages sont plus faciles à parcourir, avec des rubriques, une recherche et un aperçu de chaque thème.
+- Choisir parmi seize séries d'icônes au lieu de quatre.
+- Voir la version, la licence et des liens utiles dans **À propos**, dans les réglages.
+
 ## 0.1.0
 
 La première version publique.

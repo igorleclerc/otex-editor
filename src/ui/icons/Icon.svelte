@@ -1,30 +1,21 @@
 <script lang="ts">
+  import { drawings } from 'virtual:icons'
   import { settings } from '../../state/settings.svelte'
-  import { drawingOf, type IconName, type IconSet } from './sets'
+  import type { IconName, IconSet } from './names'
 
   interface Props {
     name: IconName
     size?: number
-    /** Épaisseur du trait, pour les bibliothèques dessinées au trait. */
+    /** Épaisseur du trait, pour les séries dessinées au trait. */
     strokeWidth?: number
     /** Par défaut, celle des réglages. */
     set?: IconSet
   }
   const { name, size = 16, strokeWidth = 1.5, set = settings.icons }: Props = $props()
-  const isFilled = $derived(set.startsWith('phosphor'))
+  const [viewBox, body] = $derived(drawings[set][name] ?? drawings.lucide[name]!)
 </script>
 
 <!-- Le dessin vient de l'application elle-même, jamais d'un document. -->
-<svg
-  width={size}
-  height={size}
-  viewBox={isFilled ? '0 0 256 256' : '0 0 24 24'}
-  fill={isFilled ? 'currentColor' : 'none'}
-  stroke={isFilled ? 'none' : 'currentColor'}
-  stroke-width={strokeWidth}
-  stroke-linecap="round"
-  stroke-linejoin="round"
-  aria-hidden="true"
->
-  {@html drawingOf(name, set)}
+<svg width={size} height={size} {viewBox} stroke-width={strokeWidth} aria-hidden="true">
+  {@html body}
 </svg>

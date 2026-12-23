@@ -8,7 +8,7 @@
   import { recent } from '../../state/recent.svelte'
   import { settings } from '../../state/settings.svelte'
   import { ui, type HomeView } from '../../state/ui.svelte'
-  import type { IconName } from '../icons/sets'
+  import type { IconName } from '../icons/names'
   import Shortcut from '../Shortcut.svelte'
   import RecentCard from './RecentCard.svelte'
   import RecentTable from './RecentTable.svelte'

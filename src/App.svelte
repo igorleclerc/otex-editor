@@ -26,7 +26,7 @@
   import PageView from './ui/PageView.svelte'
   import PdfPreview from './ui/PdfPreview.svelte'
   import Ribbon from './ui/ribbon/Ribbon.svelte'
-  import SettingsDialog from './ui/SettingsDialog.svelte'
+  import SettingsDialog from './ui/settings/SettingsDialog.svelte'
   import SidePanel from './ui/SidePanel.svelte'
   import StatusBar from './ui/StatusBar.svelte'
   import TitleBar from './ui/TitleBar.svelte'

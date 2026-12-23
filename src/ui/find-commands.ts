@@ -1,5 +1,5 @@
 /** Sans accents ni majuscules : « equation » trouve « Équation… ». */
-const fold = (text: string) =>
+export const fold = (text: string) =>
   text
     .normalize('NFD')
     .replace(/\p{M}/gu, '')
