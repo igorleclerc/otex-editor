@@ -9,6 +9,7 @@ mod mac_menu;
 mod pdf;
 mod recent;
 mod startup;
+mod update;
 
 use tauri::{Manager, RunEvent};
 
@@ -27,10 +28,12 @@ pub fn run() {
                 .open_js_links_on_click(false)
                 .build(),
         )
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(documents::ChosenPaths::default())
         .manage(documents::RequestedPath::default())
         .manage(recent::Recent::default())
         .manage(startup::Startup::default())
+        .manage(update::Skip::default())
         .setup(|app| {
             let paths = app.path();
             app.manage(pdf::Compiler::new(
@@ -43,6 +46,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             startup::show_splash,
             startup::finish_startup,
+            update::skip_update,
             bib_file::import_sources,
             bibliography::format_references,
             lookup::find_source,

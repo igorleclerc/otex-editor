@@ -1,4 +1,5 @@
-# Construit les installateurs. À lancer à la main depuis l'onglet Actions, ou en poussant une étiquette « v1.0.0 ».
+# Construit les installateurs. À lancer à la main depuis l'onglet Actions.
+# Une étiquette comme « v1.0.0 » publie en plus la version : les applications installées se mettent alors à jour.
 name: Installateurs
 
 on:
@@ -17,15 +18,26 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  check:
+    name: Numéro de version
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      # Sinon l'application installée se croirait toujours en retard.
+      - run: test "v$(node -p "require('./package.json').version")" = "$GITHUB_REF_NAME"
+
   build:
     name: ${{ matrix.name }}
+    needs: check
+    if: ${{ !failure() && !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: Mac Apple Silicon, runner: macos-latest, bundle: dmg }
-          - { name: Mac Intel, runner: macos-15-intel, bundle: dmg }
-          - { name: Windows, runner: windows-latest, bundle: nsis }
+          - { name: Mac Apple Silicon, runner: macos-latest, system: darwin-aarch64, bundles: 'app,dmg', folder: dmg, extension: dmg }
+          - { name: Mac Intel, runner: macos-15-intel, system: darwin-x86_64, bundles: 'app,dmg', folder: dmg, extension: dmg }
+          - { name: Windows, runner: windows-latest, system: windows-x86_64, bundles: nsis, folder: nsis, extension: exe }
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 45
     steps:
@@ -35,7 +47,15 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm run tauri build -- --bundles ${{ matrix.bundle }}
+      - name: Construire
+        if: github.ref_type != 'tag'
+        run: npm run tauri build -- --bundles ${{ matrix.bundles }}
+      - name: Construire et signer
+        if: github.ref_type == 'tag'
+        run: npm run tauri build -- --bundles ${{ matrix.bundles }} --config src-tauri/tauri.release.conf.json
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
 
       - name: Ouvrir un document dans l'application
         if: runner.os == 'macOS'
@@ -58,5 +78,41 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: OTex Editor pour ${{ matrix.name }}
-          path: src-tauri/target/release/bundle/${{ matrix.bundle }}/*.${{ matrix.bundle == 'dmg' && 'dmg' || 'exe' }}
+          path: src-tauri/target/release/bundle/${{ matrix.folder }}/*.${{ matrix.extension }}
           if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: github.ref_type == 'tag'
+        with:
+          name: release-${{ matrix.system }}
+          retention-days: 1
+          path: |
+            src-tauri/target/release/bundle/dmg/*.dmg
+            src-tauri/target/release/bundle/macos/*.app.tar.gz*
+            src-tauri/target/release/bundle/nsis/*.exe*
+          if-no-files-found: error
+
+  publish:
+    name: Publier
+    if: github.ref_type == 'tag'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_REPO: ${{ github.repository }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 22
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: release-*
+          path: built
+      - run: for folder in built/release-*; do mv "$folder" "built/${folder#built/release-}"; done
+      - run: node scripts/prepare-release.mjs built release "$GH_REPO"
+      # Tout est envoyé avant que la version devienne visible.
+      - run: |
+          gh release create "$GITHUB_REF_NAME" release/* --title "OTex Editor ${GITHUB_REF_NAME#v}" --notes "" --draft
+          gh release edit "$GITHUB_REF_NAME" --draft=false --latest

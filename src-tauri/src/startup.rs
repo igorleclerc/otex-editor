@@ -1,14 +1,15 @@
 //! Démarrage : l'écran d'accueil reste affiché tant que l'éditeur n'est pas prêt.
 
 use std::{
-    sync::Mutex,
+    sync::{Condvar, Mutex},
     thread,
     time::{Duration, Instant},
 };
 
+use serde::Serialize;
 use tauri::{ipc::Channel, AppHandle, Manager, State, WebviewWindow};
 
-use crate::pdf::Compiler;
+use crate::{pdf::Compiler, update};
 
 /// En dessous, l'écran d'accueil ne ferait que clignoter.
 const SPLASH_DURATION: Duration = Duration::from_millis(1200);
@@ -18,50 +19,111 @@ const SPLASH_DURATION: Duration = Duration::from_millis(1200);
 const PATIENCE: Duration = Duration::from_secs(60);
 
 #[derive(Default)]
-pub struct Startup(Mutex<Progress>);
+pub struct Startup {
+    progress: Mutex<Progress>,
+    update_over: Condvar,
+}
+
+/// Ce que montre l'écran d'accueil.
+#[derive(Clone, Serialize)]
+pub struct Shown {
+    /// L'avancement de la barre, de 0 à 1.
+    progress: f32,
+    /// La version en cours de téléchargement.
+    update: Option<String>,
+}
 
 #[derive(Default)]
 struct Progress {
     /// Part des fichiers LaTeX installés, de 0 à 1.
     files: f32,
     interface_loaded: bool,
-    splash: Option<(Channel<f32>, Instant)>,
+    splash: Option<(Channel<Shown>, Instant)>,
+    /// La version en cours de téléchargement et la part déjà reçue, de 0 à 1.
+    update: Option<(String, f32)>,
+    /// L'application est à jour, ou le restera pour cette fois.
+    is_update_over: bool,
 }
 
 impl Startup {
     fn update(&self, change: impl FnOnce(&mut Progress)) {
-        let mut progress = self.0.lock().unwrap();
+        let mut progress = self.progress.lock().unwrap();
         change(&mut progress);
         let interface = if progress.interface_loaded { 0.3 } else { 0.0 };
-        if let Some((bar, _)) = &progress.splash {
-            let _ = bar.send(0.2 + interface + 0.5 * progress.files);
+        if let Some((screen, _)) = &progress.splash {
+            let _ = screen.send(match &progress.update {
+                Some((version, received)) => Shown {
+                    progress: *received,
+                    update: Some(version.clone()),
+                },
+                None => Shown {
+                    progress: 0.2 + interface + 0.5 * progress.files,
+                    update: None,
+                },
+            });
         }
     }
 
+    /// Annonce le téléchargement d'une version, ou sa fin.
+    pub fn show_update(&self, version: Option<&str>) {
+        self.update(|progress| progress.update = version.map(|version| (version.to_owned(), 0.0)));
+    }
+
+    pub fn show_download(&self, share: f32) {
+        self.update(|progress| {
+            if let Some((_, received)) = &mut progress.update {
+                *received = share;
+            }
+        });
+    }
+
+    /// L'éditeur ne s'ouvre pas pendant une mise à jour, qui redémarre l'application.
+    fn wait_for_update(&self) {
+        let progress = self.progress.lock().unwrap();
+        let _over = self
+            .update_over
+            .wait_while(progress, |progress| !progress.is_update_over)
+            .unwrap();
+    }
+
     fn wait_for_splash(&self) {
-        let shown = self.0.lock().unwrap().splash.as_ref().map(|(_, at)| *at);
+        let shown = self
+            .progress
+            .lock()
+            .unwrap()
+            .splash
+            .as_ref()
+            .map(|(_, at)| *at);
         if let Some(shown) = shown {
             thread::sleep(SPLASH_DURATION.saturating_sub(shown.elapsed()));
         }
     }
 }
 
-/// Installe les fichiers LaTeX pendant que les fenêtres se chargent.
+/// Cherche une mise à jour et installe les fichiers LaTeX pendant que les fenêtres se chargent.
 pub fn begin(app: &AppHandle) {
+    let handle = app.clone();
+    tauri::async_runtime::spawn(async move {
+        update::run(&handle).await;
+        let startup = handle.state::<Startup>();
+        startup.update(|progress| progress.is_update_over = true);
+        startup.update_over.notify_all();
+    });
     let handle = app.clone();
     thread::spawn(move || install_files(&handle));
     let handle = app.clone();
     thread::spawn(move || {
         thread::sleep(PATIENCE);
+        handle.state::<Startup>().wait_for_update();
         show_main_window(&handle);
     });
 }
 
 /// Appelée par l'écran d'accueil quand il est dessiné.
 #[tauri::command]
-pub fn show_splash(window: WebviewWindow, startup: State<'_, Startup>, on_progress: Channel<f32>) {
+pub fn show_splash(window: WebviewWindow, startup: State<'_, Startup>, on_change: Channel<Shown>) {
     let _ = window.show();
-    startup.update(|progress| progress.splash = Some((on_progress, Instant::now())));
+    startup.update(|progress| progress.splash = Some((on_change, Instant::now())));
 }
 
 /// Appelée par l'interface dès qu'elle est chargée. Attend la fin de l'installation,
@@ -70,6 +132,7 @@ pub fn show_splash(window: WebviewWindow, startup: State<'_, Startup>, on_progre
 pub fn finish_startup(app: AppHandle, startup: State<'_, Startup>) {
     startup.update(|progress| progress.interface_loaded = true);
     install_files(&app);
+    startup.wait_for_update();
     startup.wait_for_splash();
     show_main_window(&app);
 }
