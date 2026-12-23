@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n/index.svelte'
   import { setContentsDepth } from '../editor/contents'
   import { editor } from '../editor/editor.svelte'
   import type { ListKind } from '../editor/outline'
@@ -15,10 +16,10 @@
   const { title, content } = $derived(texts[contents.kind])
 </script>
 
-<h2>{title}</h2>
+<h2>{t(title)}</h2>
 {#if contents.kind === 'headings'}
   <div class="field">
-    Contenu
+    {t('Contenu')}
     <Select
       label="Contenu"
       large
@@ -27,5 +28,5 @@
     />
   </div>
 {/if}
-<p>Cette liste contient {content}. Elle se met à jour toute seule. Un double clic sur une ligne mène à l'endroit correspondant.</p>
-<p class="more">À l'écran, les numéros de page sont une estimation. Ceux du PDF sont toujours exacts.</p>
+<p>{t("Cette liste contient {content}. Elle se met à jour toute seule. Un double clic sur une ligne mène à l'endroit correspondant.", { content: t(content) })}</p>
+<p class="more">{t("À l'écran, les numéros de page sont une estimation. Ceux du PDF sont toujours exacts.")}</p>

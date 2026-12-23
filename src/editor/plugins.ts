@@ -53,13 +53,13 @@ function numberDecorations(doc: Node) {
     .filter((item) => item.number)
     .map((item) =>
       Decoration.node(item.pos, item.pos + doc.nodeAt(item.pos)!.nodeSize, {
-        'data-number': item.level === 1 && hasChapters ? `${layout?.language === null ? 'Chapter' : 'Chapitre'} ${item.number}` : item.number,
+        'data-number': item.level === 1 && hasChapters ? `${doc.attrs.language === 'fr' ? 'Chapitre' : 'Chapter'} ${item.number}` : item.number,
         ...(!hasChapters && { class: 'section' }),
       }),
     )
   const numbers = new Map(
     (['figure', 'table_figure'] as const).flatMap((type) =>
-      [...getNumbers(doc, type)].map(([pos, number]) => [pos, `${captionName(type === 'figure' ? 'figure' : 'table', layout)} ${number}`]),
+      [...getNumbers(doc, type)].map(([pos, number]) => [pos, `${captionName(type === 'figure' ? 'figure' : 'table', doc.attrs)} ${number}`]),
     ),
   )
   const captions: Decoration[] = []
@@ -104,23 +104,23 @@ const lastParagraph = new Plugin({
 /** Applique la police, la taille et l'interligne du document à toute la page, et laisse la place de la page de garde. */
 const documentStyle = new Plugin({
   props: {
-    attributes: ({ doc }) => {
+    attributes: ({ doc }): Record<string, string> => {
       const sheet = sheetOf(doc.attrs)
       const top = sheet.top + sheetTop(sheet, pagesBefore(doc))
       const place = `--text-height: ${sheet.textHeight}px; padding: ${top}px ${sheet.right}px ${sheet.bottom}px ${sheet.left}px`
       const layout = layoutOf(doc.attrs)
       if (layout) {
-        const { face, text, language, note } = layout
+        const { face, text, note } = layout
         return {
           class: `laid-out${note.isRaised ? ' raised-notes' : ''}`,
-          ...(language && { lang: language }),
+          lang: doc.attrs.language,
           style: `font-family: ${FACES[face].css}; font-size: ${text.size}px; line-height: ${text.line / text.size}; ${layoutStyle(layout)}; ${place}`,
         }
       }
       const { font, fontSize, lineSpacing } = doc.attrs
       const family = FONTS[isFont(font) ? font : 'latin-modern-roman'].css
       const size = fontSize * PX_PER_PT
-      return { style: `font-family: ${family}; font-size: ${size}px; line-height: ${lineHeightOf(lineSpacing)}; --note-size: ${size * NOTE_SCALE}px; ${place}` }
+      return { lang: doc.attrs.language, style: `font-family: ${family}; font-size: ${size}px; line-height: ${lineHeightOf(lineSpacing)}; --note-size: ${size * NOTE_SCALE}px; ${place}` }
     },
   },
 })

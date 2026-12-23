@@ -1,6 +1,8 @@
 <script lang="ts">
   import Icon from './icons/Icon.svelte'
   import { tick } from 'svelte'
+  import { t } from '../i18n/index.svelte'
+  import { translate } from '../i18n/translate'
   import { editor } from '../editor/editor.svelte'
   import { pickImages, readImage } from '../editor/image'
   import {
@@ -89,17 +91,17 @@
       }}
     >
       <header>
-        <h2 id="title-page-wizard-title">Assistant de page de garde</h2>
+        <h2 id="title-page-wizard-title">{t('Assistant de page de garde')}</h2>
         <IconButton label="Fermer" onclick={wizard.close}><Icon name="x" size={14} /></IconButton>
       </header>
       <div class="body">
-        <nav aria-label="Étapes">
+        <nav aria-label={t('Étapes')}>
           {#each STEPS as step, i (step)}
             <button type="button" aria-current={i === wizard.step ? 'step' : undefined} onclick={() => goToStep(i)}>
               <span class={['mark', { reached: i <= wizard.step }]}>
                 {#if i < wizard.step}<Icon name="check" size={12} strokeWidth={2} />{:else}{i + 1}{/if}
               </span>
-              {step}
+              {t(step)}
             </button>
           {/each}
         </nav>
@@ -107,10 +109,10 @@
         <div class="work">
           {#if wizard.step === 0}
             <fieldset>
-              <legend>Type de document</legend>
+              <legend>{t('Type de document')}</legend>
               {#each KIND_GROUPS as [group, kinds] (group)}
-                <div class="group" role="group" aria-label={group}>
-                  <span>{group}</span>
+                <div class="group" role="group" aria-label={t(group)}>
+                  <span>{t(group)}</span>
                   {#each kinds as kind (kind)}
                     <label class="choice">
                       <input
@@ -120,22 +122,22 @@
                         bind:group={draft.kind}
                         onchange={() => (draft.layout = KINDS[kind].layout)}
                       />
-                      {KINDS[kind].label}
+                      {t(KINDS[kind].label)}
                     </label>
                   {/each}
                 </div>
               {/each}
             </fieldset>
             <fieldset>
-              <legend>Couleur</legend>
+              <legend>{t('Couleur')}</legend>
               <div class="colors">
                 {#each Object.entries(COLORS) as [color, label] (color)}
                   <input
                     type="radio"
                     name="color"
                     value={color}
-                    aria-label={label}
-                    title={label}
+                    aria-label={t(label)}
+                    title={t(label)}
                     style:--swatch="#{color}"
                     bind:group={draft.color}
                   />
@@ -143,16 +145,16 @@
               </div>
             </fieldset>
             <fieldset>
-              <legend>Présentation</legend>
+              <legend>{t('Présentation##design')}</legend>
               <div class="layouts">
                 {#each Object.entries(LAYOUTS) as [layout, label] (layout)}
                   <label class="choice layout">
                     <span class="thumbnail" aria-hidden="true">
-                      <TitlePageView page={{ ...draft, layout: layout as TitlePageLayout }} {font} sheet={editor.sheet} samples width={70} />
+                      <TitlePageView page={{ ...draft, layout: layout as TitlePageLayout }} {font} language={editor.language} sheet={editor.sheet} samples width={70} />
                     </span>
                     <span class="name">
                       <input type="radio" name="layout" value={layout} bind:group={draft.layout} />
-                      {label}
+                      {t(label)}
                     </span>
                   </label>
                 {/each}
@@ -162,11 +164,11 @@
             <div class="fields">
               {#each fields as { name, label, example, half, long } (name)}
                 <label class={{ half }}>
-                  {label}
+                  {t(label)}
                   {#if long}
                     <textarea
                       {name}
-                      placeholder={example}
+                      placeholder={translate(example, editor.language)}
                       maxlength={LONGEST}
                       rows="5"
                       spellcheck="false"
@@ -176,7 +178,7 @@
                     <input
                       type="text"
                       {name}
-                      placeholder={example}
+                      placeholder={translate(example, editor.language)}
                       maxlength="300"
                       autocomplete="off"
                       spellcheck="false"
@@ -186,76 +188,76 @@
                 </label>
               {/each}
             </div>
-            <p class="hint">Un champ vide n'apparaît pas sur la page.</p>
+            <p class="hint">{t("Un champ vide n'apparaît pas sur la page.")}</p>
           {:else if wizard.step === 2}
             <div class="logos">
               {#each draft.logos as logo, i (i)}
                 <div class="logo">
-                  <img src={logo.src} alt="Logo {i + 1}" />
+                  <img src={logo.src} alt={t('Logo {number}', { number: i + 1 })} />
                   <button type="button" class="action" onclick={() => draft.logos.splice(i, 1)}>
-                    <Icon name="trash-2" size={14} />Retirer
+                    <Icon name="trash-2" size={14} />{t('Retirer')}
                   </button>
                 </div>
               {/each}
               {#if draft.logos.length < MAX_LOGOS}
                 <button type="button" class="logo add" onclick={addLogo}>
                   <Icon name="image-plus" size={24} strokeWidth={1.3} />
-                  {draft.logos.length ? 'Ajouter un second logo' : 'Ajouter un logo'}
+                  {t(draft.logos.length ? 'Ajouter un second logo' : 'Ajouter un logo')}
                 </button>
               {/if}
             </div>
-            {#if logoError}<p class="error" role="alert">{logoError}</p>{/if}
+            {#if logoError}<p class="error" role="alert">{t(logoError)}</p>{/if}
             {#if draft.logos.length === MAX_LOGOS}
               <button type="button" class="action" onclick={() => draft.logos.reverse()}>
-                <Icon name="arrow-left-right" size={14} />Échanger les deux logos
+                <Icon name="arrow-left-right" size={14} />{t('Échanger les deux logos')}
               </button>
             {/if}
             {#if draft.logos.length}
               <fieldset>
-                <legend>Taille</legend>
+                <legend>{t('Taille')}</legend>
                 <div class="sizes">
                   {#each heights as [label, height] (height)}
-                    <label><input type="radio" name="logo-height" value={height} bind:group={draft.logoHeight} />{label}</label>
+                    <label><input type="radio" name="logo-height" value={height} bind:group={draft.logoHeight} />{t(label)}</label>
                   {/each}
                 </div>
               </fieldset>
             {/if}
-            <p class="hint">Les logos se placent en haut de la page. Vous pouvez aussi continuer sans logo.</p>
+            <p class="hint">{t('Les logos se placent en haut de la page. Vous pouvez aussi continuer sans logo.')}</p>
           {:else}
             <dl>
-              <dt>Modèle</dt>
-              <dd>{KINDS[draft.kind].label}, présentation {LAYOUTS[draft.layout].toLowerCase()}</dd>
-              <button type="button" onclick={() => goToStep(0)} aria-label="Modifier le modèle">Modifier</button>
+              <dt>{t('Modèle')}</dt>
+              <dd>{t('{kind}, présentation {layout}', { kind: t(KINDS[draft.kind].label), layout: t(LAYOUTS[draft.layout]).toLowerCase() })}</dd>
+              <button type="button" onclick={() => goToStep(0)} aria-label={t('Modifier le modèle')}>{t('Modifier')}</button>
               {#each fields as { name, label } (name)}
                 {const value = $derived(valueOf(name))}
-                <dt>{label}</dt>
+                <dt>{t(label)}</dt>
                 <dd class={{ missing: !value, error: !value && name === 'title' }}>
-                  {value || (name === 'title' ? 'Il faut un titre' : 'Non rempli')}
+                  {value || t(name === 'title' ? 'Il faut un titre' : 'Non rempli')}
                 </dd>
-                <button type="button" onclick={() => goToStep(1, name)} aria-label="Modifier : {label}">Modifier</button>
+                <button type="button" onclick={() => goToStep(1, name)} aria-label={t('Modifier : {label}', { label: t(label) })}>{t('Modifier')}</button>
               {/each}
-              <dt>Logos</dt>
-              <dd class={{ missing: !draft.logos.length }}>{['Aucun', '1 logo', '2 logos'][draft.logos.length]}</dd>
-              <button type="button" onclick={() => goToStep(2)} aria-label="Modifier les logos">Modifier</button>
+              <dt>{t('Logos')}</dt>
+              <dd class={{ missing: !draft.logos.length }}>{t(['Aucun', '1 logo', '2 logos'][draft.logos.length])}</dd>
+              <button type="button" onclick={() => goToStep(2)} aria-label={t('Modifier les logos')}>{t('Modifier')}</button>
             </dl>
           {/if}
         </div>
 
         <div class="preview">
-          Aperçu en direct
-          <div class="sheet"><TitlePageView page={draft} {font} sheet={editor.sheet} samples={!isLast} width={250} /></div>
+          {t('Aperçu en direct')}
+          <div class="sheet"><TitlePageView page={draft} {font} language={editor.language} sheet={editor.sheet} samples={!isLast} width={250} /></div>
         </div>
       </div>
       <footer>
-        <span>Étape {wizard.step + 1} sur {STEPS.length}</span>
+        <span>{t('Étape {step} sur {steps}', { step: wizard.step + 1, steps: STEPS.length })}</span>
         {#if !wizard.isNew}
-          <button type="button" class="remove" onclick={wizard.remove}>Supprimer la page de garde</button>
+          <button type="button" class="remove" onclick={wizard.remove}>{t('Supprimer la page de garde')}</button>
         {/if}
         <span class="gap"></span>
-        <button type="button" onclick={wizard.close}>Annuler</button>
-        <button type="button" disabled={wizard.step === 0} onclick={() => goToStep(wizard.step - 1)}>Précédent</button>
+        <button type="button" onclick={wizard.close}>{t('Annuler')}</button>
+        <button type="button" disabled={wizard.step === 0} onclick={() => goToStep(wizard.step - 1)}>{t('Précédent')}</button>
         <button type="submit" class="primary" disabled={isLast && !valueOf('title')}>
-          {!isLast ? 'Suivant' : wizard.isNew ? 'Insérer' : 'Mettre à jour'}
+          {t(!isLast ? 'Suivant' : wizard.isNew ? 'Insérer' : 'Mettre à jour')}
         </button>
       </footer>
     </form>

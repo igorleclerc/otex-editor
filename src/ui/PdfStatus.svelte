@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n/index.svelte'
   import { pdf, type PdfStatus } from '../state/pdf.svelte'
 
   const labels: Record<PdfStatus, string> = {
@@ -10,8 +11,8 @@
   }
   const incomplete = $derived(pdf.missing.length > 0 && (pdf.status === 'ready' || pdf.status === 'stale'))
   const label = $derived.by(() => {
-    if (pdf.exported) return `Exporté : ${pdf.exported}`
-    return incomplete ? 'PDF incomplet' : labels[pdf.status]
+    if (pdf.exported) return t('Exporté : {name}', { name: pdf.exported })
+    return t(incomplete ? 'PDF incomplet' : labels[pdf.status])
   })
 </script>
 

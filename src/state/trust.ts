@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.svelte'
 import type { Node } from 'prosemirror-model'
 import { schema } from '../editor/schema'
 import type { TexFile } from '../editor/to-tex'
@@ -40,7 +41,10 @@ export async function isTrusted(path: string | null, tex: TexFile | null, doc: N
   if (!canAsk) return false
   const answer = await dialog.ask({
     title: "Faites-vous confiance à l'auteur de ce document ?",
-    message: `Il contient des commandes LaTeX, à exécuter pour afficher ses schémas et créer le PDF. Un document malveillant pourrait modifier vos fichiers. Votre réponse vaut pour tout le dossier « ${place.split(/[\\/]/).at(-1)} ».`,
+    message: t(
+      'Il contient des commandes LaTeX, à exécuter pour afficher ses schémas et créer le PDF. Un document malveillant pourrait modifier vos fichiers. Votre réponse vaut pour tout le dossier « {folder} ».',
+      { folder: place.split(/[\\/]/).at(-1)! },
+    ),
     actions: [
       { id: 'cancel', label: 'Ne pas les exécuter' },
       { id: 'trust', label: 'Faire confiance' },

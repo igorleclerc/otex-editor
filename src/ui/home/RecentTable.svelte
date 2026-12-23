@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from '../icons/Icon.svelte'
+  import { t } from '../../i18n/index.svelte'
   import { isTemplate, templateOf } from '../../editor/templates'
   import { session } from '../../state/document.svelte'
   import { recent, type RecentDocument } from '../../state/recent.svelte'
@@ -12,7 +13,7 @@
 <div class="frame">
   <table>
     <thead>
-      <tr><th class="name">Nom</th><th>Modèle</th><th class="folder">Emplacement</th><th>Ouvert</th><th class="remove"></th></tr>
+      <tr><th class="name">{t('Nom')}</th><th>{t('Modèle')}</th><th class="folder">{t('Emplacement')}</th><th>{t('Ouvert')}</th><th class="remove"></th></tr>
     </thead>
     <tbody>
       {#each documents as document (document.path)}
@@ -30,11 +31,11 @@
               <span>{document.name}</span>
             </button>
           </td>
-          <td>{isTemplate(document.template) ? templateOf(document.template).label : ''}</td>
-          <td title={document.folder}>{document.modified === null ? 'Fichier introuvable' : document.folder}</td>
+          <td>{isTemplate(document.template) ? t(templateOf(document.template).label) : ''}</td>
+          <td title={document.folder}>{document.modified === null ? t('Fichier introuvable') : document.folder}</td>
           <td>{dayAndTime(document.opened)}</td>
           <td>
-            <IconButton label="Retirer « {document.name} » de la liste" onclick={() => recent.forget(document.path)}>
+            <IconButton label={t('Retirer « {name} » de la liste', { name: document.name })} onclick={() => recent.forget(document.path)}>
               <Icon name="x" size={14} />
             </IconButton>
           </td>

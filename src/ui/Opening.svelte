@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n/index.svelte'
   const { name }: { name: string } = $props()
 </script>
 
@@ -6,7 +7,7 @@
 <div class="opening" role="status">
   <div class="sheet" aria-hidden="true"><i class="title"></i><i></i><i></i><i></i><i class="short"></i></div>
   <p class="name">{name}</p>
-  <p class="details">Ouverture du document…</p>
+  <p class="details">{t('Ouverture du document…')}</p>
   <div class="track" aria-hidden="true"><div class="bar"></div></div>
 </div>
 

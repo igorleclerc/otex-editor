@@ -1,3 +1,5 @@
+import { t } from '../i18n/index.svelte'
+
 const words = (list: string) => list.trim().split(/\s+/)
 
 /** Les commandes qu'une équation peut contenir. Les autres pourraient lire des fichiers ou bloquer le PDF. */
@@ -44,7 +46,7 @@ export function mathError(latex: string): string | null {
   for (const [token, name, environment] of latex.matchAll(/\\(begin|end)\{(\w*)\}|\\text *\{|\\[a-zA-Z]+|\\.|[^\\]|\\/gu)) {
     const inText = textDepth > 0
     if (name === 'begin') {
-      if (inText || !ENVIRONMENTS.has(environment)) return `« ${token} » n'est pas pris en charge.`
+      if (inText || !ENVIRONMENTS.has(environment)) return t("« {token} » n'est pas pris en charge.", { token })
       open.push(environment)
     } else if (name === 'end') {
       if (open.pop() !== environment) return unclosed
@@ -63,10 +65,10 @@ export function mathError(latex: string): string | null {
       if (!ENVIRONMENTS.has(open.at(-1) ?? '')) return "Plusieurs lignes ou colonnes ne s'écrivent que dans une matrice ou un alignement."
     } else if (token[0] === '\\') {
       const command = token.slice(1)
-      if (!COMMANDS.has(command) && !SYMBOLS.has(command)) return `La commande « ${token} » n'est pas prise en charge.`
+      if (!COMMANDS.has(command) && !SYMBOLS.has(command)) return t("La commande « {token} » n'est pas prise en charge.", { token })
     } else if ('$#%'.includes(token) || (inText && '^_'.includes(token))) {
-      return `Le signe « ${token} » doit être précédé de « \\ ».`
-    } else if (!inText && token > '~') return `Le caractère « ${token} » doit être placé dans du texte.`
+      return t('Le signe « {token} » doit être précédé de « \\ ».', { token })
+    } else if (!inText && token > '~') return t('Le caractère « {token} » doit être placé dans du texte.', { token })
   }
   return open.length ? unclosed : null
 }

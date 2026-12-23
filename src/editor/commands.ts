@@ -322,7 +322,7 @@ export const setDocumentAttrs =
 
 /** Change un réglage de tout le document : police, taille, interligne, style de citation, feuille, en-tête et pied, ou page de garde. */
 export function setDocumentAttr(
-  name: 'font' | 'fontSize' | 'lineSpacing' | 'citationStyle' | 'sheet' | 'bands' | 'titlePage',
+  name: 'font' | 'fontSize' | 'lineSpacing' | 'citationStyle' | 'sheet' | 'bands' | 'titlePage' | 'language',
   value: string | number | SheetSettings | Bands | TitlePage | null,
 ): Command {
   return (state, dispatch) => {

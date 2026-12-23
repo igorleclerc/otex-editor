@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.svelte'
 import type { Node } from 'prosemirror-model'
 import { Plugin, PluginKey } from 'prosemirror-state'
 import { Decoration, DecorationSet, type NodeViewConstructor } from 'prosemirror-view'
@@ -24,7 +25,7 @@ export const crossReferenceView: NodeViewConstructor = (node, _view, _getPos, de
     dom.classList.toggle('missing', !shown)
     const wasPage = dom.classList.contains('page-reference')
     dom.classList.toggle('page-reference', shown?.shows === 'page')
-    if (!shown) dom.textContent = MISSING_TARGET
+    if (!shown) dom.textContent = t(MISSING_TARGET)
     else if (shown.shows === 'title') dom.replaceChildren(...titleParts(shown.title, references, targets))
     else if (shown.shows === 'number') dom.textContent = withWord(shown.word, numberOf(target!))
     // Le numéro arrive avec la pagination : d'ici là, l'ancien évite un clignotement.

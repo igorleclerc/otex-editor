@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.svelte'
 import { ACCENTS, CHARACTERS, LIGATURES } from './latex-characters'
 import { expand, resolveColor, type Definitions } from './latex-macros'
 import type { Picture } from './image'
@@ -628,7 +629,7 @@ class Painter {
       } else {
         flow.line.push(element('span', [`(${keys.split(',').map((key) => key.trim()).join(', ')})`], {
           class: 'unknown-source',
-          attributes: { title: 'Cette source est introuvable dans le fichier .bib' },
+          attributes: { title: t('Cette source est introuvable dans le fichier .bib') },
         }))
       }
       return
@@ -855,7 +856,7 @@ class Painter {
       case 'include':
       case 'subfile': {
         this.#end(flow, scope)
-        flow.blocks.push(element('div', [`Contenu du fichier « ${reader.argument() ?? ''} », visible dans le PDF`], { class: 'chip' }))
+        flow.blocks.push(element('div', [t('Contenu du fichier « {name} », visible dans le PDF', { name: reader.argument() ?? '' })], { class: 'chip' }))
         return
       }
       case 'part':

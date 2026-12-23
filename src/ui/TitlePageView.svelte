@@ -1,4 +1,5 @@
 <script lang="ts">
+  import type { Language } from '../i18n/translate'
   import type { Sheet } from '../editor/sheet'
   import { composeTitlePage, isCentered, LABEL_WIDTH, LINE_HEIGHT, titleScale, type Item, type TitlePage } from '../editor/title-page'
   import { FONTS, PX_PER_PT, type FontId } from '../editor/typography'
@@ -6,13 +7,14 @@
   interface Props {
     page: TitlePage
     font: FontId
+    language: Language
     /** Montre un exemple à la place de chaque champ vide. */
     samples?: boolean
     sheet: Sheet
     /** Largeur affichée, en pixels. */
     width?: number
   }
-  const { page, font, samples = false, sheet, width = sheet.width }: Props = $props()
+  const { page, font, language, samples = false, sheet, width = sheet.width }: Props = $props()
 
   /** La page est composée à l'échelle 1, puis réduite. */
   const reduction = $derived(titleScale(sheet))
@@ -65,7 +67,7 @@
     style:line-height={LINE_HEIGHT}
     style:transform="scale({scale})"
   >
-    {@render list(composeTitlePage(page, margin, samples))}
+    {@render list(composeTitlePage(page, margin, language, samples))}
   </div>
 </div>
 

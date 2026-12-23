@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from './icons/Icon.svelte'
   import { tick } from 'svelte'
+  import { t } from '../i18n/index.svelte'
   import { editor } from '../editor/editor.svelte'
   import { commandSearch } from '../state/command-search.svelte'
   import { ui } from '../state/ui.svelte'
@@ -11,7 +12,7 @@
   let text = $state('')
   let isOpen = $state(false)
   let active = $state(0)
-  const found = $derived(findCommands(commands, text).filter(({ enabled }) => !enabled || enabled()))
+  const found = $derived(findCommands(commands, text, t).filter(({ enabled }) => !enabled || enabled()))
   const isListOpen = $derived(isOpen && !!text.trim())
 
   function leave() {
@@ -47,11 +48,11 @@
     <Icon name="search" size={14} />
     <input
       role="combobox"
-      aria-label="Rechercher une commande"
+      aria-label={t('Rechercher une commande')}
       aria-expanded={isListOpen}
       aria-controls="command-list"
       aria-activedescendant={isListOpen && found.length ? `command-${active}` : undefined}
-      placeholder="Rechercher une commande"
+      placeholder={t('Rechercher une commande')}
       autocomplete="off"
       bind:this={commandSearch.field}
       bind:value={text}
@@ -64,7 +65,7 @@
   </label>
   {#if isListOpen}
     <!-- L'appui ne doit pas prendre le clavier au champ, qui fermerait la liste avant le clic. -->
-    <div class="list" id="command-list" role="listbox" aria-label="Commandes" tabindex="-1" onpointerdown={(event) => event.preventDefault()} onmousedown={(event) => event.preventDefault()}>
+    <div class="list" id="command-list" role="listbox" aria-label={t('Commandes')} tabindex="-1" onpointerdown={(event) => event.preventDefault()} onmousedown={(event) => event.preventDefault()}>
       {#each found as command, i (command.label)}
         <button
           type="button"
@@ -78,12 +79,12 @@
             if (i === active) element.scrollIntoView({ block: 'nearest' })
           }}
         >
-          {command.label}
-          <span>{command.menu}</span>
+          {t(command.label)}
+          <span>{t(command.menu)}</span>
           {#if command.shortcut}<i><Shortcut keys={command.shortcut} /></i>{/if}
         </button>
       {:else}
-        <p>Aucune commande ne porte ce nom.</p>
+        <p>{t('Aucune commande ne porte ce nom.')}</p>
       {/each}
     </div>
   {/if}

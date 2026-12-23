@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n/index.svelte'
   import { editor } from '../editor/editor.svelte'
   import { setEquation } from '../editor/equation'
   import type { EquationAlign } from '../editor/schema'
@@ -9,11 +10,11 @@
   const aligns: Record<EquationAlign, string> = { center: 'Centré', left: 'À gauche' }
 </script>
 
-<h2>Équation</h2>
-<button type="button" class="action" onclick={editor.editEquation}>Modifier l'équation…</button>
+<h2>{t('Équation')}</h2>
+<button type="button" class="action" onclick={editor.editEquation}>{t("Modifier l'équation…")}</button>
 {#if equation.display}
   <div class="field">
-    Alignement
+    {t('Alignement')}
     <Select
       label="Alignement"
       large
@@ -29,7 +30,7 @@
       type="checkbox"
       bind:checked={() => equation.numbered, (numbered) => editor.run(setEquation({ numbered }))}
     />
-    Numéroter cette équation
+    {t('Numéroter cette équation')}
   </label>
 {/if}
-<p>Un double clic sur l'équation l'ouvre aussi dans son éditeur.</p>
+<p>{t("Un double clic sur l'équation l'ouvre aussi dans son éditeur.")}</p>

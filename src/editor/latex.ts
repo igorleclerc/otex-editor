@@ -1,3 +1,5 @@
+import { t } from '../i18n/index.svelte'
+import type { Language } from '../i18n/translate'
 import type { Mark, Node } from 'prosemirror-model'
 import {
   BAND_SCALE,
@@ -177,7 +179,7 @@ class LatexWriter {
   }
 
   /** Une page entière, sans numéro. Chaque ligne a la hauteur qu'elle a à l'écran. */
-  titlePage(page: TitlePage): string {
+  titlePage(page: TitlePage, language: Language): string {
     const centered = isCentered(page)
     const { margin, textWidth, mm } = this.#sheet
     const scale = titleScale(this.#sheet)
@@ -226,7 +228,7 @@ class LatexWriter {
       }
     }
     // `\kern0pt` : une dernière ligne qui descend sous le cadre repousserait toute la page à la suivante.
-    return `\\thispagestyle{empty}\\vbox to\\textheight{\\parskip0pt\\hyphenpenalty10000\n${drawAll(composeTitlePage(page, margin / scale))}\\kern0pt}\\newpage`
+    return `\\thispagestyle{empty}\\vbox to\\textheight{\\parskip0pt\\hyphenpenalty10000\n${drawAll(composeTitlePage(page, margin / scale, language))}\\kern0pt}\\newpage`
   }
 
   #citation({ attrs: { items } }: Node): Span[] {
@@ -237,7 +239,7 @@ class LatexWriter {
   #crossReference({ attrs: { target: id, form } }: Node): string {
     const target = this.#targets.get(id)
     const shown = describe(target, form)
-    if (!shown) return escapeLatex(MISSING_TARGET)
+    if (!shown) return escapeLatex(t(MISSING_TARGET))
     if (shown.shows === 'title') return this.#plain(shown.title)
     const number = shown.shows === 'page' ? `\\pageref*{${id}}` : target!.kind === 'equation' ? `(\\ref*{${id}})` : `\\ref*{${id}}`
     return `${shown.word && `${escapeLatex(shown.word)}~`}${number}`
@@ -286,7 +288,7 @@ class LatexWriter {
         if (child.type.name === 'cross_reference') {
           const target = this.#targets.get(child.attrs.target)
           const shown = describe(target, child.attrs.form)
-          if (!shown) return escapeLatex(MISSING_TARGET)
+          if (!shown) return escapeLatex(t(MISSING_TARGET))
           if (shown.shows === 'number') return escapeLatex(withWord(shown.word, numberOf(target!)))
           // Un titre qui en cite un autre pourrait se citer lui-même sans fin.
           return shown.shows === 'title' ? '…' : `page~\\texorpdfstring{\\pageref*{${child.attrs.target}}}{…}`
@@ -510,7 +512,7 @@ function pageStyle(doc: Node, bands: Bands, sheet: Sheet): string {
         title: escapeLatex(fitTitle(documentTitle(doc) ?? '', share, sheet.textWidth, size * PX_PER_PT)),
         chapter: '\\leftmark',
         page: '\\thepage',
-        pages: `Page~\\thepage{} sur~\\pageref*{${LAST_PAGE.slice(7, -1)}}`,
+        pages: `Page~\\thepage{} ${doc.attrs.language === 'fr' ? 'sur' : 'of'}~\\pageref*{${LAST_PAGE.slice(7, -1)}}`,
         text: escapeLatex(text),
       }[show]
       return content && `\\otexslot{${px(sheet.textWidth * share)}}{${content}}`
@@ -528,16 +530,22 @@ function pageStyle(doc: Node, bands: Bands, sheet: Sheet): string {
 \\pagestyle{otex}`
 }
 
+export const BABEL: Record<Language, string> = { fr: 'french', en: 'english' }
+/** Les usages de babel que la page affichée ne suit pas. */
+const FRENCH = `\\frenchsetup{StandardLists=true,AutoSpacePunctuation=false,SmallCapsFigTabCaptions=false,FrenchFootnotes=false,AutoSpaceFootnotes=false}
+`
+
 /** La page de garde seule. Elle emploie la boîte `\otexformula`. */
-export const titlePageToLatex = (page: TitlePage, sheet: Sheet, pathOf: (src: string) => string): string =>
-  new LatexWriter(1, NO_REFERENCES, new Map(), sheet, null, pathOf).titlePage(page)
+export const titlePageToLatex = (page: TitlePage, language: Language, sheet: Sheet, pathOf: (src: string) => string): string =>
+  new LatexWriter(1, NO_REFERENCES, new Map(), sheet, null, pathOf).titlePage(page, language)
 
 /**
  * Traduit le document en LaTeX. Les mesures reprennent celles de la page affichée.
  * `extra` contient les commandes ajoutées par l'auteur au début de son fichier.
  */
 export function toLatex(doc: Node, references: References = NO_REFERENCES, extra = ''): LatexDocument {
-  const { font, fontSize: size, lineSpacing, bands, titlePage } = doc.attrs as {
+  const { language, font, fontSize: size, lineSpacing, bands, titlePage } = doc.attrs as {
+    language: Language
     font: FontId
     fontSize: number
     lineSpacing: number
@@ -554,16 +562,15 @@ export function toLatex(doc: Node, references: References = NO_REFERENCES, extra
   const shares = [bands.header, bands.footer].filter((band) => band.some(({ show }) => show === 'chapter')).map(slotShare)
   const shorten = (title: string) => fitTitle(title, Math.min(...shares), sheet.textWidth, size * BAND_SCALE * PX_PER_PT)
   const writer = new LatexWriter(lineHeight, references, targetsById(doc), sheet, shares.length ? shorten : null)
-  const body = `${titlePage ? `${writer.titlePage(titlePage)}\n\n` : ''}${writer.blocks(doc)}`
+  const body = `${titlePage ? `${writer.titlePage(titlePage, language)}\n\n` : ''}${writer.blocks(doc)}`
   const { title: pdfTitle = '', author = '' } = titlePage?.fields ?? {}
   const source = `\\documentclass[${classSize}pt,openany]{report}
 \\usepackage[paperwidth=${width}mm,paperheight=${height}mm,margin=${margin}mm,headheight=12pt,headsep=${px(places.header)},footskip=${px(places.footer)}]{geometry}
 \\usepackage{lmodern}
 \\usepackage{amsmath,amssymb}
 \\usepackage[no-math]{fontspec}
-\\usepackage[french]{babel}
-\\frenchsetup{StandardLists=true,AutoSpacePunctuation=false,SmallCapsFigTabCaptions=false,FrenchFootnotes=false,AutoSpaceFootnotes=false}
-\\usepackage{xcolor}
+\\usepackage[${BABEL[language]}]{babel}
+${language === 'fr' ? FRENCH : ''}\\usepackage{xcolor}
 \\usepackage[normalem]{ulem}
 \\usepackage{enumitem}
 \\usepackage{titlesec}
@@ -631,8 +638,7 @@ ${usedFonts(doc)
 \\setlength{\\LTpre}{${px(20)}}
 \\setlength{\\LTpost}{${px(2)}}
 \\setlength{\\LTcapwidth}{\\textwidth}
-\\addto\\captionsfrench{\\renewcommand{\\tablename}{Tableau}}
-\\DeclareCaptionFont{otex}{${fontSize(size * 0.9, lineHeight)}}
+${language === 'fr' ? '\\addto\\captionsfrench{\\renewcommand{\\tablename}{Tableau}}\n' : ''}\\DeclareCaptionFont{otex}{${fontSize(size * 0.9, lineHeight)}}
 \\DeclareCaptionLabelSeparator{otex}{ — }
 \\captionsetup{font=otex,labelsep=otex,justification=centering,singlelinecheck=false,skip=${px(8)}}
 \\usepackage[hidelinks,linktoc=all,unicode,bookmarksnumbered]{hyperref}

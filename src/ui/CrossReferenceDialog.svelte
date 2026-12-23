@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './icons/Icon.svelte'
+  import { t } from '../i18n/index.svelte'
   import type { Node } from 'prosemirror-model'
   import { editor } from '../editor/editor.svelte'
   import { mathMarkup } from '../editor/math-markup'
@@ -97,7 +98,7 @@
       }}
     >
       <header>
-        <h2 id="cross-reference-title">Renvoi</h2>
+        <h2 id="cross-reference-title">{t('Renvoi')}</h2>
         <IconButton label="Fermer" onclick={() => crossReference.close()}>
           <Icon name="x" size={14} />
         </IconButton>
@@ -106,7 +107,7 @@
         <div class="kinds" role="tablist" aria-orientation="vertical">
           {#each Object.keys(kinds) as TargetKind[] as name (name)}
             <button type="button" role="tab" aria-selected={kind === name} onclick={() => (kind = name)}>
-              {kinds[name].label}
+              {t(kinds[name].label)}
               <span>{targets.filter((target) => target.kind === name).length}</span>
             </button>
           {/each}
@@ -116,15 +117,15 @@
             <Icon name="search" size={14} />
             <input
               type="text"
-              aria-label="Rechercher une cible"
+              aria-label={t('Rechercher une cible')}
               aria-controls="cross-reference-targets"
-              placeholder="Rechercher"
+              placeholder={t('Rechercher')}
               spellcheck="false"
               bind:value={query}
               onkeydown={moveSelection}
             />
           </label>
-          <div class="targets" id="cross-reference-targets" role="listbox" aria-label={kinds[kind].label}>
+          <div class="targets" id="cross-reference-targets" role="listbox" aria-label={t(kinds[kind].label)}>
             {#each shown as target (target.pos)}
               <!-- Le clavier reste dans le champ de recherche, dont les flèches parcourent la liste. -->
               <button
@@ -136,7 +137,7 @@
                 onclick={() => (pos = target.pos)}
                 ondblclick={insert}
               >
-                <span class={['number', { none: !target.number }]}>{target.number ? numberOf(target) : 'Sans numéro'}</span>
+                <span class={['number', { none: !target.number }]}>{target.number ? numberOf(target) : t('Sans numéro')}</span>
                 {#if target.title?.childCount}
                   {const title = $derived(target.title)}
                   <span class="title" {@attach drawTitle(title)}></span>
@@ -144,15 +145,15 @@
                   <!-- eslint-disable-next-line svelte/no-at-html-tags -- dessin de MathLive, à partir d'une équation vérifiée -->
                   <span class="title">{@html mathMarkup(`\\textstyle ${target.latex}`)}</span>
                 {:else}
-                  <span class="title none">{target.kind === 'heading' ? 'Titre vide' : 'Sans légende'}</span>
+                  <span class="title none">{t(target.kind === 'heading' ? 'Titre vide' : 'Sans légende')}</span>
                 {/if}
               </button>
             {:else}
-              <p>{query.trim() ? 'Aucun résultat.' : kinds[kind].empty}</p>
+              <p>{t(query.trim() ? 'Aucun résultat.' : kinds[kind].empty)}</p>
             {/each}
           </div>
           <fieldset>
-            <legend>Texte du renvoi</legend>
+            <legend>{t('Texte du renvoi')}</legend>
             {#each forms as name (name)}
               {const text = $derived(selected && describe(selected, name))}
               <label class={{ unavailable: !available.includes(name) }}>
@@ -164,7 +165,7 @@
                   checked={form === name}
                   onchange={() => (wanted = name)}
                 />
-                {FORM_LABELS[name]}
+                {t(FORM_LABELS[name])}
                 {#if text?.shows === 'title' && name === 'title'}
                   <span class="example" {@attach drawTitle(text.title)}></span>
                 {:else if text && text.shows !== 'title'}
@@ -176,8 +177,8 @@
         </div>
       </div>
       <footer>
-        <button type="button" onclick={() => crossReference.close()}>Annuler</button>
-        <button type="submit" class="primary" disabled={!form}>{editor.crossReference ? 'Changer la cible' : 'Insérer'}</button>
+        <button type="button" onclick={() => crossReference.close()}>{t('Annuler')}</button>
+        <button type="submit" class="primary" disabled={!form}>{t(editor.crossReference ? 'Changer la cible' : 'Insérer')}</button>
       </footer>
     </form>
   </dialog>

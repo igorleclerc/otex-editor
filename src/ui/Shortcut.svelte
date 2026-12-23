@@ -1,11 +1,12 @@
 <script lang="ts">
+  import { t } from '../i18n/index.svelte'
   import { keysOf } from './platform'
 
   /** Écrit comme sous Windows : « Ctrl+Maj+S ». */
   const { keys }: { keys: string } = $props()
 </script>
 
-<kbd class="shortcut">{#each keysOf(keys) as key, i (i)}<kbd>{key}</kbd>{/each}</kbd>
+<kbd class="shortcut">{#each keysOf(keys) as key, i (i)}<kbd>{t(key)}</kbd>{/each}</kbd>
 
 <style>
   .shortcut {

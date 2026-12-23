@@ -1,4 +1,5 @@
-import type { Node } from 'prosemirror-model'
+import { Fragment, type Node } from 'prosemirror-model'
+import { translate, type Language } from '../i18n/translate'
 import { DEFAULT_BANDS, EMPTY_BAND, type Band, type Bands, type Slot, type SlotKind } from './bands'
 import { emptyDocument, sampleDocument } from './sample'
 import { schema, type SideAlign } from './schema'
@@ -289,7 +290,7 @@ export const SECTORS: [label: string, templates: TemplateId[]][] = [
   ['Science', ['article', 'lab', 'thesis']],
   ['Technique', ['technical', 'project', 'lab']],
   ['Entreprise', ['report', 'proposal', 'meeting', 'letter']],
-  ['Édition', ['book', 'article']],
+  ['Édition##publishing', ['book', 'article']],
   ['Études', ['project', 'internship', 'thesis', 'lab']],
 ]
 
@@ -305,5 +306,11 @@ export function titlePageOf(id: TemplateId): TitlePage | null {
   return title ? cleanTitlePage({ ...newTitlePage(), layout: KINDS[title.kind].layout, ...title }) : null
 }
 
-export const createDocument = (id: TemplateId): Node =>
-  schema.node('doc', { ...lookOf(id), template: id, titlePage: titlePageOf(id) }, templateOf(id).content())
+/** Les textes des modèles sont écrits en français, puis traduits un à un. */
+const inLanguage = (node: Node, language: Language): Node =>
+  node.isText ? schema.text(translate(node.text!, language), node.marks) : node.copy(Fragment.from(node.children.map((child) => inLanguage(child, language))))
+
+export function createDocument(id: TemplateId, language: Language): Node {
+  const content = templateOf(id).content().map((node) => inLanguage(node, language))
+  return schema.node('doc', { ...lookOf(id), language, template: id, titlePage: titlePageOf(id) }, content)
+}

@@ -1,26 +1,39 @@
 <script lang="ts">
   import Icon from './icons/Icon.svelte'
+  import { locale, t } from '../i18n/index.svelte'
+  import { setDocumentAttr } from '../editor/commands'
   import { editor } from '../editor/editor.svelte'
   import { pdf } from '../state/pdf.svelte'
   import { zoom } from '../state/zoom.svelte'
   import IconButton from './IconButton.svelte'
   import { withKeys } from './platform'
+  import Select from './Select.svelte'
   import PdfStatus from './PdfStatus.svelte'
 
+  const LANGUAGES = { fr: 'Français', en: 'Anglais' }
   const icon = { size: 14, strokeWidth: 1.5 }
-  const count = new Intl.NumberFormat('fr-FR')
+  const count = $derived(new Intl.NumberFormat(locale()))
 </script>
 
 <footer>
-  <span>Page {editor.layout.page} sur {editor.layout.pages}</span>
-  <span>{count.format(editor.words)} {editor.words > 1 ? 'mots' : 'mot'}</span>
-  <span>Français</span>
+  <span>{t('Page {page} sur {pages}', { page: editor.layout.page, pages: editor.layout.pages })}</span>
+  <span>{count.format(editor.words)} {t('{count|mot|mots}', { count: editor.words })}</span>
+  <Select
+    label="Langue du document"
+    plain
+    width="auto"
+    options={Object.values(LANGUAGES)}
+    bind:value={
+      () => LANGUAGES[editor.language],
+      (label) => editor.run(setDocumentAttr('language', label === LANGUAGES.fr ? 'fr' : 'en'))
+    }
+  />
   <div class="compile">
     {#if pdf.compiling || pdf.exported || pdf.status === 'error'}<PdfStatus />{/if}
   </div>
-  <div class="zoom" role="group" aria-label="Zoom">
+  <div class="zoom" role="group" aria-label={t('Zoom')}>
     <IconButton label="Zoom arrière (Ctrl+-)" disabled={!zoom.canZoomOut} onclick={zoom.out}><Icon name="minus" size={16} /></IconButton>
-    <button type="button" title={withKeys('Revenir à 100 % (Ctrl+0)')} onclick={zoom.reset}>{zoom.value} %</button>
+    <button type="button" title={withKeys(t('Revenir à 100 % (Ctrl+0)'))} onclick={zoom.reset}>{t('{value} %', { value: zoom.value })}</button>
     <IconButton label="Zoom avant (Ctrl++)" disabled={!zoom.canZoomIn} onclick={zoom.in}><Icon name="plus" size={16} /></IconButton>
   </div>
 </footer>

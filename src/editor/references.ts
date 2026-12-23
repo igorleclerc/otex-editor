@@ -2,6 +2,8 @@ import { invoke, isTauri } from '@tauri-apps/api/core'
 import type { Node } from 'prosemirror-model'
 import { Plugin, PluginKey } from 'prosemirror-state'
 import { Decoration, DecorationSet } from 'prosemirror-view'
+import { t } from '../i18n/index.svelte'
+import type { Language } from '../i18n/translate'
 import { rawCitations } from './latex-paint'
 import { usedFields, type CitationStyle, type Source } from './sources'
 
@@ -41,7 +43,7 @@ export interface Reference {
 
 export const NO_REFERENCES: References = { citations: new Map(), list: [], hanging: false }
 /** Une citation dont toutes les sources ont disparu, par exemple après un collage depuis un autre document. */
-export const MISSING: Span[] = [{ text: '(source absente)' }]
+export const MISSING: Span[] = [{ get text() { return t('(source absente)') } }]
 
 /** Où couper une adresse web trop longue pour la ligne, à l'écran comme dans le PDF. */
 export const URL_BREAKS = /(?<=[/.?&=_-])(?=[^/])/
@@ -56,6 +58,7 @@ export const labelWidth = (list: Reference[]) => {
 
 interface Request {
   style: CitationStyle
+  language: Language
   sources: Source[]
   citations: CitedItem[][]
 }
@@ -73,6 +76,7 @@ function requestFor(doc: Node): Request {
   const cited = new Set([...citations.values()].flat().map(({ key }) => key))
   return {
     style: doc.attrs.citationStyle,
+    language: doc.attrs.language,
     sources: (doc.attrs.sources as Source[]).filter(({ key }) => cited.has(key)).map(usedFields),
     citations: [...citations.values()],
   }
@@ -98,8 +102,8 @@ async function format(request: Request): Promise<References> {
 export const formatReferences = (doc: Node) => format(requestFor(doc))
 
 /** Une seule source, telle qu'elle apparaîtra dans la liste. */
-export async function formatSource(source: Source, style: CitationStyle): Promise<Span[]> {
-  const { list } = await format({ style, sources: [usedFields(source)], citations: [[{ key: source.key, page: '' }]] })
+export async function formatSource(source: Source, style: CitationStyle, language: Language): Promise<Span[]> {
+  const { list } = await format({ style, language, sources: [usedFields(source)], citations: [[{ key: source.key, page: '' }]] })
   return list[0]?.text ?? []
 }
 

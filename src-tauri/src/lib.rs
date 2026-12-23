@@ -2,6 +2,7 @@ mod bib_file;
 mod bibliography;
 mod clipboard;
 mod documents;
+mod lang;
 mod links;
 mod lookup;
 #[cfg(target_os = "macos")]
@@ -47,6 +48,7 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            lang::set_language,
             startup::show_splash,
             startup::finish_startup,
             update::skip_update,

@@ -1,3 +1,4 @@
+import { language, t } from '../i18n/index.svelte'
 import { invoke, isTauri } from '@tauri-apps/api/core'
 import { getCurrentWindow } from '@tauri-apps/api/window'
 import { tick } from 'svelte'
@@ -43,8 +44,8 @@ class DocumentSession {
   opening = $state<string | null>(null)
   /** Un document a été créé ou ouvert : l'écran d'accueil peut y revenir. */
   isActive = $state(false)
-  readonly name = $derived(this.path?.split(/[\\/]/).at(-1) ?? 'Sans titre')
-  readonly title = $derived(ui.homeOpen ? 'OTex Editor' : `${this.name}${editor.modified ? ' (modifié)' : ''} — OTex Editor`)
+  readonly name = $derived(this.path?.split(/[\\/]/).at(-1) ?? t('Sans titre'))
+  readonly title = $derived(ui.homeOpen ? 'OTex Editor' : `${this.name}${editor.modified ? ` ${t('(modifié)')}` : ''} — OTex Editor`)
   /** Une seule opération à la fois : une fenêtre de choix est peut-être déjà ouverte. */
   #busy = false
 
@@ -101,7 +102,7 @@ class DocumentSession {
     if (!editor.modified) return true
     const answer = await dialog.ask({
       title: 'Enregistrer les modifications ?',
-      message: `« ${this.name} » a été modifié. Sans enregistrement, ces modifications seront perdues.`,
+      message: t('« {name} » a été modifié. Sans enregistrement, ces modifications seront perdues.', { name: this.name }),
       actions: [
         { id: 'cancel', label: 'Annuler' },
         { id: 'discard', label: 'Ne pas enregistrer' },
@@ -153,7 +154,7 @@ class DocumentSession {
   /** Commence un document d'après un modèle, vierge par défaut. */
   createFrom = (template: TemplateId) =>
     this.#exclusive(async () => {
-      if (await this.#canLeave()) this.#show(createDocument(template), null)
+      if (await this.#canLeave()) this.#show(createDocument(template, language()), null)
     })
   create = () => this.createFrom('blank')
 
@@ -220,7 +221,7 @@ class DocumentSession {
       for (const { id, name, saved } of await recovery.list()) {
         const answer = await dialog.ask({
           title: 'Reprendre le document non enregistré ?',
-          message: `OTex s'est arrêté avant l'enregistrement de « ${name} ». Une copie de secours a été gardée ${dayAndTime(saved).toLowerCase()}.`,
+          message: t("OTex s'est arrêté avant l'enregistrement de « {name} ». Une copie de secours a été gardée ({time}).", { name, time: dayAndTime(saved) }),
           actions: [
             { id: 'later', label: 'Plus tard' },
             { id: 'drop', label: 'Supprimer la copie' },

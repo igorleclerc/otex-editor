@@ -1,3 +1,4 @@
+import { t } from '../i18n/index.svelte'
 import { mathMarkup } from './math-markup'
 import type { Node } from 'prosemirror-model'
 import type { NodeView } from 'prosemirror-view'
@@ -29,7 +30,7 @@ export function equationView(node: Node): NodeView {
   const draw = () => {
     formula.innerHTML = mathMarkup(display ? node.attrs.latex : `\\textstyle ${node.attrs.latex}`)
     dom.dataset.align = node.attrs.align ?? ''
-    dom.setAttribute('aria-label', `Équation : ${node.attrs.latex}`)
+    dom.setAttribute('aria-label', t('Équation : {latex}', { latex: node.attrs.latex }))
   }
   draw()
 

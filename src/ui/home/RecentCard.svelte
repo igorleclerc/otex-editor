@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../../i18n/index.svelte'
   import { isTemplate, templateOf } from '../../editor/templates'
   import { session } from '../../state/document.svelte'
   import type { RecentDocument } from '../../state/recent.svelte'
@@ -7,8 +8,8 @@
   const { document }: { document: RecentDocument } = $props()
   const details = $derived(
     [
-      isTemplate(document.template) && templateOf(document.template).label,
-      document.modified ? `modifié ${dayName(document.modified)}` : 'introuvable',
+      isTemplate(document.template) && t(templateOf(document.template).label),
+      document.modified ? t('modifié {day}', { day: dayName(document.modified) }) : t('introuvable'),
     ]
       .filter(Boolean)
       .join(' · '),

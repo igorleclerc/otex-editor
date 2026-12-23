@@ -1,5 +1,6 @@
 <script lang="ts">
   import { tick } from 'svelte'
+  import { t } from '../i18n/index.svelte'
   import { editor } from '../editor/editor.svelte'
   import { ui } from '../state/ui.svelte'
   import MenuPopup from './MenuPopup.svelte'
@@ -35,7 +36,7 @@
 />
 
 <!-- svelte-ignore a11y_no_noninteractive_element_interactions -->
-<nav aria-label="Menus" bind:this={bar} {onkeydown}>
+<nav aria-label={t('Menus')} bind:this={bar} {onkeydown}>
   {#each menus as { label, items, onPage } (label)}
     <div class="menu">
       <button
@@ -48,7 +49,7 @@
           if (open) open = label
         }}
       >
-        {label}
+        {t(label)}
       </button>
       {#if open === label}
         <div class="place">

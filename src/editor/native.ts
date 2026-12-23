@@ -1,7 +1,8 @@
 import type { Node } from 'prosemirror-model'
+import type { Language } from '../i18n/translate'
 import { bandPlaces, isEmptyBand, type Band, type Bands, type Slot } from './bands'
 import { IMAGE_SOURCE, type Picture } from './image'
-import { escapeLatex, fontCommand, fontOptions, titlePageToLatex, usedFonts } from './latex'
+import { BABEL, escapeLatex, fontCommand, fontOptions, titlePageToLatex, usedFonts } from './latex'
 import { documentTitle } from './outline'
 import { schema } from './schema'
 import { sheetOf } from './sheet'
@@ -93,7 +94,7 @@ function pageStyle(doc: Node, { header, footer, rule }: Bands): string {
       title: escapeLatex(documentTitle(doc) ?? ''),
       chapter: '\\leftmark',
       page: '\\thepage',
-      pages: 'Page~\\thepage{} sur~\\pageref{LastPage}',
+      pages: `Page~\\thepage{} ${doc.attrs.language === 'fr' ? 'sur' : 'of'}~\\pageref{LastPage}`,
       text: escapeLatex(text),
     })[show]
   const place = (command: string, band: Band) =>
@@ -109,7 +110,7 @@ ${place('fancyhead', header)}${place('fancyfoot', footer)}`.trimEnd()
 /** Le début du fichier, jusqu'à `\begin{document}` et la page de garde. */
 export function nativeHeader(doc: Node, extra: string, bibliography: string, pathOf: PathOf): string {
   const { sources, ...settings } = doc.attrs
-  const { font, fontSize, lineSpacing, bands, citationStyle, titlePage } = settings
+  const { language, font, fontSize, lineSpacing, bands, citationStyle, titlePage } = settings
   const sheet = sheetOf(doc.attrs)
   const { width, height, margin } = sheet.mm
   const places = bandPlaces(sheet)
@@ -120,7 +121,7 @@ export function nativeHeader(doc: Node, extra: string, bibliography: string, pat
 \\usepackage[paperwidth=${width}mm,paperheight=${height}mm,margin=${margin}mm,headheight=15pt,headsep=${pt(places.header)},footskip=${pt(places.footer)}]{geometry}
 \\usepackage{amsmath,amssymb}
 \\usepackage[no-math]{fontspec}
-\\usepackage[french]{babel}
+\\usepackage[${BABEL[language as Language]}]{babel}
 \\usepackage{csquotes,xcolor,graphicx,array,caption,setspace,titlesec}
 \\usepackage[normalem]{ulem}
 \\setmainfont${fontOptions(font)}
@@ -147,7 +148,7 @@ ${usedFonts(doc)
 ${pageStyle(doc, bands)}
 ${needsBiblatex(doc) ? `\\usepackage[style=${isNumeric(citationStyle) ? 'numeric' : 'authoryear'}]{biblatex}\n` : ''}${(sources as Source[]).length ? `\\addbibresource{${bibliography}}\n` : ''}\\usepackage[hidelinks]{hyperref}
 \\hypersetup{pdftitle={${escapeLatex(title)}},pdfauthor={${escapeLatex(author)}}}
-${titlePage ? `\\newsavebox{\\otexformula}\n\\newcommand{${TITLE_COMMAND}}{${titlePageToLatex(titlePage, sheet, pathOf)}}\n` : ''}${END}`
+${titlePage ? `\\newsavebox{\\otexformula}\n\\newcommand{${TITLE_COMMAND}}{${titlePageToLatex(titlePage, language, sheet, pathOf)}}\n` : ''}${END}`
   return `${INTRODUCTION}% otex:${fingerprint(preamble)} ${toJson(settings, pathOf)}
 ${preamble}${extra}\\begin{document}${titlePage ? `\n${TITLE_COMMAND}` : ''}`
 }

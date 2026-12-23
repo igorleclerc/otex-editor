@@ -336,7 +336,7 @@ export function layoutStyle(layout: PageLayout): string {
 }
 
 /** « Tableau 1 » ou « Table 1 », selon ce qu'écrit le fichier. */
-export const captionName = (kind: 'figure' | 'table', layout: PageLayout | null) =>
-  layout ? layout.caption[kind] : kind === 'table' ? 'Tableau' : 'Figure'
+export const captionName = (kind: 'figure' | 'table', attrs: { [name: string]: unknown }) =>
+  layoutOf(attrs)?.caption[kind] ?? (kind === 'figure' ? 'Figure' : attrs.language === 'fr' ? 'Tableau' : 'Table')
 
 export const layoutOf = (attrs: { [name: string]: unknown }) => (attrs.layout ?? null) as PageLayout | null

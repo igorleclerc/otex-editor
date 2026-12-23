@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from './icons/Icon.svelte'
+  import { t } from '../i18n/index.svelte'
   import { setAlign } from '../editor/commands'
   import { editor } from '../editor/editor.svelte'
   import type { SideAlign, TableBorders } from '../editor/schema'
@@ -29,9 +30,9 @@
   const icon = { size: 16, strokeWidth: 1.5, 'aria-hidden': true } as const
 </script>
 
-<h2>Tableau</h2>
+<h2>{t('Tableau')}</h2>
 <div class="field">
-  Bordures
+  {t('Bordures')}
   <Select
     label="Bordures"
     large
@@ -40,7 +41,7 @@
   />
 </div>
 <label class="field">
-  <span class="value">Largeur <span>{table.width} %</span></span>
+  <span class="value">{t('Largeur')} <span>{t('{value} %', { value: table.width })}</span></span>
   <input
     type="range"
     min="20"
@@ -52,16 +53,16 @@
 </label>
 <label class="check">
   <input type="checkbox" bind:checked={() => table.header, (header) => editor.run(setTable({ header }))} />
-  Première ligne en en-tête
+  {t('Première ligne en en-tête')}
 </label>
 <label class="check">
   <input type="checkbox" bind:checked={() => table.numbered, (numbered) => editor.run(setTable({ numbered }))} />
-  Numéroter ce tableau
+  {t('Numéroter ce tableau')}
 </label>
 {#if table.cellAlign}
-  <h2 class="part">Cellules</h2>
+  <h2 class="part">{t('Cellules')}</h2>
   <div class="field">
-    Alignement
+    {t('Alignement')}
     <Select
       label="Alignement"
       large
@@ -70,29 +71,29 @@
     />
   </div>
   <div class="field">
-    Ajouter une ligne
+    {t('Ajouter une ligne')}
     <div class="pair">
-      <button type="button" class="action" onclick={() => editor.run(addRowBefore)}><Icon name="arrow-up-to-line" size={16} />Au-dessus</button>
-      <button type="button" class="action" onclick={() => editor.run(addRowAfter)}><Icon name="arrow-down-to-line" size={16} />En dessous</button>
+      <button type="button" class="action" onclick={() => editor.run(addRowBefore)}><Icon name="arrow-up-to-line" size={16} />{t('Au-dessus')}</button>
+      <button type="button" class="action" onclick={() => editor.run(addRowAfter)}><Icon name="arrow-down-to-line" size={16} />{t('En dessous')}</button>
     </div>
   </div>
   <div class="field">
-    Ajouter une colonne
+    {t('Ajouter une colonne')}
     <div class="pair">
-      <button type="button" class="action" onclick={() => editor.run(addColumnBefore)}><Icon name="arrow-left-to-line" size={16} />À gauche</button>
-      <button type="button" class="action" onclick={() => editor.run(addColumnAfter)}><Icon name="arrow-right-to-line" size={16} />À droite</button>
+      <button type="button" class="action" onclick={() => editor.run(addColumnBefore)}><Icon name="arrow-left-to-line" size={16} />{t('À gauche')}</button>
+      <button type="button" class="action" onclick={() => editor.run(addColumnAfter)}><Icon name="arrow-right-to-line" size={16} />{t('À droite')}</button>
     </div>
   </div>
   <div class="field">
-    Supprimer
+    {t('Supprimer')}
     <div class="pair">
-      <button type="button" class="action" onclick={() => editor.run(removeRows)}>La ligne</button>
-      <button type="button" class="action" onclick={() => editor.run(removeColumns)}>La colonne</button>
+      <button type="button" class="action" onclick={() => editor.run(removeRows)}>{t('La ligne')}</button>
+      <button type="button" class="action" onclick={() => editor.run(removeColumns)}>{t('La colonne')}</button>
     </div>
   </div>
 {/if}
-<button type="button" class="action" onclick={() => editor.run(deleteTable)}>Supprimer le tableau</button>
-<p>Pour régler la largeur d'une colonne, faites glisser son bord dans la page.</p>
+<button type="button" class="action" onclick={() => editor.run(deleteTable)}>{t('Supprimer le tableau')}</button>
+<p>{t("Pour régler la largeur d'une colonne, faites glisser son bord dans la page.")}</p>
 
 <style>
   .part {

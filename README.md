@@ -11,6 +11,7 @@ OTex works directly in `.tex` files. It creates them, and it opens the ones writ
 - **Write visually.** Styles, lists, images side by side, tables, equations, footnotes, links, cross-references, table of contents, title page, page format, header and footer.
 - **Cite.** Add a source from a DOI, an ISBN or a `.bib` file, and choose the citation style.
 - **Start quickly.** Templates for reports, articles, technical documentation, books and more.
+- **Make it yours.** Interface in English and French, light or dark theme, four icon sets. Each document has its own language.
 - **Export to PDF offline.** The LaTeX engine ships with the application: there is no distribution to install.
 - **Open any `.tex`.** Title pages, tables, boxes and TikZ figures appear in the page. The passages you do not touch are written back exactly as they were.
 

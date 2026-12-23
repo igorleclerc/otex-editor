@@ -42,7 +42,7 @@
       style:font-size="{size}px"
     >
       {#each band as slot, i (i)}
-        {const text = $derived(slotText(slot, values))}
+        {const text = $derived(slotText(slot, values, editor.language))}
         <span>{slot.show === 'title' || slot.show === 'chapter' ? fitTitle(text, share, editor.sheet.textWidth, size) : text}</span>
       {/each}
       {#if name === 'header' && bands.rule}<i style:--drop="{RULE_DROP}px"></i>{/if}

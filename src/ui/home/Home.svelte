@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from '../icons/Icon.svelte'
   import { invoke, isTauri } from '@tauri-apps/api/core'
+  import { t } from '../../i18n/index.svelte'
   import { version } from '../../../package.json'
   import { FEATURED, SECTORS, type TemplateId } from '../../editor/templates'
   import { session } from '../../state/document.svelte'
@@ -32,17 +33,17 @@
 {/snippet}
 
 <div class="home">
-  <nav aria-label="Accueil">
+  <nav aria-label={t('Accueil')}>
     <div class="brand">
       <span class="logo" aria-hidden="true">OT</span>
-      <span><b>OTex Editor</b><small>Version {version}</small></span>
+      <span><b>OTex Editor</b><small>{t('Version {version}', { version })}</small></span>
     </div>
     {#if session.isActive}
-      <button type="button" class="item back" onclick={session.leaveHome}><Icon name="arrow-left" />Revenir au document</button>
+      <button type="button" class="item back" onclick={session.leaveHome}><Icon name="arrow-left" />{t('Revenir au document')}</button>
     {/if}
-    <button type="button" class="new" onclick={session.create}><Icon name="plus" />Nouveau document<Shortcut keys="Ctrl+N" /></button>
-    <button type="button" class="open" onclick={session.open}><Icon name="folder-open" />Ouvrir…</button>
-    <h2>Bibliothèque</h2>
+    <button type="button" class="new" onclick={session.create}><Icon name="plus" />{t('Nouveau document')}<Shortcut keys="Ctrl+N" /></button>
+    <button type="button" class="open" onclick={session.open}><Icon name="folder-open" />{t('Ouvrir…')}</button>
+    <h2>{t('Bibliothèque')}</h2>
     {#each views as { id, label, icon } (id)}
       <button
         type="button"
@@ -50,35 +51,35 @@
         aria-current={ui.homeView === id ? 'page' : undefined}
         onclick={() => (ui.homeView = id)}
       >
-        <Icon name={icon} />{label}
+        <Icon name={icon} />{t(label)}
         {#if id === 'recent' && recent.documents.length}<small>{recent.documents.length}</small>{/if}
       </button>
     {/each}
     <div class="engine">
-      <b class={{ ready: isLatexReady }}>{isLatexReady ? 'Moteur LaTeX prêt' : 'Moteur LaTeX incomplet'}</b>
-      <small>{isLatexReady ? 'Les PDF se créent sans connexion.' : 'Le premier PDF demandera une connexion.'}</small>
+      <b class={{ ready: isLatexReady }}>{t(isLatexReady ? 'Moteur LaTeX prêt' : 'Moteur LaTeX incomplet')}</b>
+      <small>{t(isLatexReady ? 'Les PDF se créent sans connexion.' : 'Le premier PDF demandera une connexion.')}</small>
     </div>
     <button type="button" class="item" onclick={() => settings.set({ theme: settings.isDark ? 'light' : 'dark' })}>
-      {#if settings.isDark}<Icon name="sun" />Thème clair{:else}<Icon name="moon" />Thème sombre{/if}
+      {#if settings.isDark}<Icon name="sun" />{t('Thème clair')}{:else}<Icon name="moon" />{t('Thème sombre')}{/if}
     </button>
-    <button type="button" class="item" onclick={settings.open}><Icon name="settings" />Réglages…</button>
+    <button type="button" class="item" onclick={settings.open}><Icon name="settings" />{t('Réglages…')}</button>
   </nav>
 
   <main>
     {#if ui.homeView === 'home'}
       <section>
         <header>
-          <h1>Nouveau document</h1>
-          <button type="button" class="link" onclick={() => (ui.homeView = 'templates')}>Tous les modèles</button>
+          <h1>{t('Nouveau document')}</h1>
+          <button type="button" class="link" onclick={() => (ui.homeView = 'templates')}>{t('Tous les modèles')}</button>
         </header>
-        <p>Choisissez un modèle : la page de garde, les titres et la mise en page sont déjà en place.</p>
+        <p>{t('Choisissez un modèle : la page de garde, les titres et la mise en page sont déjà en place.')}</p>
         {@render cards(FEATURED)}
       </section>
       <section>
         <header>
-          <h2>Récents</h2>
+          <h2>{t('Récents')}</h2>
           {#if recent.documents.length > 3}
-            <button type="button" class="link" onclick={() => (ui.homeView = 'recent')}>Tout afficher</button>
+            <button type="button" class="link" onclick={() => (ui.homeView = 'recent')}>{t('Tout afficher')}</button>
           {/if}
         </header>
         {#if recent.documents.length}
@@ -86,29 +87,29 @@
             {#each recent.documents.slice(0, 3) as document (document.path)}<RecentCard {document} />{/each}
           </div>
         {:else}
-          <p class="empty">Les documents que vous enregistrez ou ouvrez apparaîtront ici.</p>
+          <p class="empty">{t('Les documents que vous enregistrez ou ouvrez apparaîtront ici.')}</p>
         {/if}
       </section>
       {#if recent.documents.length}
         <section>
-          <header><h2>Derniers éléments ouverts</h2></header>
+          <header><h2>{t('Derniers éléments ouverts')}</h2></header>
           <RecentTable documents={recent.documents.slice(0, 5)} />
         </section>
       {/if}
     {:else if ui.homeView === 'templates'}
-      <h1>Modèles</h1>
+      <h1>{t('Modèles')}</h1>
       {#each SECTORS as [label, templates] (label)}
         <section>
-          <header><h2>{label}</h2></header>
+          <header><h2>{t(label)}</h2></header>
           {@render cards(templates)}
         </section>
       {/each}
     {:else}
-      <h1>Récents</h1>
+      <h1>{t('Récents')}</h1>
       {#if recent.documents.length}
         <RecentTable documents={recent.documents} />
       {:else}
-        <p class="empty">Les documents que vous enregistrez ou ouvrez apparaîtront ici.</p>
+        <p class="empty">{t('Les documents que vous enregistrez ou ouvrez apparaîtront ici.')}</p>
       {/if}
     {/if}
   </main>

@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../i18n/index.svelte'
   import { setAlign, setHeadingNumbered, setStyle, type BlockStyle } from '../editor/commands'
   import { setFigure } from '../editor/figure'
   import { joinPreviousFigure, leaveRow } from '../editor/figure-row'
@@ -19,7 +20,7 @@
     heading1: 'Titre 1',
     heading2: 'Titre 2',
     heading3: 'Titre 3',
-    quote: 'Citation',
+    quote: 'Citation##quote',
   }
   const aligns: Record<Align, string> = { justify: 'Justifié', left: 'À gauche', center: 'Centré' }
   const figureAligns: Record<SideAlign, string> = { left: 'À gauche', center: 'Centré', right: 'À droite' }
@@ -31,12 +32,12 @@
     (Object.keys(labels) as K[]).find((key) => labels[key] === label)!
 </script>
 
-<aside aria-label="Propriétés">
+<aside aria-label={t('Propriétés')}>
   <div class="panel">
     {#if editor.figure}
-      <h2>Image</h2>
+      <h2>{t('Image')}</h2>
       <label class="field">
-        <span class="value">Largeur <span>{Math.min(editor.figure.width, maxWidth)} %</span></span>
+        <span class="value">{t('Largeur')} <span>{t('{value} %', { value: Math.min(editor.figure.width, maxWidth) })}</span></span>
         <input
           type="range"
           min="10"
@@ -47,7 +48,7 @@
         />
       </label>
       <div class="field">
-        Alignement
+        {t('Alignement')}
         <Select
           label="Alignement"
           large
@@ -63,11 +64,11 @@
           type="checkbox"
           bind:checked={() => editor.figure?.numbered ?? false, (numbered) => editor.run(setFigure({ numbered }))}
         />
-        Numéroter cette figure
+        {t('Numéroter cette figure')}
       </label>
-      <button type="button" class="action" onclick={editor.replaceImage}>Remplacer l'image…</button>
+      <button type="button" class="action" onclick={editor.replaceImage}>{t("Remplacer l'image…")}</button>
       {#if editor.figure.columns > 1}
-        <button type="button" class="action" onclick={() => editor.run(leaveRow)}>Remettre sur sa propre ligne</button>
+        <button type="button" class="action" onclick={() => editor.run(leaveRow)}>{t('Remettre sur sa propre ligne')}</button>
       {:else}
         <button
           type="button"
@@ -75,11 +76,11 @@
           disabled={!editor.can(joinPreviousFigure)}
           onclick={() => editor.run(joinPreviousFigure)}
         >
-          Placer à côté de l'image précédente
+          {t("Placer à côté de l'image précédente")}
         </button>
       {/if}
-      <p>La largeur se mesure par rapport au texte. La légende s'écrit sous l'image, dans la page.</p>
-      <p class="more">Pour mettre des images côte à côte, faites glisser l'une sur la moitié gauche ou droite de l'autre.</p>
+      <p>{t("La largeur se mesure par rapport au texte. La légende s'écrit sous l'image, dans la page.")}</p>
+      <p class="more">{t("Pour mettre des images côte à côte, faites glisser l'une sur la moitié gauche ou droite de l'autre.")}</p>
     {:else if editor.equation}
       <EquationPanel equation={editor.equation} />
     {:else if editor.citation}
@@ -97,9 +98,9 @@
     {:else if editor.table}
       <TablePanel table={editor.table} />
     {:else}
-      <h2>{editor.heading ? 'Titre' : 'Paragraphe'}</h2>
+      <h2>{t(editor.heading ? 'Titre##heading' : 'Paragraphe')}</h2>
       <div class="field">
-        Style
+        {t('Style')}
         <Select
           label="Style"
           large
@@ -109,7 +110,7 @@
       </div>
       {#if editor.align}
         <div class="field">
-          Alignement
+          {t('Alignement')}
           <Select
             label="Alignement"
             large
@@ -124,9 +125,9 @@
             type="checkbox"
             bind:checked={() => editor.heading?.numbered ?? false, (value) => editor.run(setHeadingNumbered(value))}
           />
-          Numéroter ce titre
+          {t('Numéroter ce titre')}
         </label>
-        <p>Un titre non numéroté reste dans le plan : c'est l'usage pour un résumé ou une conclusion.</p>
+        <p>{t("Un titre non numéroté reste dans le plan : c'est l'usage pour un résumé ou une conclusion.")}</p>
       {/if}
     {/if}
   </div>
