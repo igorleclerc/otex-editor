@@ -43,7 +43,7 @@
         onclick={() => onchoose(item)}
       >
         <span class="check">{#if checked}<Icon name="check" size={14} />{/if}</span>
-        {t(item.label)}
+        {#if item.isWord}<strong>{item.label}</strong>{:else}{t(item.label)}{/if}
         {#if item.shortcut}<span class="shortcut"><Shortcut keys={item.shortcut} /></span>{/if}
       </button>
     {/if}

@@ -10,6 +10,8 @@ import { dialog } from '../state/dialog.svelte'
 import { equationEditor } from '../state/equation.svelte'
 import { crossReference } from '../state/cross-reference.svelte'
 import { linkDialog } from '../state/link.svelte'
+import { settings } from '../state/settings.svelte'
+import { spelling } from '../state/spelling.svelte'
 import { bibliography } from '../state/bibliography.svelte'
 import type { Bands } from './bands'
 import { activeCitation, countCitations, isBibliographySelected } from './citation'
@@ -28,6 +30,7 @@ import { countAll, countWords, documentTitle, getNumbers, getOutline } from './o
 import { pageAt, type Layout } from './pagination'
 import { createPlugins } from './plugins'
 import { emptyDocument } from './sample'
+import { checkAgain, mistakeAt, type Mistake } from './spelling'
 import { currentMatch, matchesOf, selectedText } from './search'
 import type { PageLayout } from './page-layout'
 import { schema, type EquationAlign, type SideAlign, type MarkName, type TableBorders } from './schema'
@@ -108,6 +111,10 @@ class Editor {
         onOpenLink: (href) => this.openLink(href),
         // Chargé à part : ce module a lui-même besoin de l'éditeur.
         onDrawLatex: async (sketches) => (await import('../state/latex-previews')).drawLatex(sketches),
+        speller: {
+          language: ({ doc }) => (settings.spelling ? doc.attrs.language : null),
+          check: spelling.check,
+        },
       }),
     }),
   )
@@ -380,6 +387,26 @@ class Editor {
     const node = at.inside < 0 ? null : doc.nodeAt(at.inside)
     const isWhole = node && !node.isText && (node.isAtom || (node.type.name === 'figure' && target instanceof HTMLImageElement))
     view.dispatch(tr.setSelection(isWhole ? NodeSelection.create(doc, at.inside) : TextSelection.near(doc.resolve(at.pos))))
+  }
+
+  /** Vérifie de nouveau l'orthographe de tout le document. */
+  checkSpelling() {
+    if (this.#view) checkAgain(this.#view)
+  }
+
+  /** Le mot mal écrit où se trouve le curseur. */
+  get mistake() {
+    const { selection } = this.#state
+    return selection.empty ? mistakeAt(this.#state, selection.from) : null
+  }
+
+  /** Remplace un mot mal écrit, en gardant sa mise en forme. */
+  correct({ from, to, text }: Mistake, word: string) {
+    this.run((state, dispatch) => {
+      if (state.doc.textBetween(from, to) !== text) return false
+      dispatch?.(state.tr.insertText(word, from, to))
+      return true
+    })
   }
 
   can(command: Command) {

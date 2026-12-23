@@ -35,6 +35,7 @@ import { references } from './references'
 import { schema } from './schema'
 import { sheetOf, sheetTop } from './sheet'
 import { search } from './search'
+import { spelling, type Speller } from './spelling'
 import { breakCellLine, enterTable, nextCell, previousCell, tables } from './table'
 import { FONTS, isFont, lineHeightOf, NOTE_SCALE, PX_PER_PT } from './typography'
 
@@ -140,6 +141,7 @@ interface Handlers {
   onOpenLink: (href: string) => void
   /** Dessine des blocs LaTeX avec les réglages du fichier. */
   onDrawLatex: (sketches: Sketch[]) => Promise<DrawingResult[] | null>
+  speller: Speller
 }
 
 export const createPlugins = ({
@@ -151,6 +153,7 @@ export const createPlugins = ({
   onEditCrossReference,
   onOpenLink,
   onDrawLatex,
+  speller,
 }: Handlers) => [
   inputRules({
     rules: [
@@ -211,6 +214,7 @@ export const createPlugins = ({
   dropCursor({ color: 'var(--accent)', width: 2, class: 'drop-line' }),
   tables(),
   lastParagraph,
+  spelling(speller),
   search(),
   documentStyle,
   pagination(onLayout),

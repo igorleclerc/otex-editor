@@ -14,16 +14,19 @@ interface Preferences {
   language: Language | 'system'
   /** Enregistre dans le fichier après chaque pause. Un document sans fichier garde seulement sa copie de secours. */
   autosave: boolean
+  /** Souligne les mots mal écrits. */
+  spelling: boolean
 }
 
 const STORE = 'otex.settings'
-const DEFAULTS: Preferences = { theme: 'light', darkPage: false, icons: 'lucide', language: 'system', autosave: false }
+const DEFAULTS: Preferences = { theme: 'light', darkPage: false, icons: 'lucide', language: 'system', autosave: false, spelling: true }
 const CHOICES: { [Key in keyof Preferences]: readonly Preferences[Key][] } = {
   theme: ['light', 'dark', 'system'],
   darkPage: [false, true],
   icons: ['lucide', 'phosphor', 'phosphor-duotone', 'tabler'],
   language: ['system', 'fr', 'en'],
   autosave: [false, true],
+  spelling: [false, true],
 }
 
 /** Une valeur inconnue, par exemple d'une version plus récente, laisse la valeur par défaut. */
@@ -53,6 +56,7 @@ class Settings {
   readonly icons = $derived(this.#preferences.icons)
   readonly language = $derived(this.#preferences.language)
   readonly autosave = $derived(this.#preferences.autosave)
+  readonly spelling = $derived(this.#preferences.spelling)
 
   constructor() {
     const system = matchMedia('(prefers-color-scheme: dark)')

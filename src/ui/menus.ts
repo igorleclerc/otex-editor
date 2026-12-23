@@ -18,6 +18,7 @@ import { editor } from '../editor/editor.svelte'
 import { insertFootnote, nextFootnote } from '../editor/footnote'
 import { removeLink } from '../editor/link'
 import type { Align, MarkName } from '../editor/schema'
+import type { Mistake } from '../editor/spelling'
 import {
   addColumnAfter,
   addColumnBefore,
@@ -39,12 +40,15 @@ import { session } from '../state/document.svelte'
 import { pdf } from '../state/pdf.svelte'
 import { searchPanel } from '../state/search.svelte'
 import { settings } from '../state/settings.svelte'
+import { spelling } from '../state/spelling.svelte'
 import { titlePageWizard } from '../state/title-page.svelte'
 import { ui } from '../state/ui.svelte'
 import { zoom } from '../state/zoom.svelte'
 
 export interface MenuItem {
   label: string
+  /** Un mot du document, à montrer tel quel. */
+  isWord?: boolean
   shortcut?: string
   action: () => void
   /** Absent si la commande est toujours possible. */
@@ -123,6 +127,12 @@ export const menus: { label: string; items: MenuEntry[]; /** Ses commandes agiss
       'separator',
       { label: 'Rechercher…', shortcut: 'Ctrl+F', action: searchPanel.find },
       { label: 'Remplacer…', shortcut: 'Ctrl+H', action: searchPanel.replace },
+      'separator',
+      {
+        label: "Vérifier l'orthographe",
+        action: () => settings.set({ spelling: !settings.spelling }),
+        checked: () => settings.spelling,
+      },
     ],
   },
   {
@@ -241,6 +251,14 @@ export const commands = menus
     items.filter((item) => item !== 'separator').map((item) => ({ ...item, menu, onPage })),
   )
   .filter(({ label }, i, all) => all.findIndex((other) => other.label === label) === i)
+
+/** Ce que le clic droit propose pour un mot mal écrit. `null` tant que les suggestions sont cherchées. */
+export function spellingItems(mistake: Mistake, suggestions: string[] | null): MenuEntry[] {
+  const words: MenuItem[] = suggestions?.length
+    ? suggestions.map((word) => ({ label: word, isWord: true, action: () => editor.correct(mistake, word) }))
+    : [{ label: suggestions ? 'Aucune suggestion' : 'Recherche de suggestions…', action: () => {}, enabled: () => false }]
+  return [...words, 'separator', { label: 'Ajouter au dictionnaire', action: () => spelling.learn(mistake.text) }, 'separator']
+}
 
 /** Le menu du clic droit : le presse-papiers, puis ce qu'on peut faire de l'élément où l'on a cliqué. */
 export function contextItems(): MenuEntry[] {

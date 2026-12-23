@@ -1,6 +1,7 @@
 <script lang="ts">
   import { t } from '../i18n/index.svelte'
   import { settings, type Theme } from '../state/settings.svelte'
+  import { spelling } from '../state/spelling.svelte'
   import IconButton from './IconButton.svelte'
   import Icon from './icons/Icon.svelte'
   import Select from './Select.svelte'
@@ -71,6 +72,29 @@
           />
         </div>
         <small>{t('Celle des nouveaux documents aussi. Chaque document garde ensuite la sienne, que vous choisissez en bas de la fenêtre.')}</small>
+      </section>
+      <section>
+        <h3>{t('Orthographe')}</h3>
+        <label class="check">
+          <input type="checkbox" checked={settings.spelling} onchange={(event) => settings.set({ spelling: event.currentTarget.checked })} />
+          <span>
+            {t('Souligner les mots mal écrits')}
+            <small>{t('Dans la langue du document. Un clic droit sur le mot propose des corrections.')}</small>
+          </span>
+        </label>
+        {#if spelling.words.length}
+          <fieldset>
+            <legend>{t('Votre dictionnaire')}</legend>
+            <ul class="words">
+              {#each spelling.words as word (word)}
+                <li>
+                  {word}
+                  <button type="button" aria-label={t('Retirer « {word} »', { word })} onclick={() => spelling.forget(word)}><Icon name="x" size={12} /></button>
+                </li>
+              {/each}
+            </ul>
+          </fieldset>
+        {/if}
       </section>
       <section>
         <h3>{t('Enregistrement')}</h3>
@@ -187,6 +211,29 @@
     flex-basis: 100%;
     gap: var(--space-4);
     padding-left: 21px;
+    color: var(--ink-muted);
+  }
+  .words {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-2);
+    max-height: 96px;
+    margin: 0;
+    padding: 0;
+    overflow-y: auto;
+    list-style: none;
+  }
+  .words li {
+    display: flex;
+    align-items: center;
+    gap: var(--space-1);
+    padding: 1px var(--space-1) 1px var(--space-3);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+  }
+  .words button {
+    display: flex;
+    padding: 3px;
     color: var(--ink-muted);
   }
   small {
