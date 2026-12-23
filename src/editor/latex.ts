@@ -464,6 +464,8 @@ class LatexWriter {
         case 'latex_block':
           blocks.push(node.textContent)
           break
+        case 'part_edge':
+          return
         case 'page_break':
           // Sans `\mbox{}`, LaTeX ignorerait un saut sur une page encore vide.
           blocks.push(pageIsEmpty ? '\\mbox{}\\newpage' : '\\newpage')

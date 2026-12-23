@@ -28,6 +28,7 @@ import { pickImages, readImage } from './image'
 import { activeLink, linkDraft, pasteUrl, placeLink } from './link'
 import { countAll, countWords, documentTitle, getNumbers, getOutline } from './outline'
 import { pageAt, type Layout } from './pagination'
+import { hasWholeParts } from './parts'
 import { createPlugins } from './plugins'
 import { emptyDocument } from './sample'
 import { checkAgain, mistakeAt, type Mistake } from './spelling'
@@ -207,8 +208,14 @@ class Editor {
           void dialog.notify('Réglage indisponible', refusal)
           return
         }
-        this.#state = view.state.apply(tr)
-        view.updateState(this.#state)
+        const next = view.state.apply(tr)
+        if (this.isTex && tr.docChanged && !hasWholeParts(next.doc)) {
+          // Effacer au bord d'un chapitre ne fait rien ; une sélection, elle, mérite une explication.
+          if (!view.state.selection.empty) void dialog.notify('Modification impossible', "Cette sélection va d'un fichier à un autre. Modifiez le texte de chaque fichier séparément.")
+          return
+        }
+        this.#state = next
+        view.updateState(next)
       },
     })
     findClicksInNotes(view)

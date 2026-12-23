@@ -36,6 +36,8 @@ export interface PaintContext {
   /** Les images, d'après le nom que leur donne le fichier. */
   pictures: ReadonlyMap<string, Picture>
   isFrench: boolean
+  /** `\maketitle` prend toute une page. */
+  hasTitlePage?: boolean
   /** Taille du texte, en points. */
   fontSize: number
   textWidth: number
@@ -899,7 +901,9 @@ class Painter {
       ['author', 'large'],
       ['date', 'large'],
     ]
-    this.#space(flow, scope, '1.5em')
+    const isPage = this.#context.hasTitlePage
+    if (isPage) this.isFullPage = true
+    this.#space(flow, scope, isPage ? 'fill' : '1.5em')
     for (const [name, size] of lines) {
       const text = this.#title.get(name) ?? (name === 'date' ? '\\today' : '')
       if (!text.trim()) continue
@@ -907,6 +911,7 @@ class Painter {
       this.run(text, own, flow)
       this.#space(flow, own, '1em')
     }
+    if (isPage) this.#space(flow, scope, 'fill')
   }
 
   #picture(settings: string, name: string, flow: Flow) {

@@ -3,6 +3,7 @@ import type { Node } from 'prosemirror-model'
 import { editor } from '../editor/editor.svelte'
 import { toLatex } from '../editor/latex'
 import { bibliographyFiles, forTectonic } from '../editor/tectonic'
+import { flattenParts } from '../editor/parts'
 import { writeTex } from '../editor/to-tex'
 import { formatReferences } from '../editor/references'
 import { dialog } from './dialog.svelte'
@@ -94,7 +95,7 @@ class PdfState {
       const isForeign = !!tex && !tex.native
       const { source, images } = isForeign ? writeTex(doc, tex) : toLatex(doc, await formatReferences(doc), tex?.native?.extra)
       const { missing } = await invoke<{ missing: string[] }>('compile_pdf', {
-        latex: isForeign ? forTectonic(source) : source,
+        latex: isForeign ? forTectonic(flattenParts(source, tex.parts)) : source,
         bibliographies: isForeign ? bibliographyFiles(source) : [],
         images: images.map((image) => ('path' in image ? { name: image.path, data: image.data } : image)),
         // Le dossier du document ne sert qu'aux commandes écrites à la main.

@@ -47,10 +47,14 @@ function spacersFor(doc: Node, breaks: Break[]) {
   )
 }
 
+const isPartStart = (node: Node | null) => node?.type.name === 'part_edge' && node.attrs.isStart
+
 /** Remonte au bloc le plus haut qui commence à cette position, pour garder une puce avec son texte. */
 function outermostStart(doc: Node, pos: number) {
   let $pos = doc.resolve(pos)
   while ($pos.depth > 0 && $pos.parentOffset === 0) $pos = doc.resolve($pos.before())
+  // Le nom d'un fichier accompagne son premier paragraphe.
+  while (isPartStart($pos.nodeBefore)) $pos = doc.resolve($pos.pos - $pos.nodeBefore!.nodeSize)
   return $pos.pos
 }
 
@@ -250,6 +254,13 @@ function findBreaks(view: EditorView): Break[] {
   }
 
   doc.descendants((node, pos) => {
+    if (node.type.name === 'part_edge') {
+      if (node.attrs.isInclude && (view.nodeDOM(pos) as HTMLElement).getBoundingClientRect().top > pageTop + EPSILON) {
+        forced = true
+        titles = null
+      }
+      return false
+    }
     if (node.type.name === 'page_break') {
       forced = true
       titles = null
@@ -257,6 +268,8 @@ function findBreaks(view: EditorView): Break[] {
     }
     const parts = node.type.name === 'latex_block' ? longParts(view.nodeDOM(pos) as HTMLElement, textHeight) : null
     if (node.type.name === 'bibliography' || node.type.name === 'contents' || parts) {
+      // Dans un rapport ou un livre, leur titre est celui d'un chapitre.
+      if (!parts && node.attrs.title && layout?.headings[0].number && doc.attrs.hasChapters) forced ||= (view.nodeDOM(pos) as HTMLElement).getBoundingClientRect().top > pageTop + EPSILON
       const children = parts ?? (view.nodeDOM(pos) as HTMLElement).children
       let entry = 0
       for (const child of children) {
@@ -393,7 +406,8 @@ function sizeSpacers(view: EditorView) {
   const sheet = sheetOf(view.state.doc.attrs)
   const measures = [...view.dom.querySelectorAll<HTMLElement>('.page-spacer')].map((spacer) => {
     const { bottom, height } = spacer.getBoundingClientRect()
-    const next = spacer.dataset.inline === 'true' ? null : spacer.nextElementSibling
+    let next = spacer.dataset.inline === 'true' ? null : spacer.nextElementSibling
+    while (next?.classList.contains('part-edge')) next = next.nextElementSibling
     return { spacer, height, top: next ? next.getBoundingClientRect().top : bottom }
   })
   let shift = 0

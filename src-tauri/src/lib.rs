@@ -64,6 +64,7 @@ pub fn run() {
             documents::choose_document_path,
             documents::save_document,
             tex_files::read_tex_files,
+            tex_files::read_tex_parts,
             tex_files::read_tex_image,
             recent::list_recent,
             recent::note_recent,

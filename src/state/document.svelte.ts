@@ -7,6 +7,7 @@ import { editor } from '../editor/editor.svelte'
 import { newTexFile, writeTex, type TexFile } from '../editor/to-tex'
 import { createDocument, type TemplateId } from '../editor/templates'
 import type { DrawingResult } from '../editor/latex-preview'
+import { splitParts } from '../editor/parts'
 import { dialog } from './dialog.svelte'
 import { knownDrawings } from './known-drawings'
 import { measureLayout, withKnownLayout } from './page-layout'
@@ -46,6 +47,8 @@ class DocumentSession {
   isActive = $state(false)
   readonly name = $derived(this.path?.split(/[\\/]/).at(-1) ?? t('Sans titre'))
   readonly title = $derived(ui.homeOpen ? 'OTex Editor' : `${this.name}${editor.modified ? ` ${t('(modifié)')}` : ''} — OTex Editor`)
+  /** Ce que contient chaque chapitre gardé dans son propre fichier, au dernier enregistrement. */
+  #parts = new Map<string, string>()
   /** Une seule opération à la fois : une fenêtre de choix est peut-être déjà ouverte. */
   #busy = false
 
@@ -73,11 +76,15 @@ class DocumentSession {
         path ?? (await invoke<string | null>('choose_document_path', { suggestedName: this.path ? this.name : suggestName(editor.title) }))
       if (target === null) return false
       const bibliography = bibliographyName(target)
-      const { source, images, needsFolder } = writeTex(doc, tex, bibliography)
+      const written = writeTex(doc, tex, bibliography)
+      const { images, needsFolder } = written
+      const { source, files } = splitParts(written.source, tex.parts)
+      const parts = files.filter(({ path, contents }) => this.#parts.get(path) !== contents)
       const isTrustedHere = await isTrusted(this.path, tex, doc, false)
       await invoke('save_document', {
         path: target,
         contents: source,
+        parts,
         images,
         bibliography: tex.native && doc.attrs.sources.length ? { name: bibliography, sources: doc.attrs.sources } : null,
         folderOf: needsFolder ? this.path : null,
@@ -86,6 +93,7 @@ class DocumentSession {
       if (isTrustedHere && target !== this.path) trust(target)
       this.path = target
       this.#hasFailed = false
+      for (const { path, contents } of parts) this.#parts.set(path, contents)
       // Le texte a pu changer pendant l'écriture : seul ce qui a été écrit est enregistré.
       editor.markSaved(doc)
       if (!editor.modified) void recovery.clear()
@@ -119,6 +127,7 @@ class DocumentSession {
     editor.load(doc, !tex.native, tex.latex, drawings)
     this.tex = tex
     this.path = path
+    this.#parts = new Map(tex.parts.map(({ path, contents }) => [path, contents]))
     recovery.start()
     clearTimeout(this.#autosave)
     this.#hasFailed = false

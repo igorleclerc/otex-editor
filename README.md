@@ -14,7 +14,7 @@ OTex works directly in `.tex` files. It creates them, and it opens the ones writ
 - **Make it yours.** Interface in English and French, light or dark theme, four icon sets. Each document has its own language.
 - **Check spelling.** English and French, offline, with your own dictionary.
 - **Export to PDF offline.** The LaTeX engine ships with the application: there is no distribution to install.
-- **Open any `.tex`.** Title pages, tables, boxes and TikZ figures appear in the page. The passages you do not touch are written back exactly as they were.
+- **Open any `.tex`.** Title pages, tables, boxes and TikZ figures appear in the page. The passages you do not touch are written back exactly as they were. Chapters kept in their own files with `\input` or `\include` are shown and edited in place, and saved in their own file.
 
 Planned for later: glossary, two-column layout, focus mode, endnotes, code blocks, a LaTeX code view.
 

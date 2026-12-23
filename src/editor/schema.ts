@@ -199,7 +199,7 @@ function parseSide(dom: HTMLElement): SideAlign {
 /** Ce qu'un document peut contenir. Le LaTeX sera produit à partir de cet arbre. */
 const nodes = {
   doc: {
-    content: 'block+',
+    content: '(block | part_edge)+',
     attrs: {
       font: { default: DEFAULT_FONT, validate: checkFont },
       fontSize: { default: 12, validate: 'number' },
@@ -268,6 +268,23 @@ const nodes = {
     parseDOM: [{ tag: 'div[data-page-break]' }],
     toDOM: (): DOMOutputSpec => ['div', { 'data-page-break': '', class: 'page-break' }, t('Saut de page')],
   },
+  /** Le début ou la fin d'un chapitre gardé dans son propre fichier. Il ne prend pas de place dans la page. */
+  part_edge: {
+    atom: true,
+    selectable: false,
+    attrs: {
+      number: { validate: 'number' },
+      path: { validate: 'string' },
+      isStart: { validate: 'boolean' },
+      /** `\include` commence toujours une page. */
+      isInclude: { default: false, validate: 'boolean' },
+    },
+    toDOM: ({ attrs }): DOMOutputSpec => [
+      'div',
+      { class: 'part-edge', contenteditable: 'false', ...(attrs.isStart && { title: t('Ce chapitre est enregistré dans « {name} »', { name: attrs.path }) }) },
+      ...(attrs.isStart ? [['span', {}, attrs.path.split('/').at(-1)]] : []),
+    ],
+  },
   /** Une équation sur sa propre ligne, écrite en LaTeX par l'éditeur d'équation. */
   equation: {
     group: 'block',
@@ -308,6 +325,8 @@ const nodes = {
   /** Du LaTeX que l'éditeur ne sait pas montrer autrement. Il se modifie comme du code, dans la page. */
   latex_block: {
     content: 'text*',
+    /** `\maketitle` prend toute une page dans un rapport ou un livre. */
+    attrs: { isTitlePage: { default: false, validate: 'boolean' } },
     marks: '',
     group: 'block',
     code: true,
