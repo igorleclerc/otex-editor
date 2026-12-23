@@ -1,6 +1,7 @@
 import { EditorState, TextSelection, type Transaction } from 'prosemirror-state'
 import type { DecorationSet, EditorView } from 'prosemirror-view'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
+import type { Language } from '../i18n/translate'
 import { schema } from './schema'
 import { mistakeAt, spelling, wordsOf } from './spelling'
 
@@ -22,9 +23,9 @@ test('garde les mots et laisse les adresses, les nombres, les sigles et le LaTeX
   ])
 })
 
-function mount(text: string, wrong: string[]) {
-  const check = vi.fn(async (words: string[]) => words.filter((word) => wrong.includes(word)))
-  const plugin = spelling({ language: () => 'fr', check })
+function mount(text: string, wrong: Record<Language, string[]>, language: Language = 'fr') {
+  const check = vi.fn(async (words: string[], language: Language) => words.filter((word) => wrong[language].includes(word)))
+  const plugin = spelling({ language: () => language, check })
   // Les essais n'ont pas de page : seul le strict nécessaire de la vue est imité.
   const view = {
     composing: false,
@@ -44,10 +45,10 @@ function mount(text: string, wrong: string[]) {
 }
 
 test('souligne les mots mal écrits, sauf celui qu’on est en train d’écrire', async () => {
-  const { view, check, underlined } = mount('Un mott juste', ['mott', 'fautt'])
+  const { view, check, underlined } = mount('Un mott juste', { fr: ['mott', 'fautt'], en: [] })
   await vi.runAllTimersAsync()
   expect(underlined()).toEqual(['mott'])
-  expect(mistakeAt(view.state, 6)).toEqual({ from: 4, to: 8, text: 'mott' })
+  expect(mistakeAt(view.state, 6)).toEqual({ from: 4, to: 8, text: 'mott', language: 'fr' })
 
   view.dispatch(view.state.tr.setSelection(TextSelection.atEnd(view.state.doc)))
   view.dispatch(view.state.tr.insertText(' fautt'))
@@ -59,9 +60,16 @@ test('souligne les mots mal écrits, sauf celui qu’on est en train d’écrire
   expect(underlined()).toEqual(['mott', 'fautt'])
 })
 
+test('corrige en français un texte français qui ne le dit pas', async () => {
+  const { view, underlined } = mount('Un mott écrit en français ici', { en: ['Un', 'mott', 'écrit', 'français', 'ici'], fr: ['mott'] }, 'en')
+  await vi.runAllTimersAsync()
+  expect(underlined()).toEqual(['mott'])
+  expect(mistakeAt(view.state, 6)?.language).toBe('fr')
+})
+
 test('ne souligne rien dans un document écrit dans une autre langue', async () => {
   const words = Array.from({ length: 50 }, (_, i) => `mot${String.fromCharCode(97 + (i % 26), 97 + Math.floor(i / 26))}`)
-  const { underlined } = mount(words.join(' '), words.slice(0, 30))
+  const { underlined } = mount(words.join(' '), { fr: words.slice(0, 30), en: words })
   await vi.runAllTimersAsync()
   expect(underlined()).toEqual([])
 })

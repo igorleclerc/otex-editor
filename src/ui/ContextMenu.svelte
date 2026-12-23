@@ -23,7 +23,7 @@
     const click = ++clicks
     const { mistake } = editor
     if (!mistake) return show(event, contextItems())
-    const suggestions = spelling.suggest(mistake.text, editor.language).catch(() => [])
+    const suggestions = spelling.suggest(mistake.text, mistake.language).catch(() => [])
     const waited = await Promise.race([suggestions, new Promise<null>((resolve) => setTimeout(resolve, PATIENCE, null))])
     if (click !== clicks) return
     await show(event, [...spellingItems(mistake, waited), ...contextItems()])
