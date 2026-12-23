@@ -1,5 +1,6 @@
 import type { Node } from 'prosemirror-model'
 import { getOutline } from './outline'
+import type { PageLayout } from './page-layout'
 import type { Sheet } from './sheet'
 
 /** Ce qu'une place de l'en-tête ou du pied de page peut montrer. */
@@ -39,10 +40,10 @@ export const DEFAULT_BANDS: Bands = { header: EMPTY_BAND, footer: PAGE_NUMBER_BA
 export const BAND_SCALE = 0.9
 
 /** Distance de la ligne d'écriture au texte de la page, en pixels. Une petite marge les rapproche. */
-export const bandPlaces = ({ margin }: Sheet) => ({
-  header: Math.min(26, margin * 0.5),
-  footer: Math.min(37.5, margin * 0.6),
-})
+export const bandPlaces = ({ margin, top, bottom }: Sheet, layout: PageLayout | null = null) =>
+  layout
+    ? { header: top - layout.bands.header, footer: bottom - layout.bands.footer }
+    : { header: Math.min(26, margin * 0.5), footer: Math.min(37.5, margin * 0.6) }
 /** Distance du filet sous la ligne d'écriture de l'en-tête. */
 export const RULE_DROP = 8
 
@@ -105,8 +106,9 @@ export interface BandValues {
   title: string
   /** Le dernier chapitre commencé sur cette page ou avant elle. */
   chapter: string
-  page: number
-  pages: number
+  /** Tels qu'ils s'écrivent. */
+  page: number | string
+  pages: number | string
 }
 
 /** Le texte d'une place, à l'écran. */

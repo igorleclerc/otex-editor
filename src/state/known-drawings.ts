@@ -5,7 +5,7 @@ import { fingerprint } from '../editor/native'
 import { listTargets } from '../editor/targets'
 import { forTectonic } from '../editor/tectonic'
 import type { TexFile } from '../editor/to-tex'
-import { keepDrawings, recallDrawings } from './drawing-store'
+import { keep, recall } from './drawing-store'
 
 /** Les réglages du fichier, prêts pour LaTeX. */
 export const preambleOf = (doc: Node, tex: TexFile): string =>
@@ -36,7 +36,7 @@ function namer(doc: Node, tex: TexFile) {
 export async function knownDrawings(doc: Node, tex: TexFile): Promise<Map<string, DrawingResult>> {
   const nameOf = namer(doc, tex)
   const names = new Map(findSketches(doc, tex.latex).flatMap((sketch) => (nameOf(sketch) ? [[keyOf(sketch), nameOf(sketch)!] as const] : [])))
-  const kept = await recallDrawings([...names.values()])
+  const kept = await recall<Drawing>([...names.values()])
   return new Map([...names].flatMap(([key, name]) => (kept.has(name) ? [[key, kept.get(name)!] as const] : [])))
 }
 
@@ -49,5 +49,5 @@ export function rememberDrawings(doc: Node, tex: TexFile, sketches: Sketch[], re
     const result = results[index]
     if (name && result && result !== 'failed') drawings.set(name, result)
   })
-  if (drawings.size) void keepDrawings(drawings)
+  if (drawings.size) void keep(drawings)
 }

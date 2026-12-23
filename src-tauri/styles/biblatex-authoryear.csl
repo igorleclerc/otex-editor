@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<style xmlns="http://purl.org/net/xbiblio/csl" class="in-text" version="1.0" demote-non-dropping-particle="never" default-locale="fr-FR">
+  <info>
+    <title>BibLaTeX authoryear (français)</title>
+    <id>otex-biblatex-authoryear</id>
+    <category citation-format="author-date"/>
+    <summary>Ce qu'écrit le style « authoryear » de BibLaTeX avec babel en français.</summary>
+    <updated>2026-12-23T00:00:00+00:00</updated>
+  </info>
+  <locale>
+    <style-options limit-day-ordinals-to-day-1="true"/>
+    <terms>
+      <term name="no date">s. d.</term>
+      <term name="et-al">et al.</term>
+      <term name="and">et</term>
+      <term name="page" form="short">p.</term>
+      <term name="editor" form="verb-short">sous la dir. de</term>
+    </terms>
+  </locale>
+  <macro name="names">
+    <names variable="author">
+      <name and="text" name-as-sort-order="first" sort-separator=", " delimiter=", " delimiter-precedes-last="never" initialize="false">
+        <name-part name="family" font-variant="small-caps"/>
+      </name>
+      <substitute>
+        <names variable="editor"/>
+      </substitute>
+    </names>
+  </macro>
+  <macro name="short-names">
+    <names variable="author">
+      <name form="short" and="text" delimiter=", " delimiter-precedes-last="never">
+        <name-part name="family" font-variant="small-caps"/>
+      </name>
+      <substitute>
+        <names variable="editor"/>
+        <text variable="title" font-style="italic"/>
+      </substitute>
+    </names>
+  </macro>
+  <macro name="year">
+    <choose>
+      <if variable="issued">
+        <date variable="issued"><date-part name="year"/></date>
+      </if>
+      <else><text term="no date"/></else>
+    </choose>
+  </macro>
+  <macro name="date">
+    <choose>
+      <if variable="issued">
+        <date variable="issued" delimiter=" ">
+          <date-part name="day" form="ordinal"/>
+          <date-part name="month" form="short"/>
+          <date-part name="year"/>
+        </date>
+      </if>
+      <else><text term="no date"/></else>
+    </choose>
+  </macro>
+  <macro name="title">
+    <choose>
+      <if type="article-journal article-magazine article-newspaper chapter paper-conference thesis" match="any">
+        <text variable="title" prefix="«&#160;" suffix="&#160;»"/>
+      </if>
+      <else>
+        <text variable="title" font-style="italic"/>
+      </else>
+    </choose>
+  </macro>
+  <macro name="container">
+    <group delimiter=" ">
+      <text value="In&#160;:"/>
+      <group delimiter=". ">
+        <group delimiter=" ">
+          <text variable="container-title" font-style="italic"/>
+          <group delimiter=".">
+            <text variable="volume"/>
+            <text variable="issue"/>
+          </group>
+        </group>
+        <names variable="editor">
+          <label form="verb-short" text-case="capitalize-first" suffix=" "/>
+          <name and="text" delimiter=", " delimiter-precedes-last="never" initialize="false">
+            <name-part name="family" font-variant="small-caps"/>
+          </name>
+        </names>
+      </group>
+    </group>
+  </macro>
+  <macro name="publisher">
+    <group delimiter="&#160;: ">
+      <text variable="publisher-place"/>
+      <text variable="publisher"/>
+    </group>
+  </macro>
+  <citation et-al-min="4" et-al-use-first="1" disambiguate-add-year-suffix="true">
+    <layout prefix="(" suffix=")" delimiter="&#160;; ">
+      <group delimiter=", ">
+        <group delimiter=" ">
+          <text macro="short-names"/>
+          <text macro="year"/>
+        </group>
+        <group delimiter="&#160;">
+          <label variable="locator" form="short"/>
+          <text variable="locator"/>
+        </group>
+      </group>
+    </layout>
+  </citation>
+  <bibliography et-al-min="4" et-al-use-first="1" hanging-indent="true" subsequent-author-substitute="–">
+    <sort>
+      <key macro="names"/>
+      <key macro="year"/>
+      <key variable="title"/>
+    </sort>
+    <layout suffix=".">
+      <group delimiter=" ">
+        <text macro="names"/>
+        <text macro="date" prefix="(" suffix=")."/>
+        <group delimiter=". ">
+          <text macro="title"/>
+          <choose>
+            <if type="article-journal article-magazine article-newspaper chapter paper-conference" match="any">
+              <group delimiter=", ">
+                <group delimiter=". ">
+                  <text macro="container"/>
+                  <text macro="publisher"/>
+                </group>
+                <group delimiter="&#160;">
+                  <label variable="page" form="short" plural="never"/>
+                  <text variable="page"/>
+                </group>
+              </group>
+            </if>
+            <else-if type="thesis report" match="any">
+              <text variable="genre"/>
+              <text macro="publisher"/>
+            </else-if>
+            <else-if type="book">
+              <group delimiter=" "><number variable="edition" form="ordinal"/><text value="éd"/></group>
+              <text macro="publisher"/>
+            </else-if>
+            <else-if type="webpage post post-weblog" match="none">
+              <text macro="publisher"/>
+            </else-if>
+          </choose>
+          <text variable="DOI" prefix="DOI&#160;: "/>
+          <choose>
+            <if variable="DOI" match="none">
+              <group delimiter=" ">
+                <text variable="URL" prefix="URL&#160;: "/>
+                <group prefix="(" suffix=")">
+                  <text value="visité le "/>
+                  <date variable="accessed" delimiter="/">
+                    <date-part name="day" form="numeric-leading-zeros"/>
+                    <date-part name="month" form="numeric-leading-zeros"/>
+                    <date-part name="year"/>
+                  </date>
+                </group>
+              </group>
+            </if>
+          </choose>
+        </group>
+      </group>
+    </layout>
+  </bibliography>
+</style>

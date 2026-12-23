@@ -22,6 +22,7 @@ const context = (preamble = PREAMBLE): PaintContext => {
     fontSize: 11,
     textWidth: 568,
     textHeight: 900,
+    captionNames: { figure: 'Figure', table: 'Tableau' },
     nextNumber: (kind) => String(++counts[kind]),
     reference: (label) => (label === 'fig:a' ? '3' : null),
     citation: (items) => (items[0].key === 'connu' ? [{ text: '(Nom, 2026)' }] : null),
@@ -160,5 +161,18 @@ Faux positif\footnotemark & Aucune action. & Bruit. \\
     for (const latex of ['\\noindent', '\\setcounter{page}{1}', '\\bibliographystyle{plain}', '\\newcommand{\\x}{y}', '\\thispagestyle{empty}']) {
       expect(read(latex)).toMatchObject({ children: [], isExact: true })
     }
+  })
+})
+
+suite('la largeur des tableaux', () => {
+  it('partage la place entre les colonnes X, sans l’espace que « @{} » retire au bord', () => {
+    const { children } = paint('\\begin{tabularx}{\\textwidth}{@{}p{3cm}XX@{}}\\toprule a & b & c \\\\ \\bottomrule\\end{tabularx}', context(), false)!
+    const cells = all(children, 'td')
+    expect(cells[0].style).toMatchObject({ 'padding-left': '0' })
+    expect(cells[2].style).toMatchObject({ 'padding-right': '0' })
+    const widths = cells.slice(0, 3).map(({ style }) => Number.parseFloat(style!.width))
+    expect(widths[1]).toBe(widths[2])
+    // Trois colonnes et quatre espaces entre elles remplissent la ligne.
+    expect(widths[0] + widths[1] + widths[2] + 4 * 7.5).toBeCloseTo(568, 0)
   })
 })

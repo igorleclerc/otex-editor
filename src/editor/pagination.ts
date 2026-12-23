@@ -5,6 +5,8 @@ import { describe, targetsById, withWord } from './targets'
 import { isFullPage, partsOf, previewsChanged } from './latex-preview'
 import { listEntries } from './outline'
 import { createSpacer } from './page-spacer'
+import { layoutOf, type PageLayout } from './page-layout'
+import { pageNames } from './page-names'
 import { referencesKey } from './references'
 import { sheetOf, sheetTop } from './sheet'
 import { isLongTable } from './table-layout'
@@ -84,6 +86,29 @@ function firstOverflow(view: EditorView, node: Node, pos: number, limitAt: (pos:
   return first((at) => lineAt(view, at).bottom > bottom - EPSILON)
 }
 
+/** Début de la ligne qui contient cette position. */
+function lineStart(view: EditorView, pos: number, start: number) {
+  const { bottom } = lineAt(view, pos)
+  let low = start
+  let high = pos
+  while (low < high) {
+    const middle = (low + high) >> 1
+    if (lineAt(view, middle).bottom > bottom - EPSILON) high = middle
+    else low = middle + 1
+  }
+  return low
+}
+
+/** Ce que coûte à LaTeX une page trop courte de `missing`, si ses espaces peuvent s'étirer de `stretch`. */
+function costOf(missing: number, stretch: number, penalty: number) {
+  if (penalty >= 10000) return Infinity
+  const badness = missing <= 0 ? 0 : Math.min(10000, 100 * (missing / Math.max(stretch, 0.01)) ** 3)
+  return badness >= 10000 ? 100000 : badness + penalty
+}
+
+/** L'attrait d'une coupure juste avant un titre. */
+const TITLE_BONUS = 300
+
 interface Note {
   pos: number
   body: HTMLElement
@@ -107,22 +132,25 @@ function findNotes(view: EditorView): Note[] {
   return notes
 }
 
-const heightOf = (notes: Note[]) =>
-  notes.length ? NOTES_GAP + notes.reduce((sum, note) => sum + note.height + NOTE_SPACING, 0) : 0
+const gapOf = (layout: PageLayout | null) => layout?.note.gap ?? NOTES_GAP
+
+const heightOf = (notes: Note[], layout: PageLayout | null) =>
+  notes.length ? notes.reduce((sum, note) => sum + note.height + (layout ? 0 : NOTE_SPACING), gapOf(layout)) : 0
 
 /** Empile les notes en bas de la feuille où se trouve leur appel. */
 function placeNotes(view: EditorView) {
   const starts = key.getState(view.state)!.find().map((spacer) => spacer.from)
   const before = pagesBefore(view.state.doc)
   const sheet = sheetOf(view.state.doc.attrs)
+  const layout = layoutOf(view.state.doc.attrs)
   const pages: Note[][] = []
   for (const note of findNotes(view)) (pages[starts.filter((start) => start <= note.pos).length + before] ??= []).push(note)
   pages.forEach((notes, page) => {
-    let top = sheetTop(sheet, page) + sheet.height - sheet.margin - heightOf(notes) + NOTES_GAP
+    let top = sheetTop(sheet, page) + sheet.top + sheet.room - heightOf(notes, layout) + gapOf(layout)
     notes.forEach(({ body, height }, i) => {
       body.style.top = `${top}px`
       body.classList.toggle('first', i === 0)
-      top += height + NOTE_SPACING
+      top += height + (layout ? 0 : NOTE_SPACING)
     })
   })
 }
@@ -134,7 +162,7 @@ export const pagesBefore = (doc: Node) => (doc.attrs.titlePage ? 1 : 0)
 function textTop(view: EditorView) {
   const { doc } = view.state
   const sheet = sheetOf(doc.attrs)
-  return view.dom.getBoundingClientRect().top + sheet.margin + sheetTop(sheet, pagesBefore(doc))
+  return view.dom.getBoundingClientRect().top + sheet.top + sheetTop(sheet, pagesBefore(doc))
 }
 
 /** La page où commence l'élément placé à `pos`. */
@@ -149,6 +177,8 @@ export function pageAt(state: EditorState, pos: number): number {
 function writePageNumbers(view: EditorView): boolean {
   const { doc } = view.state
   let changed = false
+  const names = pageNames(doc, (pos) => pageAt(view.state, pos), key.getState(view.state)!.find().length + 1 + pagesBefore(doc))
+  const nameAt = (pos: number) => names[pageAt(view.state, pos) - 1].label
   if (view.dom.querySelector('.page-reference')) {
     const targets = targetsById(doc)
     doc.descendants((node, pos) => {
@@ -157,7 +187,7 @@ function writePageNumbers(view: EditorView): boolean {
       const shown = describe(target, node.attrs.form)
       const dom = view.nodeDOM(pos)
       if (shown?.shows !== 'page' || !dom) return
-      const text = withWord(shown.word, String(pageAt(view.state, target!.pos)))
+      const text = withWord(shown.word, nameAt(target!.pos))
       if (dom.textContent === text) return
       dom.textContent = text
       changed = true
@@ -168,7 +198,7 @@ function writePageNumbers(view: EditorView): boolean {
     const targets = targetsById(doc)
     for (const dom of inLatex) {
       const target = targets.get(dom.dataset.pageOf!)
-      const text = target ? String(pageAt(view.state, target.pos)) : '?'
+      const text = target ? nameAt(target.pos) : '?'
       changed ||= dom.textContent !== text
       dom.textContent = text
     }
@@ -177,7 +207,7 @@ function writePageNumbers(view: EditorView): boolean {
     if (node.type.name !== 'contents') return
     const cells = (view.nodeDOM(pos) as HTMLElement).querySelectorAll('.page')
     listEntries(doc, node.attrs.kind, node.attrs.depth).forEach((entry, i) => {
-      cells[i].textContent = String(pageAt(view.state, entry.pos))
+      cells[i].textContent = nameAt(entry.pos)
     })
   })
   return changed
@@ -193,15 +223,21 @@ function longParts(dom: HTMLElement, textHeight: number): HTMLElement[] | null {
 /** Calcule où couper le document. À appeler quand les espaces entre pages sont masqués. */
 function findBreaks(view: EditorView): Break[] {
   const { doc } = view.state
-  const { textHeight } = sheetOf(doc.attrs)
+  const { textHeight, room } = sheetOf(doc.attrs)
+  const layout = layoutOf(doc.attrs)
   const breaks: Break[] = []
   let pageTop = textTop(view)
   let pageStart = 0
   const notes = findNotes(view)
   /** Bas de la zone de texte, si la page va de son début jusqu'à cette position. */
-  const limitAt = (pos: number) =>
-    pageTop + textHeight - heightOf(notes.filter((note) => note.pos >= pageStart && note.pos < pos))
+  const limitAt = (pos: number) => {
+    const called = notes.filter((note) => note.pos >= pageStart && note.pos < pos)
+    return pageTop + room - heightOf(called, layout) + shrink + (called.length && layout ? layout.note.shrink : 0)
+  }
   let forced = false
+  /** De combien les espaces de la page peuvent s'étirer, et se resserrer. */
+  let stretch = 0
+  let shrink = 0
   /** Premier titre d'une suite de titres : il doit rester avec le texte qui suit. */
   let titles: { pos: number; top: number } | null = null
 
@@ -209,6 +245,8 @@ function findBreaks(view: EditorView): Break[] {
     pageStart = inline ? pos : outermostStart(doc, pos)
     breaks.push({ pos: pageStart, inline })
     pageTop = top
+    stretch = 0
+    shrink = 0
   }
 
   doc.descendants((node, pos) => {
@@ -251,6 +289,13 @@ function findBreaks(view: EditorView): Break[] {
       startPage(pos, top)
       forced = false
     }
+    // Un chapitre commence toujours une page.
+    if (layout?.headings[0].number && isTitle && node.attrs.level === 1 && doc.attrs.hasChapters && top > pageTop + EPSILON) startPage(pos, top)
+    if (layout) {
+      stretch += layout.parStretch + (isTitle ? layout.text.size * 0.45 : 0)
+      shrink += isTitle ? layout.text.size * 0.09 : 0
+      if (['figure', 'figure_row', 'table_figure'].includes(node.type.name) || dom.querySelector('.float')) shrink += 2 * layout.float.shrink
+    }
     const end = pos + node.nodeSize
     while (bottom > limitAt(end) + EPSILON) {
       if (isWhole) {
@@ -274,7 +319,33 @@ function findBreaks(view: EditorView): Break[] {
       // Une note plus haute que la place restante ne tiendra pas mieux sur la page suivante.
       if (wordStart <= pageStart) break
 
-      if (!isTitle && !isFirstLine) {
+      if (!isTitle && !isFirstLine && layout) {
+        // LaTeX évite de laisser une ligne seule, s'il peut étirer un peu la page.
+        const { line } = layout.text
+        const limit = limitAt(wordStart)
+        const first = lineAt(view, pos + 1).top
+        const kept = Math.round((lineAt(view, overflow).top - first) / line)
+        const total = Math.round((bottom - top) / line)
+        const penaltyOf = (lines: number) => (lines === 1 ? (titles ? 10000 : layout.club) : 0) + (total - lines === 1 ? layout.widow : 0)
+        const missing = limit - (first + kept * line)
+        const before = titles && titles.top > pageTop + EPSILON ? titles : { pos, top }
+        const choices = [
+          { cost: costOf(missing, stretch, penaltyOf(kept)), go: () => startPage(wordStart, lineAt(view, overflow).top, true) },
+          ...(kept > 1 && first + (kept - 1) * line > pageTop + EPSILON
+            ? [{
+                cost: costOf(missing + line, stretch, penaltyOf(kept - 1)),
+                go: () => {
+                  const at = lineStart(view, wordStart - 1, pos + 1)
+                  startPage(at, lineAt(view, at).top, true)
+                },
+              }]
+            : []),
+          ...(before.top > pageTop + EPSILON
+            ? [{ cost: costOf(limit - before.top + layout.parSkip, stretch, titles ? -TITLE_BONUS : 0), go: () => startPage(before.pos, before.top) }]
+            : []),
+        ]
+        choices.reduce((best, choice) => (choice.cost < best.cost ? choice : best)).go()
+      } else if (!isTitle && !isFirstLine) {
         startPage(wordStart, lineAt(view, overflow).top, true)
       } else if (titles && titles.top > pageTop + EPSILON) {
         startPage(titles.pos, titles.top)

@@ -219,6 +219,13 @@ const nodes = {
       sheet: { default: DEFAULT_SHEET, validate: checkSheet },
       /** L'en-tête et le pied de page, sauf sur la page de garde. */
       bands: { default: DEFAULT_BANDS, validate: checkBands },
+      /** La mise en page d'un fichier `.tex` écrit ailleurs, d'après ses propres réglages. Elle ne s'enregistre pas. */
+      layout: {
+        default: null,
+        validate: (value: unknown) => {
+          if (value !== null && typeof value !== 'object') throw new RangeError('Mise en page incorrecte')
+        },
+      },
       /** La page de garde, avant le texte. Elle se modifie dans son assistant. */
       titlePage: { default: null, validate: checkTitlePage },
     },

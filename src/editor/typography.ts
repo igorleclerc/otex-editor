@@ -1,3 +1,6 @@
+/** Pixels par millimètre à 100 % : une feuille A4 fait 744 pixels de large. */
+export const PX_PER_MM = 3.543
+
 /** Pixels par point typographique à 100 %, à l'échelle de la page A4 affichée. */
 export const PX_PER_PT = 1.25
 

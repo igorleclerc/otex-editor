@@ -6,7 +6,11 @@ export const CITATION_STYLES = {
   'iso690-author-date': 'ISO 690 (auteur-date)',
   'iso690-numeric': 'ISO 690 (numérique)',
   'chicago-author-date': 'Chicago (auteur-date)',
+  biblatex: 'BibLaTeX (auteur-année)',
+  'biblatex-initials': 'BibLaTeX (auteur-année, initiales)',
 }
+/** Les styles proposés. Les autres ne viennent que des réglages d'un fichier `.tex`. */
+export const OFFERED_STYLES = ['apa', 'ieee', 'iso690-author-date', 'iso690-numeric', 'chicago-author-date'] as const
 export type CitationStyle = keyof typeof CITATION_STYLES
 
 export const SOURCE_TYPES = {

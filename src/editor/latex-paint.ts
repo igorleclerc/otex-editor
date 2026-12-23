@@ -39,6 +39,8 @@ export interface PaintContext {
   fontSize: number
   textWidth: number
   textHeight: number
+  /** Le nom que le fichier donne aux figures et aux tableaux. */
+  captionNames: Record<'figure' | 'table', string>
   /** Le numéro que porte le prochain élément. */
   nextNumber: (kind: 'figure' | 'table' | 'equation') => string
   /** Ce qu'écrit un renvoi, ou `null` si sa cible n'existe pas. */
@@ -84,6 +86,9 @@ interface Flow {
   float: 'figure' | 'table' | null
   isSubfigure?: boolean
 }
+/** Ce que LaTeX laisse de chaque côté d'une cellule, en pixels. */
+const TABCOLSEP = 7.5
+
 const newFlow = (float: Flow['float'] = null): Flow => ({ blocks: [], line: [], float })
 
 /** Les tailles de LaTeX, en points, pour un document en 10, 11 et 12 points. */
@@ -933,7 +938,7 @@ class Painter {
     }
     const number = kind && isNumbered ? this.#context.nextNumber(kind) : null
     flow.blocks.push(
-      element('figcaption', children, { ...(number && { attributes: { 'data-number': `${kind === 'table' ? 'Tableau' : 'Figure'} ${number}` } }) }),
+      element('figcaption', children, { ...(number && { attributes: { 'data-number': `${this.#context.captionNames[kind!]} ${number}` } }) }),
     )
   }
 
@@ -1135,8 +1140,8 @@ class Painter {
     )
   }
 
-  /** `isClosed` si un filet ferme le tableau à droite. */
-  #columnsOf(spec: string): { columns: Column[]; isClosed: boolean } {
+  /** `isClosed` si un filet ferme le tableau à droite. `isOpen…` si `@{}` retire l'espace au bord. */
+  #columnsOf(spec: string): { columns: Column[]; isClosed: boolean; isOpenLeft: boolean; isOpenRight: boolean } {
     const columns: Column[] = []
     let source = spec
     for (let round = 0; round < 10; round++) {
@@ -1147,9 +1152,12 @@ class Painter {
     const reader = new Reader(tokenize(source), source)
     let before = ''
     let hasRule = false
+    let isOpenLeft = false
+    let isOpenRight = false
     const read = (reader: Reader, depth: number) => {
       const add = (align: Column['align'], width: string | null) => {
         columns.push({ align, width, before, after: '', hasRule })
+        isOpenRight = false
         before = ''
         hasRule = false
       }
@@ -1166,7 +1174,11 @@ class Painter {
           else if (letter === '<') {
             const after = reader.argument() ?? ''
             if (columns.length) columns.at(-1)!.after = after
-          } else if (letter === '@' || letter === '!') reader.argument()
+          } else if (letter === '@' || letter === '!') {
+            const isEmpty = !reader.argument()?.trim() && letter === '@'
+            if (!columns.length) isOpenLeft = isEmpty
+            isOpenRight = isEmpty
+          }
           else if ('lcrSD'.includes(letter)) add(letter === 'l' ? 'left' : letter === 'r' ? 'right' : 'center', null)
           else if ('pmbwW'.includes(letter)) {
             const align = letter.toLowerCase() === 'w' ? reader.argument() : null
@@ -1177,20 +1189,20 @@ class Painter {
       }
     }
     read(reader, 0)
-    return { columns, isClosed: hasRule }
+    return { columns, isClosed: hasRule, isOpenLeft, isOpenRight }
   }
 
   #table(name: string, isStarred: boolean, reader: Reader, scope: Scope, flow: Flow) {
     const hasWidth = name === 'tabularx' || name === 'tabulary' || isStarred
     const total = hasWidth ? this.#length(reader.argument()) : null
     reader.option()
-    const { columns, isClosed } = this.#columnsOf(reader.argument() ?? '')
+    const { columns, isClosed, isOpenLeft, isOpenRight } = this.#columnsOf(reader.argument() ?? '')
     const source = reader.source
 
     interface Row {
       cells: { start: number; end: number }[]
       /** Les filets au-dessus : leur épaisseur, et les colonnes qu'ils couvrent. */
-      rules: { width: number; from: number; to: number; color: string | null }[]
+      rules: { width: number; from: number; to: number; color: string | null; isAiry?: boolean }[]
       gap: string | null
       background: string | null
     }
@@ -1238,14 +1250,14 @@ class Painter {
             reader.option()
             if (command === 'Xhline') reader.argument()
             if (command === 'specialrule') [reader.argument(), reader.argument(), reader.argument()]
-            row.rules.push({ width: thickness, from: 0, to: columns.length, color: ruleColor })
+            row.rules.push({ width: thickness, from: 0, to: columns.length, color: ruleColor, isAiry: command.endsWith('rule') })
             continue
           }
           if (command === 'cmidrule' || command === 'cline') {
             reader.option()
             reader.parenthesis()
             const [from, to] = (reader.argument() ?? '').split('-').map(Number)
-            if (from && to) row.rules.push({ width: 0.4, from: from - 1, to, color: ruleColor })
+            if (from && to) row.rules.push({ width: 0.4, from: from - 1, to, color: ruleColor, isAiry: command === 'cmidrule' })
             continue
           }
           if (command === 'addlinespace') {
@@ -1311,6 +1323,19 @@ class Painter {
     const shares = columns.filter(({ width }) => width === 'X').length
     const own = { ...scope, left: null, right: null }
     const border = ({ width, color }: Row['rules'][number]) => `${Number((width * PX_PER_PT).toFixed(2))}px solid ${color ?? 'currentColor'}`
+    /** `booktabs` écarte ses filets du texte. */
+    const air = (row: Row, next: Row | undefined, under: Row['rules']) => {
+      const isUnderRule = row.rules.some(({ isAiry }) => isAiry)
+      const isOverRule = (under.length ? under : (next?.rules ?? [])).some(({ isAiry }) => isAiry)
+      return {
+        ...((isUnderRule || row.gap) && { '--space-above': `calc(${[...(isUnderRule ? ['0.65ex'] : []), ...(row.gap ? [row.gap] : [])].join(' + ')})` }),
+        ...(isOverRule && { '--space-below': '0.4ex' }),
+      }
+    }
+    const edges = (column: number, span: number) => ({
+      ...(isOpenLeft && column === 0 && { 'padding-left': '0' }),
+      ...(isOpenRight && column + span >= columns.length && { 'padding-right': '0' }),
+    })
     /** Les colonnes que couvrent encore des cellules des lignes du dessus. */
     const covered = columns.map(() => 0)
     const drawn = rows.flatMap((row, index) => {
@@ -1376,7 +1401,8 @@ class Painter {
               ...(hasRule && { 'border-left': '0.5px solid' }),
               ...(isClosed && column + span >= columns.length && { 'border-right': '0.5px solid' }),
               ...(background && { background }),
-              ...(row.gap && { 'padding-top': `calc(${row.gap} + 0.15em)` }),
+              ...air(row, next, under),
+              ...edges(column, span),
               ...(lines > 1 && { 'vertical-align': 'middle' }),
             },
           }),
@@ -1388,15 +1414,20 @@ class Painter {
         else {
           const rule = row.rules.find(({ from, to }) => from <= column && column < to)
           const closingRule = under.find(({ from, to }) => from <= column && column < to)
-          cells.push(element('td', [], { style: { ...(rule && { 'border-top': border(rule) }), ...(closingRule && { 'border-bottom': border(closingRule) }), ...(row.background && { background: row.background }) } }))
+          cells.push(element('td', [], { style: { ...air(row, next, under), ...edges(column, 1), ...(rule && { 'border-top': border(rule) }), ...(closingRule && { 'border-bottom': border(closingRule) }), ...(row.background && { background: row.background }) } }))
         }
         column++
       }
       return [element('tr', cells)]
     })
+    // La largeur que se partagent les colonnes « X », quand celle des autres est connue.
+    const room = total && total !== 'fill' ? Number.parseFloat(total) : this.#width
+    const taken = columns.reduce((sum, { width }) => sum + (width === 'X' ? 0 : width?.endsWith('px') ? Number.parseFloat(width) : Number.NaN), 0)
+    const gaps = TABCOLSEP * (2 * columns.length - Number(isOpenLeft) - Number(isOpenRight))
+    const share = (room - taken - gaps) / shares
     // Une ligne invisible donne leur largeur aux colonnes.
-    const sizes = element('tr', columns.map(({ width }) =>
-      element('td', [], { style: width === 'X' ? { width: `${Number((100 / shares).toFixed(2))}%` } : width && width !== 'fill' ? { width, 'min-width': width } : {} }),
+    const sizes = element('tr', columns.map(({ width }, column) =>
+      element('td', [], { style: { ...edges(column, 1), ...(width === 'X' ? { width: share > 0 ? `${Number(share.toFixed(2))}px` : `${Number((100 / shares).toFixed(2))}%` } : width && width !== 'fill' ? { width, 'min-width': width } : {}) } }),
     ), { class: 'sizes' })
     const table = element('table', [sizes, ...drawn], {
       style: {
@@ -1544,7 +1575,7 @@ export function paint(latex: string, context: PaintContext, isInline = false): P
 
 /** Ce qui se lit d'une commande, sans connaître le reste du document. */
 export function inlineText(latex: string, settings: Pick<PaintContext, 'definitions' | 'pictures' | 'isFrench'>): string {
-  const painting = paint(latex, { ...settings, fontSize: 10, textWidth: 0, textHeight: 0, nextNumber: () => '', reference: () => '…', citation: () => [] }, true)
+  const painting = paint(latex, { ...settings, fontSize: 10, textWidth: 0, textHeight: 0, captionNames: { figure: '', table: '' }, nextNumber: () => '', reference: () => '…', citation: () => [] }, true)
   return painting ? paintedText(painting.children) : ''
 }
 

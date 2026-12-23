@@ -28,6 +28,7 @@ import { pageAt, type Layout } from './pagination'
 import { createPlugins } from './plugins'
 import { emptyDocument } from './sample'
 import { currentMatch, matchesOf, selectedText } from './search'
+import type { PageLayout } from './page-layout'
 import { schema, type EquationAlign, type SideAlign, type MarkName, type TableBorders } from './schema'
 import { sheetOf, type SheetSettings } from './sheet'
 import type { CitationStyle, Source } from './sources'
@@ -223,8 +224,20 @@ class Editor {
     this.#view?.dom.closest('main')?.scrollTo(0, 0)
   }
 
+  /** Reprend les mesures faites par LaTeX. Le fichier n'est pas modifié pour autant. */
+  applyLayout(layout: PageLayout) {
+    const tr = this.#state.tr.setDocAttribute('layout', layout).setMeta('addToHistory', false)
+    const isSaved = this.#saved === this.#state.doc
+    this.#state = this.#state.apply(tr)
+    const { type, attrs, content } = this.#saved
+    this.#saved = isSaved ? this.#state.doc : type.create({ ...attrs, layout }, content)
+    this.#view?.updateState(this.#state)
+  }
+
   markSaved(doc: Node) {
-    this.#saved = doc
+    // La mise en page a pu être mesurée pendant l'écriture.
+    const { layout } = this.#state.doc.attrs
+    this.#saved = doc.attrs.layout === layout ? doc : doc.type.create({ ...doc.attrs, layout }, doc.content)
   }
 
   focus() {

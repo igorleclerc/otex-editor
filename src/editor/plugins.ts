@@ -29,6 +29,7 @@ import { closeLatex, latexBlockView, latexInlineView, openLatex, selectLatexBesi
 import { links } from './link'
 import { getNumbers, getOutline } from './outline'
 import { pagesBefore, pagination, type Layout } from './pagination'
+import { captionName, FACES, layoutOf, layoutStyle } from './page-layout'
 import { bibliographyView, citationView } from './reference-views'
 import { references } from './references'
 import { schema } from './schema'
@@ -45,17 +46,20 @@ const lineBreak: Command = chainCommands(exitCode, (state, dispatch) => {
 })
 
 function numberDecorations(doc: Node) {
+  const layout = layoutOf(doc.attrs)
+  // Certains fichiers mettent le numéro du chapitre sur la ligne de son titre.
+  const hasChapters = doc.attrs.hasChapters && layout?.headings[0].number !== null
   const headings = getOutline(doc)
     .filter((item) => item.number)
     .map((item) =>
       Decoration.node(item.pos, item.pos + doc.nodeAt(item.pos)!.nodeSize, {
-        'data-number': item.level === 1 && doc.attrs.hasChapters ? `Chapitre ${item.number}` : item.number,
-        ...(!doc.attrs.hasChapters && { class: 'section' }),
+        'data-number': item.level === 1 && hasChapters ? `${layout?.language === null ? 'Chapter' : 'Chapitre'} ${item.number}` : item.number,
+        ...(!hasChapters && { class: 'section' }),
       }),
     )
   const numbers = new Map(
     (['figure', 'table_figure'] as const).flatMap((type) =>
-      [...getNumbers(doc, type)].map(([pos, number]) => [pos, `${type === 'figure' ? 'Figure' : 'Tableau'} ${number}`]),
+      [...getNumbers(doc, type)].map(([pos, number]) => [pos, `${captionName(type === 'figure' ? 'figure' : 'table', layout)} ${number}`]),
     ),
   )
   const captions: Decoration[] = []
@@ -101,12 +105,22 @@ const lastParagraph = new Plugin({
 const documentStyle = new Plugin({
   props: {
     attributes: ({ doc }) => {
+      const sheet = sheetOf(doc.attrs)
+      const top = sheet.top + sheetTop(sheet, pagesBefore(doc))
+      const place = `--text-height: ${sheet.textHeight}px; padding: ${top}px ${sheet.right}px ${sheet.bottom}px ${sheet.left}px`
+      const layout = layoutOf(doc.attrs)
+      if (layout) {
+        const { face, text, language, note } = layout
+        return {
+          class: `laid-out${note.isRaised ? ' raised-notes' : ''}`,
+          ...(language && { lang: language }),
+          style: `font-family: ${FACES[face].css}; font-size: ${text.size}px; line-height: ${text.line / text.size}; ${layoutStyle(layout)}; ${place}`,
+        }
+      }
       const { font, fontSize, lineSpacing } = doc.attrs
       const family = FONTS[isFont(font) ? font : 'latin-modern-roman'].css
       const size = fontSize * PX_PER_PT
-      const sheet = sheetOf(doc.attrs)
-      const top = sheet.margin + sheetTop(sheet, pagesBefore(doc))
-      return { style: `font-family: ${family}; font-size: ${size}px; line-height: ${lineHeightOf(lineSpacing)}; --note-size: ${size * NOTE_SCALE}px; --text-height: ${sheet.textHeight}px; padding: ${top}px ${sheet.margin}px ${sheet.margin}px` }
+      return { style: `font-family: ${family}; font-size: ${size}px; line-height: ${lineHeightOf(lineSpacing)}; --note-size: ${size * NOTE_SCALE}px; ${place}` }
     },
   },
 })

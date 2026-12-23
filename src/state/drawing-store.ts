@@ -1,12 +1,10 @@
-import type { Drawing } from '../editor/latex-preview'
-
-/** Un dessin que personne n'a revu depuis ce temps est oublié. */
+/** Un dessin ou une mise en page que personne n'a revu depuis ce temps est oublié. */
 const LIFETIME = 90 * 24 * 3600 * 1000
 const STORE = 'drawings'
 
-interface Kept {
+interface Kept<T> {
   key: string
-  drawing: Drawing
+  drawing: T
   seen: number
 }
 
@@ -26,12 +24,12 @@ function open(): Promise<IDBDatabase> {
   return opening
 }
 
-/** Les dessins déjà faits, d'après leur clé. Sans eux, LaTeX les refait : une erreur ne se signale donc pas. */
-export async function recallDrawings(keys: string[]): Promise<Map<string, Drawing>> {
+/** Ce que LaTeX a déjà fait, d'après sa clé. Sans cela, il le refait : une erreur ne se signale donc pas. */
+export async function recall<T>(keys: string[]): Promise<Map<string, T>> {
   try {
     if (!keys.length) return new Map()
     const store = (await open()).transaction(STORE).objectStore(STORE)
-    const kept = await Promise.all(keys.map((key) => done<Kept | undefined>(store.get(key))))
+    const kept = await Promise.all(keys.map((key) => done<Kept<T> | undefined>(store.get(key))))
     return new Map(kept.flatMap((item) => (item ? [[item.key, item.drawing] as const] : [])))
   } catch (error) {
     console.warn(error)
@@ -39,11 +37,11 @@ export async function recallDrawings(keys: string[]): Promise<Map<string, Drawin
   }
 }
 
-export async function keepDrawings(drawings: ReadonlyMap<string, Drawing>) {
+export async function keep<T>(results: ReadonlyMap<string, T>) {
   try {
     const store = (await open()).transaction(STORE, 'readwrite').objectStore(STORE)
     const seen = Date.now()
-    for (const [key, drawing] of drawings) store.put({ key, drawing, seen } satisfies Kept)
+    for (const [key, drawing] of results) store.put({ key, drawing, seen } satisfies Kept<T>)
     const old = store.index('seen').openKeyCursor(IDBKeyRange.upperBound(seen - LIFETIME))
     old.onsuccess = () => {
       if (!old.result) return

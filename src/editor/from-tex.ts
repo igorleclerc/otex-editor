@@ -1,6 +1,7 @@
 import type { Mark, Node, Schema } from 'prosemirror-model'
 import { naturalWidth, type Picture } from './image'
 import { mathError } from './math'
+import { readLayout, type PageLayout } from './page-layout'
 import { schema, type SideAlign } from './schema'
 import { DEFAULT_SHEET, sheetOf } from './sheet'
 import type { CitationStyle, Source } from './sources'
@@ -31,7 +32,7 @@ export interface TexDocument {
   /** Le nom que le fichier donne à chaque cible, d'après le nôtre. */
   labels: Map<string, string>
   /** Les réglages du fichier que la page peut suivre. */
-  settings: { hasChapters: boolean; fontSize: number; lineSpacing: number; citationStyle: CitationStyle; sources: Source[] }
+  settings: { hasChapters: boolean; fontSize: number; lineSpacing: number; citationStyle: CitationStyle; sources: Source[]; layout: PageLayout | null }
   latex: LatexSettings
   /** Les fichiers que le préambule inclut, à la suite. */
   included?: string
@@ -730,8 +731,15 @@ export function readTex(source: string, files: TexFiles): TexDocument {
         /\\bibliographystyle\{(ieee|plain|unsrt|abbrv|acm)/i.test(source) ||
         (/\\usepackage\s*(\[[^\]]*\])?\s*\{biblatex\}/.test(preamble) && !/style\s*=/.test(preamble))
           ? 'ieee'
-          : 'apa',
+          : /\\usepackage\s*\[[^\]]*style\s*=\s*authoryear/.test(preamble)
+            ? !latex.isFrench
+              ? 'chicago-author-date'
+              : /(giveninits|firstinits)(?!\s*=\s*false)/.test(preamble)
+                ? 'biblatex-initials'
+                : 'biblatex'
+            : 'apa',
       sources: files.sources,
+      layout: native ? null : readLayout(setup, options, hasChapters, latex.isFrench ? 'fr' : null),
       ...native?.settings,
     },
   }

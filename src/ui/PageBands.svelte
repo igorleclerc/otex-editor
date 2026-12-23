@@ -10,19 +10,23 @@
     type BandValues,
     type ChapterStart,
   } from '../editor/bands'
+  import type { PageName } from '../editor/page-names'
   import { editor } from '../editor/editor.svelte'
+  import { FACES, layoutOf } from '../editor/page-layout'
   import { FONTS, PX_PER_PT } from '../editor/typography'
 
-  const { page, chapters }: { page: number; chapters: ChapterStart[] } = $props()
+  const { page, chapters, name: pageName }: { page: number; chapters: ChapterStart[]; name: PageName } = $props()
 
-  const bands = $derived(editor.settings.bands)
-  const places = $derived(bandPlaces(editor.sheet))
-  const size = $derived(editor.settings.fontSize * BAND_SCALE * PX_PER_PT)
+  const layout = $derived(layoutOf(editor.document.attrs))
+  const bands = $derived(layout?.bands.content ?? editor.settings.bands)
+  const places = $derived(bandPlaces(editor.sheet, layout))
+  const family = $derived(layout ? FACES[layout.face].css : FONTS[editor.settings.font].css)
+  const size = $derived(layout?.bands.size ?? editor.settings.fontSize * BAND_SCALE * PX_PER_PT)
   const values = $derived<BandValues>({
     title: editor.title ?? '',
     chapter: chapters.findLast((chapter) => chapter.page <= page)?.title ?? '',
-    page,
-    pages: editor.layout.pages,
+    page: pageName.label,
+    pages: pageName.last,
   })
 </script>
 
@@ -34,7 +38,7 @@
       class={['band', name]}
       style:--place="{places[name]}px"
       style:--share="{share * 100}%"
-      style:font-family={FONTS[editor.settings.font].css}
+      style:font-family={family}
       style:font-size="{size}px"
     >
       {#each band as slot, i (i)}
@@ -49,17 +53,17 @@
 <style>
   .band {
     position: absolute;
-    right: var(--page-margin);
-    left: var(--page-margin);
+    right: var(--page-right);
+    left: var(--page-left);
     height: 1.4em;
     line-height: 1.4;
   }
   /* La ligne d'écriture est à 0,34 em du bas de la boîte. */
   .header {
-    bottom: calc(100% - var(--page-margin) + var(--place) - 0.34em);
+    bottom: calc(100% - var(--page-top) + var(--place) - 0.34em);
   }
   .footer {
-    bottom: calc(var(--page-margin) - var(--place) - 0.34em);
+    bottom: calc(var(--page-bottom) - var(--place) - 0.34em);
   }
   span {
     position: absolute;

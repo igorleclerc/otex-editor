@@ -5,4 +5,4 @@ import PdfWorker from 'pdfjs-dist/legacy/build/pdf.worker.min.mjs?worker'
 GlobalWorkerOptions.workerPort = new PdfWorker()
 
 /** Ouvre un PDF. `data` est copié, car pdf.js s'approprie ce qu'il reçoit. */
-export const openPdf = (data: Uint8Array) => getDocument({ data: data.slice() }).promise
+export const openPdf = (data: Uint8Array, options: { fontExtraProperties?: boolean } = {}) => getDocument({ ...options, data: data.slice() }).promise

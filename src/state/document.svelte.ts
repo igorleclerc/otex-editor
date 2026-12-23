@@ -9,6 +9,7 @@ import { createDocument, type TemplateId } from '../editor/templates'
 import type { DrawingResult } from '../editor/latex-preview'
 import { dialog } from './dialog.svelte'
 import { knownDrawings } from './known-drawings'
+import { measureLayout, withKnownLayout } from './page-layout'
 import { messageOf } from './error'
 import { bibliographyName, suggestName } from './file-name'
 import { recent } from './recent.svelte'
@@ -112,8 +113,10 @@ class DocumentSession {
 
   async #showFile({ path, contents }: OpenedFile) {
     if (/\.tex$/i.test(path)) {
-      const { doc, tex } = await openTex(path, contents)
+      const { doc: read, tex } = await openTex(path, contents)
+      const doc = await withKnownLayout(read, tex)
       this.#show(doc, path, tex, await knownDrawings(doc, tex))
+      void measureLayout(tex, path, this.origin)
     } else {
       // L'ancien format se lit encore, mais s'enregistre en `.tex`. Le fichier d'origine reste en place.
       this.#show(parseDocument(contents), null)

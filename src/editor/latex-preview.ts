@@ -7,6 +7,8 @@ import { noDefinitions } from './latex-macros'
 import { rawItems } from './outline'
 import { createSpacer } from './page-spacer'
 import { citationId, referencesKey, type References } from './references'
+import { captionName, layoutOf } from './page-layout'
+import { PX_PER_PT } from './typography'
 import { schema } from './schema'
 import { sheetOf } from './sheet'
 import { describe, labelId, numberOf, targetsById, withWord, type Targets } from './targets'
@@ -71,7 +73,7 @@ class Paintings {
   constructor(readonly settings: LatexSettings) {}
 
   get(latex: string, setup: string, context: Omit<PaintContext, keyof LatexSettings | keyof Lookups>, lookups: Lookups, isInline: boolean): Painting | null {
-    const key = `${isInline}\n${setup}\n${context.fontSize} ${context.textWidth}\n${latex}`
+    const key = `${isInline}\n${setup}\n${context.fontSize} ${context.textWidth} ${Object.values(context.captionNames)}\n${latex}`
     const known = this.#known.get(key)
     if (known && known.uses(lookups) === known.uses(NO_LOOKUPS)) return known.painting
     const asked: ((lookups: Lookups) => unknown)[] = []
@@ -93,11 +95,20 @@ class Paintings {
   }
 }
 
+/** La taille du texte et le nom des légendes. */
+function lookOf(doc: Node) {
+  const layout = layoutOf(doc.attrs)
+  return {
+    fontSize: layout ? layout.text.size / PX_PER_PT : (doc.attrs.fontSize as number),
+    captionNames: { figure: captionName('figure', layout), table: captionName('table', layout) },
+  }
+}
+
 /** Les blocs LaTeX du document, d'après leur position. */
 function readBlocks(doc: Node, paintings: Paintings, lookups: Lookups): Map<number, Block> {
   const blocks = new Map<number, Block>()
   const counts = { chapter: 0, section: 0, figure: 0, table: 0, equation: 0 }
-  const { fontSize } = doc.attrs
+  const { fontSize, captionNames } = lookOf(doc)
   const { textWidth, textHeight } = sheetOf(doc.attrs)
   let definitions = ''
   doc.forEach((node, pos) => {
@@ -113,7 +124,7 @@ function readBlocks(doc: Node, paintings: Paintings, lookups: Lookups): Map<numb
       const setup = `${definitions}${numbers.join('')}`
       const next = { ...counts }
       const nextNumber: PaintContext['nextNumber'] = (kind) => `${next.chapter ? `${next.chapter}.` : ''}${++next[kind]}`
-      const painting = paintings.get(`${definitions}${latex}`, setup, { fontSize, textWidth, textHeight, nextNumber }, lookups, false)
+      const painting = paintings.get(`${definitions}${latex}`, setup, { fontSize, textWidth, textHeight, captionNames, nextNumber }, lookups, false)
       const isDefinition = DEFINITION.test(latex)
       if (isDefinition) definitions += `${latex}\n`
       const isDrawable = latex && !isDefinition && !UNDRAWABLE.test(latex) && !painting?.isExact
@@ -251,7 +262,7 @@ export function latexPreviews(draw: (sketches: Sketch[]) => Promise<DrawingResul
     doc.descendants((node, pos) => {
       const end = pos + node.nodeSize
       if (node.type === schema.nodes.latex_inline) {
-        const painting = paintings.get(node.attrs.latex, '', { fontSize: doc.attrs.fontSize, textWidth: 0, textHeight: 0, nextNumber: () => '' }, lookups, true)
+        const painting = paintings.get(node.attrs.latex, '', { ...lookOf(doc), textWidth: 0, textHeight: 0, nextNumber: () => '' }, lookups, true)
         decorations.push(Decoration.node(pos, end, {}, { painting } satisfies LatexSpec))
       }
       if (node.type !== schema.nodes.latex_block || pos === open) return

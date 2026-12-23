@@ -3,6 +3,7 @@ import { sketchesToLatex, type DrawingResult, type Sketch } from '../editor/late
 import { editor } from '../editor/editor.svelte'
 import { session } from './document.svelte'
 import { labelsOf, preambleOf, rememberDrawings } from './known-drawings'
+import { measureLayout } from './page-layout'
 import { isTrusted } from './trust'
 
 /** Un bloc qui n'est qu'un réglage donne une page presque vide. */
@@ -63,6 +64,8 @@ export async function drawLatex(sketches: Sketch[]): Promise<DrawingResult[] | n
     return null
   }
   const { document: doc } = editor
+  // Si l'auteur vient d'être accepté.
+  await measureLayout(tex, session.path, origin)
   const results = await compileApart(sketches)
   rememberDrawings(doc, tex, sketches, results)
   return results
