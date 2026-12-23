@@ -1,0 +1,49 @@
+---
+outline: 2
+---
+
+# Nouveautés
+
+Ce qui change dans chaque version d'OTex. Les installateurs sont sur la [page des versions](https://github.com/igorleclerc/otex-editor/releases).
+
+## 0.1.0
+
+La première version publique.
+
+### Écrire
+
+- Écrire directement sur la page, avec des styles, des listes, des notes de bas de page et des liens.
+- Insérer des images, jusqu'à quatre côte à côte, avec des légendes et des numéros.
+- Insérer des tableaux, avec des bordures, un alignement et une ligne d'en-tête.
+- Écrire des équations avec un éditeur visuel.
+- Renvoyer à un titre, une figure, un tableau ou une équation. Le numéro reste juste.
+- Ajouter une table des matières, une table des figures et une table des tableaux.
+- Rechercher et remplacer.
+
+### Sources
+
+- Ajouter une source à partir d'un DOI ou d'un ISBN, ou importer un fichier `.bib`, par exemple de Zotero.
+- Choisir entre APA 7, IEEE, ISO 690, Chicago et BibLaTeX auteur-année.
+
+### Documents
+
+- Partir d'un modèle : rapport, article, documentation technique, livre, lettre et d'autres.
+- Créer une page de garde avec un assistant.
+- Régler le format, les marges, l'orientation, l'en-tête et le pied de page.
+- Créer le PDF sans connexion et sans installer LaTeX.
+
+### Fichiers .tex
+
+- Ouvrir et modifier, sous forme de pages, les fichiers `.tex` écrits ailleurs. Ce que vous ne touchez pas est réécrit à l'identique.
+- Voir dans la page les schémas TikZ, les graphiques, les tableaux complexes et les images PDF.
+- Modifier les chapitres appelés par `\input` ou `\include`. Chacun s'enregistre dans son propre fichier.
+- Mettre les pages en forme avec les mesures de LaTeX, pour que l'écran suive le PDF.
+
+### Confort
+
+- Vérifier l'orthographe en français et en anglais, sans connexion, avec votre propre dictionnaire.
+- Utiliser OTex en français ou en anglais.
+- Choisir un thème clair ou sombre, une page sombre et l'une des quatre séries d'icônes.
+- Reprendre un document après un arrêt brutal, et enregistrer automatiquement si vous l'activez.
+- Trouver n'importe quelle commande avec <kbd>Ctrl</kbd> <kbd>K</kbd>, ou <kbd>⌘</kbd> <kbd>K</kbd> sur Mac.
+- Installer OTex sur Mac et Windows, avec les mises à jour au démarrage.

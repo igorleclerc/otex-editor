@@ -9,8 +9,8 @@ hero:
       text: Install OTex
       link: /install
     - theme: alt
-      text: Write your first document
-      link: /first-document
+      text: What is LaTeX?
+      link: /what-is-latex
 features:
   - title: Opens the .tex you already have
     details: Title pages, tables and TikZ figures appear in the page. What you do not touch is written back exactly as it was.

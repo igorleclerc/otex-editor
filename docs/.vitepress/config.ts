@@ -1,59 +1,149 @@
-import { defineConfig } from 'vitepress'
+import { defineConfig, type DefaultTheme } from 'vitepress'
 
 const repository = 'https://github.com/igorleclerc/otex-editor'
 
+/** Chaque page existe sous le même nom dans les deux langues. */
+const sections: { en: string; fr: string; pages: [name: string, en: string, fr: string][] }[] = [
+  {
+    en: 'Discover LaTeX',
+    fr: 'Découvrir LaTeX',
+    pages: [
+      ['what-is-latex', 'What is LaTeX?', "Qu'est-ce que LaTeX ?"],
+      ['who-uses-latex', 'Who uses it, and how?', "Qui l'utilise, et comment ?"],
+    ],
+  },
+  {
+    en: 'Start with OTex',
+    fr: 'Débuter avec OTex',
+    pages: [
+      ['install', 'Install OTex', 'Installer OTex'],
+      ['first-document', 'Your first document', 'Votre premier document'],
+    ],
+  },
+  {
+    en: 'Write',
+    fr: 'Écrire',
+    pages: [
+      ['text', 'Text and headings', 'Texte et titres'],
+      ['images-and-tables', 'Images and tables', 'Images et tableaux'],
+      ['equations', 'Equations', 'Équations'],
+      ['citations', 'Sources and citations', 'Sources et citations'],
+      ['page', 'Page and title page', 'Page et page de garde'],
+    ],
+  },
+  {
+    en: 'Files',
+    fr: 'Fichiers',
+    pages: [
+      ['tex-files', 'Open an existing .tex', 'Ouvrir un .tex existant'],
+      ['saving', 'Save and recover', 'Enregistrer et récupérer'],
+      ['pdf', 'Create the PDF', 'Créer le PDF'],
+    ],
+  },
+  {
+    en: 'Reference',
+    fr: 'Référence',
+    pages: [
+      ['settings', 'Settings', 'Réglages'],
+      ['shortcuts', 'Keyboard shortcuts', 'Raccourcis clavier'],
+    ],
+  },
+  {
+    en: 'Project',
+    fr: 'Projet',
+    pages: [
+      ['changelog', 'Changelog', 'Nouveautés'],
+      ['roadmap', 'Roadmap', 'Feuille de route'],
+      ['contributing', 'Contributing', 'Contribuer'],
+    ],
+  },
+]
+
+const sidebar = (language: 'en' | 'fr'): DefaultTheme.Sidebar =>
+  sections.map((section) => ({
+    text: section[language],
+    items: section.pages.map(([name, en, fr]) => ({ text: { en, fr }[language], link: language === 'fr' ? `/fr/${name}` : `/${name}` })),
+  }))
+
+const ABOUT_PROJECT = '(changelog|roadmap|contributing|what-is-latex|who-uses-latex)'
+
 export default defineConfig({
   title: 'OTex Editor',
-  description: 'A free LaTeX editor where you write on the page, without typing commands.',
   base: '/otex-editor/',
   cleanUrls: true,
-  lastUpdated: true,
   head: [['link', { rel: 'icon', href: '/otex-editor/logo.png' }]],
+  locales: {
+    root: {
+      label: 'English',
+      lang: 'en',
+      description: 'A free LaTeX editor where you write on the page, without typing commands.',
+      themeConfig: {
+        nav: [
+          { text: 'LaTeX', link: '/what-is-latex', activeMatch: '^/(what-is|who-uses)-latex' },
+          { text: 'Guide', link: '/install', activeMatch: `^/(?!fr/|${ABOUT_PROJECT}|$)` },
+          { text: 'Changelog', link: '/changelog' },
+          { text: 'Roadmap', link: '/roadmap' },
+          { text: 'Download', link: `${repository}/releases` },
+        ],
+        sidebar: sidebar('en'),
+        editLink: { pattern: `${repository}/edit/main/docs/:path`, text: 'Suggest a change to this page' },
+        footer: { message: 'Free software under the GNU GPL, version 3.', copyright: 'A project by @igorleclerc' },
+      },
+    },
+    fr: {
+      label: 'Français',
+      lang: 'fr',
+      description: 'Un éditeur LaTeX gratuit où l’on écrit sur la page, sans taper de commandes.',
+      themeConfig: {
+        nav: [
+          { text: 'LaTeX', link: '/fr/what-is-latex', activeMatch: '^/fr/(what-is|who-uses)-latex' },
+          { text: 'Guide', link: '/fr/install', activeMatch: `^/fr/(?!${ABOUT_PROJECT}|$)` },
+          { text: 'Nouveautés', link: '/fr/changelog' },
+          { text: 'Feuille de route', link: '/fr/roadmap' },
+          { text: 'Télécharger', link: `${repository}/releases` },
+        ],
+        sidebar: sidebar('fr'),
+        editLink: { pattern: `${repository}/edit/main/docs/:path`, text: 'Proposer une modification de cette page' },
+        footer: { message: 'Logiciel libre sous licence GNU GPL, version 3.', copyright: 'Un projet de @igorleclerc' },
+        outline: { label: 'Sur cette page' },
+        docFooter: { prev: 'Page précédente', next: 'Page suivante' },
+        darkModeSwitchLabel: 'Apparence',
+        lightModeSwitchTitle: 'Passer au thème clair',
+        darkModeSwitchTitle: 'Passer au thème sombre',
+        sidebarMenuLabel: 'Menu',
+        returnToTopLabel: 'Revenir en haut',
+        langMenuLabel: 'Changer de langue',
+        skipToContentLabel: 'Aller au contenu',
+        notFound: {
+          title: 'Page introuvable',
+          quote: "Cette page n'existe pas ou a changé d'adresse.",
+          linkText: "Revenir à l'accueil",
+          linkLabel: "Revenir à l'accueil",
+        },
+      },
+    },
+  },
   themeConfig: {
     logo: '/logo.png',
-    search: { provider: 'local' },
-    nav: [
-      { text: 'Guide', link: '/install', activeMatch: '^/(?!contributing|$)' },
-      { text: 'Contribute', link: '/contributing' },
-      { text: 'Download', link: `${repository}/releases` },
-    ],
-    sidebar: [
-      {
-        text: 'Start',
-        items: [
-          { text: 'Install OTex', link: '/install' },
-          { text: 'Your first document', link: '/first-document' },
-        ],
-      },
-      {
-        text: 'Write',
-        items: [
-          { text: 'Text and headings', link: '/text' },
-          { text: 'Images and tables', link: '/images-and-tables' },
-          { text: 'Equations', link: '/equations' },
-          { text: 'Sources and citations', link: '/citations' },
-          { text: 'Page and title page', link: '/page' },
-        ],
-      },
-      {
-        text: 'Files',
-        items: [
-          { text: 'Open an existing .tex', link: '/tex-files' },
-          { text: 'Save and recover', link: '/saving' },
-          { text: 'Create the PDF', link: '/pdf' },
-        ],
-      },
-      {
-        text: 'Reference',
-        items: [
-          { text: 'Settings', link: '/settings' },
-          { text: 'Keyboard shortcuts', link: '/shortcuts' },
-          { text: 'Contributing', link: '/contributing' },
-        ],
-      },
-    ],
     socialLinks: [{ icon: 'github', link: repository }],
-    editLink: { pattern: `${repository}/edit/main/docs/:path`, text: 'Suggest a change to this page' },
-    footer: { message: 'Free software under the GNU GPL, version 3.', copyright: 'A project by @igorleclerc' },
+    search: {
+      provider: 'local',
+      options: {
+        locales: {
+          fr: {
+            translations: {
+              button: { buttonText: 'Rechercher', buttonAriaLabel: 'Rechercher' },
+              modal: {
+                displayDetails: 'Montrer les détails',
+                resetButtonTitle: 'Effacer la recherche',
+                backButtonTitle: 'Fermer la recherche',
+                noResultsText: 'Aucun résultat pour',
+                footer: { selectText: 'ouvrir', navigateText: 'choisir', closeText: 'fermer' },
+              },
+            },
+          },
+        },
+      },
+    },
   },
 })

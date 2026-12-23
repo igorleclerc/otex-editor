@@ -4,6 +4,8 @@
 OTex is still in its 0.x versions. Keep a copy of important documents.
 :::
 
+New to LaTeX? Read [What is LaTeX?](/what-is-latex) first, or skip it: you do not need to know it to use OTex.
+
 Download the installer for your system from the [releases page](https://github.com/igorleclerc/otex-editor/releases).
 
 | System | File |

@@ -1,0 +1,49 @@
+---
+outline: 2
+---
+
+# Changelog
+
+What changes in each version of OTex. The installers are on the [releases page](https://github.com/igorleclerc/otex-editor/releases).
+
+## 0.1.0
+
+The first public version.
+
+### Write
+
+- Edit directly on the page, with styles, lists, footnotes and links.
+- Insert images, up to four side by side, with captions and numbers.
+- Insert tables, with borders, alignment and a header row.
+- Write equations with a visual editor.
+- Refer to a heading, a figure, a table or an equation. The number stays right.
+- Add a table of contents, a list of figures and a list of tables.
+- Find and replace.
+
+### Sources
+
+- Add a source from a DOI or an ISBN, or import a `.bib` file, for example from Zotero.
+- Choose between APA 7, IEEE, ISO 690, Chicago and BibLaTeX author-year.
+
+### Documents
+
+- Start from a template: report, article, technical documentation, book, letter and more.
+- Create a title page with an assistant.
+- Set the paper size, margins, orientation, header and footer.
+- Create the PDF without a connection and without installing LaTeX.
+
+### .tex files
+
+- Open and edit `.tex` files written elsewhere, as pages. What you do not touch is written back exactly as it was.
+- See TikZ diagrams, charts, complex tables and PDF images in the page.
+- Edit chapters brought in with `\input` or `\include`. Each one is saved in its own file.
+- Lay out the pages with the measurements of LaTeX, so that the screen follows the PDF.
+
+### Comfort
+
+- Check spelling in French and English, offline, with your own dictionary.
+- Use OTex in English or French.
+- Choose a light or dark theme, a dark page and one of four icon sets.
+- Recover a document after a crash, and save automatically if you turn it on.
+- Find any command with <kbd>Ctrl</kbd> <kbd>K</kbd>, or <kbd>⌘</kbd> <kbd>K</kbd> on a Mac.
+- Install on Mac and Windows, with updates when OTex starts.
