@@ -1,12 +1,7 @@
 <script lang="ts">
+  import Icon from './icons/Icon.svelte'
   import { isTauri } from '@tauri-apps/api/core'
   import { getCurrentWindow } from '@tauri-apps/api/window'
-  import Minus from '@lucide/svelte/icons/minus'
-  import Redo from '@lucide/svelte/icons/redo-2'
-  import Save from '@lucide/svelte/icons/save'
-  import Square from '@lucide/svelte/icons/square'
-  import Undo from '@lucide/svelte/icons/undo-2'
-  import X from '@lucide/svelte/icons/x'
   import { editor } from '../editor/editor.svelte'
   import { session } from '../state/document.svelte'
   import { ui } from '../state/ui.svelte'
@@ -22,9 +17,9 @@
   <div class="left" data-tauri-drag-region>
     <button type="button" class="logo" aria-label="Accueil" title="Accueil" disabled={ui.homeOpen} onclick={() => session.showHome()}>OT</button>
     {#if !ui.homeOpen}
-      <IconButton label="Enregistrer (Ctrl+S)" onclick={session.save}><Save size={16} strokeWidth={1.5} /></IconButton>
-      <IconButton label="Annuler (Ctrl+Z)" disabled={!editor.canUndo} onclick={editor.undo}><Undo size={16} strokeWidth={1.5} /></IconButton>
-      <IconButton label="Rétablir (Ctrl+Y)" disabled={!editor.canRedo} onclick={editor.redo}><Redo size={16} strokeWidth={1.5} /></IconButton>
+      <IconButton label="Enregistrer (Ctrl+S)" onclick={session.save}><Icon name="save" size={16} /></IconButton>
+      <IconButton label="Annuler (Ctrl+Z)" disabled={!editor.canUndo} onclick={editor.undo}><Icon name="undo-2" size={16} /></IconButton>
+      <IconButton label="Rétablir (Ctrl+Y)" disabled={!editor.canRedo} onclick={editor.redo}><Icon name="redo-2" size={16} /></IconButton>
     {/if}
   </div>
   <div class="title" data-tauri-drag-region>{session.title}</div>
@@ -34,13 +29,13 @@
   <div class="right" data-tauri-drag-region>
     {#if !isMac}
       <button type="button" aria-label="Réduire" onclick={() => win?.minimize()}>
-        <Minus size={14} strokeWidth={1.5} />
+        <Icon name="minus" size={14} />
       </button>
       <button type="button" aria-label="Agrandir" onclick={() => win?.toggleMaximize()}>
-        <Square size={12} strokeWidth={1.5} />
+        <Icon name="square" size={12} />
       </button>
       <button type="button" class="close" aria-label="Fermer" onclick={() => win?.close()}>
-        <X size={14} strokeWidth={1.5} />
+        <Icon name="x" size={14} />
       </button>
     {/if}
   </div>

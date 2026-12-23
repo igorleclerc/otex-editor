@@ -1,8 +1,7 @@
 <script lang="ts">
+  import Icon from './icons/Icon.svelte'
   import { editor } from '../editor/editor.svelte'
   import { pdf } from '../state/pdf.svelte'
-  import Minus from '@lucide/svelte/icons/minus'
-  import Plus from '@lucide/svelte/icons/plus'
   import { zoom } from '../state/zoom.svelte'
   import IconButton from './IconButton.svelte'
   import { withKeys } from './platform'
@@ -20,9 +19,9 @@
     {#if pdf.compiling || pdf.exported || pdf.status === 'error'}<PdfStatus />{/if}
   </div>
   <div class="zoom" role="group" aria-label="Zoom">
-    <IconButton label="Zoom arrière (Ctrl+-)" disabled={!zoom.canZoomOut} onclick={zoom.out}><Minus {...icon} /></IconButton>
+    <IconButton label="Zoom arrière (Ctrl+-)" disabled={!zoom.canZoomOut} onclick={zoom.out}><Icon name="minus" size={16} /></IconButton>
     <button type="button" title={withKeys('Revenir à 100 % (Ctrl+0)')} onclick={zoom.reset}>{zoom.value} %</button>
-    <IconButton label="Zoom avant (Ctrl++)" disabled={!zoom.canZoomIn} onclick={zoom.in}><Plus {...icon} /></IconButton>
+    <IconButton label="Zoom avant (Ctrl++)" disabled={!zoom.canZoomIn} onclick={zoom.in}><Icon name="plus" size={16} /></IconButton>
   </div>
 </footer>
 

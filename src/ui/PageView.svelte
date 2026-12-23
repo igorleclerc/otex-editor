@@ -6,6 +6,7 @@
   import { MAX_HEIGHT } from '../editor/image'
   import { pageNames } from '../editor/page-names'
   import { bandsDialog } from '../state/bands.svelte'
+  import { settings } from '../state/settings.svelte'
   import { titlePageWizard } from '../state/title-page.svelte'
   import { zoom } from '../state/zoom.svelte'
   import ContextMenu from './ContextMenu.svelte'
@@ -52,7 +53,7 @@
       style:height="{(height * zoom.value) / 100}px"
     >
       <div
-        class="document"
+        class={['document', { dark: settings.isDark && settings.darkPage }]}
         role="presentation"
         ondblclick={editBands}
         style:transform="scale({zoom.value / 100})"
@@ -97,10 +98,14 @@
     background: var(--bg-canvas);
   }
   .document {
-    /* La page reste blanche en thème sombre : ses couleurs sont donc celles du thème clair. */
+    /* Sauf réglage contraire, la page reste blanche en thème sombre : ses couleurs sont celles du thème clair. */
     --accent: #1a5bbe;
     --ink-muted: #5c5c5c;
+    --on-accent: #ffffff;
     --line-strong: #8a8a8a;
+    --danger-text: #b3261e;
+    --page-raised: #f3f3f3;
+    --page-tint: #f7fafe;
     color-scheme: light;
 
     position: relative;
@@ -109,6 +114,33 @@
     width: var(--page-width);
     transform-origin: 0 0;
     color: var(--page-ink);
+  }
+  .document.dark {
+    --page: #1e1e1e;
+    --page-ink: #e0e0e0;
+    --accent: #6aa5f5;
+    --ink-muted: #ababab;
+    --on-accent: #0b1a2e;
+    --line-strong: #7a7a7a;
+    --danger-text: #ff6b5e;
+    --page-raised: #2e2e2e;
+    --page-tint: #1b2a3d;
+    color-scheme: dark;
+  }
+  /*
+   * Le LaTeX de l'auteur et la page de garde choisissent leurs propres couleurs, pensées pour le papier : on
+   * les inverse en bloc, en gardant leur teinte. Leurs photos, inversées deux fois, restent intactes.
+   */
+  .document.dark :global(:is(.latex-block, .latex-inline) > .painted),
+  .document.dark .title-page > :global(*) {
+    --page: #e1e1e1;
+    --page-ink: #1f1f1f;
+    color: #1f1f1f;
+    filter: invert(1) hue-rotate(180deg);
+  }
+  .document.dark :global(.painted:not(.image) img),
+  .document.dark .title-page :global(img) {
+    filter: invert(1) hue-rotate(180deg);
   }
   .scaled {
     margin: 0 auto;
@@ -357,8 +389,8 @@
       border-radius: var(--radius-md);
       outline: 2px solid var(--accent);
       outline-offset: 6px;
-      background: #f7fafe;
-      box-shadow: 0 0 0 6px #f7fafe;
+      background: var(--page-tint);
+      box-shadow: 0 0 0 6px var(--page-tint);
     }
     .equation.ProseMirror-selectednode::before {
       position: absolute;
@@ -367,7 +399,7 @@
       padding: 0 4px;
       border-radius: var(--radius-sm);
       background: var(--accent);
-      color: #fff;
+      color: var(--on-accent);
       font: 400 11px/18px var(--sans);
       content: 'Équation';
     }
@@ -391,6 +423,7 @@
     }
     .match {
       background: #ffe08a;
+      color: #1f1f1f;
     }
     .match.current {
       background: #ff9f43;
@@ -401,7 +434,7 @@
     }
     .citation.missing,
     .cross-reference.missing {
-      color: #b3261e;
+      color: var(--danger-text);
     }
     .citation.ProseMirror-selectednode,
     .cross-reference.ProseMirror-selectednode {
@@ -801,8 +834,8 @@
       justify-content: center;
       box-sizing: border-box;
       border-radius: var(--radius-sm);
-      background: #f3f3f3;
-      color: #6a6a6a;
+      background: var(--page-raised);
+      color: var(--ink-muted);
       font: 400 12px/18px var(--sans);
     }
     .painted .chip {
@@ -845,8 +878,8 @@
       margin: 0;
       padding: 8px 56px 8px 12px;
       border-radius: var(--radius-sm);
-      background: #f3f3f3;
-      color: #3d3d3d;
+      background: var(--page-raised);
+      color: var(--page-ink);
       font: 400 12px/1.5 var(--mono);
       text-align: left;
       white-space: pre-wrap;
@@ -857,7 +890,7 @@
       position: absolute;
       top: 8px;
       right: 12px;
-      color: #767676;
+      color: var(--ink-muted);
       font: 400 11px/18px var(--sans);
     }
     .latex-inline input {
@@ -865,8 +898,8 @@
       padding: 1px 4px;
       border: 0;
       border-radius: var(--radius-sm);
-      background: #f3f3f3;
-      color: #3d3d3d;
+      background: var(--page-raised);
+      color: var(--page-ink);
       font: 400 12px/1.4 var(--mono);
       box-sizing: border-box;
     }

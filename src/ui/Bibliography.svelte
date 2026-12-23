@@ -1,8 +1,5 @@
 <script lang="ts">
-  import Import from '@lucide/svelte/icons/import'
-  import Plus from '@lucide/svelte/icons/plus'
-  import Search from '@lucide/svelte/icons/search'
-  import X from '@lucide/svelte/icons/x'
+  import Icon from './icons/Icon.svelte'
   import { tick, untrack } from 'svelte'
   import { changeSource, deleteSources } from '../editor/citation'
   import { editor } from '../editor/editor.svelte'
@@ -149,14 +146,14 @@
     <header>
       <h2 id="bibliography-title">Bibliographie</h2>
       <IconButton label="Fermer" onclick={() => bibliography.close()}>
-        <X size={14} strokeWidth={1.5} />
+        <Icon name="x" size={14} />
       </IconButton>
     </header>
     <div class="body">
       <div class="list">
         <div class="toolbar">
           <label class="search">
-            <Search size={14} strokeWidth={1.5} aria-hidden="true" />
+            <Icon name="search" size={14} />
             <input type="text" aria-label="Rechercher une source" placeholder="Rechercher" bind:value={query} />
           </label>
           <form class="lookup" onsubmit={find}>
@@ -173,8 +170,8 @@
             />
             <button type="submit" class="add primary" aria-disabled={isSearching}>{isSearching ? 'Recherche…' : 'Ajouter'}</button>
           </form>
-          <button type="button" class="add" onclick={add}><Plus size={14} strokeWidth={1.5} /> Nouvelle source</button>
-          <button type="button" class="add" onclick={bibliography.import}><Import size={14} strokeWidth={1.5} /> Importer un .bib</button>
+          <button type="button" class="add" onclick={add}><Icon name="plus" size={14} /> Nouvelle source</button>
+          <button type="button" class="add" onclick={bibliography.import}><Icon name="import" size={14} /> Importer un .bib</button>
         </div>
         <p id="lookup-answer" class={['answer', { wrong: answer?.isError }]} role="status">{answer?.text}</p>
         <div class="scroll">

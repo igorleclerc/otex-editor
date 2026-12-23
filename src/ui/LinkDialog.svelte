@@ -1,5 +1,5 @@
 <script lang="ts">
-  import X from '@lucide/svelte/icons/x'
+  import Icon from './icons/Icon.svelte'
   import { cleanUrl } from '../editor/url'
   import { linkDialog } from '../state/link.svelte'
   import IconButton from './IconButton.svelte'
@@ -39,7 +39,7 @@
     <form onsubmit={submit}>
       <header>
         <h2 id="link-title">Lien</h2>
-        <IconButton label="Fermer" onclick={() => request.answer(null)}><X size={14} strokeWidth={1.5} /></IconButton>
+        <IconButton label="Fermer" onclick={() => request.answer(null)}><Icon name="x" size={14} /></IconButton>
       </header>
       <div class="fields">
         <label>

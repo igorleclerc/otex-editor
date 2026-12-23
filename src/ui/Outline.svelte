@@ -1,6 +1,5 @@
 <script lang="ts">
-  import ChevronsLeft from '@lucide/svelte/icons/chevrons-left'
-  import Plus from '@lucide/svelte/icons/plus'
+  import Icon from './icons/Icon.svelte'
   import { appendSection } from '../editor/commands'
   import { editor } from '../editor/editor.svelte'
   import { ui } from '../state/ui.svelte'
@@ -11,7 +10,7 @@
   <div class="head">
     Plan du document
     <IconButton label="Replier le plan" onclick={() => (ui.outlineOpen = false)}>
-      <ChevronsLeft size={14} strokeWidth={1.5} />
+      <Icon name="chevrons-left" size={14} />
     </IconButton>
   </div>
   <nav aria-label="Sections">
@@ -31,7 +30,7 @@
     {/each}
   </nav>
   <div class="foot">
-    <button type="button" class="add" onclick={() => editor.run(appendSection)}><Plus size={14} strokeWidth={1.5} />Ajouter une section</button>
+    <button type="button" class="add" onclick={() => editor.run(appendSection)}><Icon name="plus" size={14} />Ajouter une section</button>
   </div>
 </aside>
 

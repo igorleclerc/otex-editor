@@ -1,5 +1,5 @@
 <script lang="ts">
-  import ChevronDown from '@lucide/svelte/icons/chevron-down'
+  import Icon from './icons/Icon.svelte'
 
   interface Props {
     label: string
@@ -17,7 +17,7 @@
       <option>{option}</option>
     {/each}
   </select>
-  <ChevronDown size={12} strokeWidth={1.5} aria-hidden="true" />
+  <Icon name="chevron-down" size={12} />
 </span>
 
 <style>

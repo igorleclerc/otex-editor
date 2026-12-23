@@ -1,9 +1,5 @@
 <script lang="ts">
-  import ArrowLeftRight from '@lucide/svelte/icons/arrow-left-right'
-  import Check from '@lucide/svelte/icons/check'
-  import ImagePlus from '@lucide/svelte/icons/image-plus'
-  import Trash from '@lucide/svelte/icons/trash-2'
-  import X from '@lucide/svelte/icons/x'
+  import Icon from './icons/Icon.svelte'
   import { tick } from 'svelte'
   import { editor } from '../editor/editor.svelte'
   import { pickImages, readImage } from '../editor/image'
@@ -94,14 +90,14 @@
     >
       <header>
         <h2 id="title-page-wizard-title">Assistant de page de garde</h2>
-        <IconButton label="Fermer" onclick={wizard.close}><X size={14} strokeWidth={1.5} /></IconButton>
+        <IconButton label="Fermer" onclick={wizard.close}><Icon name="x" size={14} /></IconButton>
       </header>
       <div class="body">
         <nav aria-label="Étapes">
           {#each STEPS as step, i (step)}
             <button type="button" aria-current={i === wizard.step ? 'step' : undefined} onclick={() => goToStep(i)}>
               <span class={['mark', { reached: i <= wizard.step }]}>
-                {#if i < wizard.step}<Check size={12} strokeWidth={2} aria-label="Étape vue" />{:else}{i + 1}{/if}
+                {#if i < wizard.step}<Icon name="check" size={12} strokeWidth={2} />{:else}{i + 1}{/if}
               </span>
               {step}
             </button>
@@ -197,13 +193,13 @@
                 <div class="logo">
                   <img src={logo.src} alt="Logo {i + 1}" />
                   <button type="button" class="action" onclick={() => draft.logos.splice(i, 1)}>
-                    <Trash size={14} strokeWidth={1.5} aria-hidden="true" />Retirer
+                    <Icon name="trash-2" size={14} />Retirer
                   </button>
                 </div>
               {/each}
               {#if draft.logos.length < MAX_LOGOS}
                 <button type="button" class="logo add" onclick={addLogo}>
-                  <ImagePlus size={24} strokeWidth={1.3} aria-hidden="true" />
+                  <Icon name="image-plus" size={24} strokeWidth={1.3} />
                   {draft.logos.length ? 'Ajouter un second logo' : 'Ajouter un logo'}
                 </button>
               {/if}
@@ -211,7 +207,7 @@
             {#if logoError}<p class="error" role="alert">{logoError}</p>{/if}
             {#if draft.logos.length === MAX_LOGOS}
               <button type="button" class="action" onclick={() => draft.logos.reverse()}>
-                <ArrowLeftRight size={14} strokeWidth={1.5} aria-hidden="true" />Échanger les deux logos
+                <Icon name="arrow-left-right" size={14} />Échanger les deux logos
               </button>
             {/if}
             {#if draft.logos.length}

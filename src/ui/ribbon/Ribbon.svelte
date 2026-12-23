@@ -1,5 +1,5 @@
 <script lang="ts">
-  import Eye from '@lucide/svelte/icons/eye'
+  import Icon from '../icons/Icon.svelte'
   import { ui } from '../../state/ui.svelte'
   import Tabs from '../Tabs.svelte'
   import HomeTab from './HomeTab.svelte'
@@ -38,7 +38,7 @@
       aria-pressed={ui.previewOpen}
       onclick={ui.previewOpen ? ui.closePreview : ui.openPreview}
     >
-      <Eye size={16} strokeWidth={1.5} aria-hidden="true" />
+      <Icon name="eye" size={16} />
       Aperçu PDF
     </button>
   {/snippet}

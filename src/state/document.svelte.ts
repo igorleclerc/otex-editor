@@ -13,6 +13,7 @@ import { messageOf } from './error'
 import { bibliographyName, suggestName } from './file-name'
 import { recent } from './recent.svelte'
 import { recovery } from './recovery'
+import { settings } from './settings.svelte'
 import { openTex } from './tex'
 import { isTrusted, trust } from './trust'
 import { ui, type HomeView } from './ui.svelte'
@@ -24,6 +25,9 @@ const painted = () =>
     if (document.hidden) resolve()
     else requestAnimationFrame(() => setTimeout(resolve))
   })
+
+/** La pause dans la frappe qui déclenche l'enregistrement automatique. */
+const AUTOSAVE_PAUSE = 1500
 
 interface OpenedFile {
   path: string
@@ -80,6 +84,7 @@ class DocumentSession {
       // Ce que l'auteur vient d'écrire lui-même ne doit pas lui être demandé à la prochaine ouverture.
       if (isTrustedHere && target !== this.path) trust(target)
       this.path = target
+      this.#hasFailed = false
       // Le texte a pu changer pendant l'écriture : seul ce qui a été écrit est enregistré.
       editor.markSaved(doc)
       if (!editor.modified) void recovery.clear()
@@ -114,6 +119,8 @@ class DocumentSession {
     this.tex = tex
     this.path = path
     recovery.start()
+    clearTimeout(this.#autosave)
+    this.#hasFailed = false
     this.isActive = true
     ui.closePreview()
     ui.homeOpen = false
@@ -185,8 +192,26 @@ class DocumentSession {
   protect() {
     const { document: doc, modified } = editor
     if (!isTauri() || !this.isActive || !this.tex) return
-    if (modified) recovery.schedule(doc, this.tex, this.path, this.name)
-    else void recovery.clear()
+    clearTimeout(this.#autosave)
+    if (!modified) return void recovery.clear()
+    recovery.schedule(doc, this.tex, this.path, this.name)
+    if (settings.autosave && this.path && !this.#hasFailed) this.#autosave = setTimeout(this.#saveQuietly, AUTOSAVE_PAUSE)
+  }
+
+  #autosave: ReturnType<typeof setTimeout> | undefined
+  /** L'enregistrement automatique attend qu'un enregistrement demandé réussisse : il répéterait la même erreur. */
+  #hasFailed = false
+
+  /** Enregistre sans prendre le clavier ni la place d'une autre opération. */
+  #saveQuietly = async () => {
+    if (!editor.modified) return
+    if (this.#busy) return this.protect()
+    this.#busy = true
+    try {
+      this.#hasFailed = !(await this.#save(this.path))
+    } finally {
+      this.#busy = false
+    }
   }
 
   /** Propose de reprendre un document perdu quand l'application s'est arrêtée brutalement. */

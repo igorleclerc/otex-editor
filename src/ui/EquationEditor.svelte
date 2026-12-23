@@ -1,5 +1,5 @@
 <script lang="ts">
-  import X from '@lucide/svelte/icons/x'
+  import Icon from './icons/Icon.svelte'
   import { MathfieldElement } from 'mathlive'
   import { tick } from 'svelte'
   import { mathError, PALETTES, PLACEHOLDER, symbolPreview } from '../editor/math'
@@ -134,7 +134,7 @@
     <header>
       <h2 id="equation-title">Éditeur d'équation</h2>
       <IconButton label="Fermer" onclick={() => request.answer(null)}>
-        <X size={14} strokeWidth={1.5} />
+        <Icon name="x" size={14} />
       </IconButton>
     </header>
     <div class="body">

@@ -1,21 +1,5 @@
 <script lang="ts">
-  import AlignCenter from '@lucide/svelte/icons/text-align-center'
-  import AlignJustify from '@lucide/svelte/icons/text-align-justify'
-  import AlignLeft from '@lucide/svelte/icons/text-align-start'
-  import ClipboardPaste from '@lucide/svelte/icons/clipboard-paste'
-  import Copy from '@lucide/svelte/icons/copy'
-  import Image from '@lucide/svelte/icons/image'
-  import List from '@lucide/svelte/icons/list'
-  import ListOrdered from '@lucide/svelte/icons/list-ordered'
-  import Quote from '@lucide/svelte/icons/text-quote'
-  import Replace from '@lucide/svelte/icons/replace'
-  import Scissors from '@lucide/svelte/icons/scissors'
-  import Search from '@lucide/svelte/icons/search'
-  import Sigma from '@lucide/svelte/icons/sigma'
-  import SmallCaps from '@lucide/svelte/icons/a-large-small'
-  import Subscript from '@lucide/svelte/icons/subscript'
-  import Superscript from '@lucide/svelte/icons/superscript'
-  import BookMarked from '@lucide/svelte/icons/book-marked'
+  import Icon from '../icons/Icon.svelte'
   import { setAlign, setFont, setFontSize, setStyle, toggleList, toggleQuote, type BlockStyle } from '../../editor/commands'
   import { editor } from '../../editor/editor.svelte'
   import { bibliography } from '../../state/bibliography.svelte'
@@ -49,10 +33,10 @@
 </script>
 
 <RibbonGroup label="Presse-papiers">
-  <RibbonButton large label="Coller" icon={ClipboardPaste} onclick={editor.paste} />
+  <RibbonButton large label="Coller" icon="clipboard-paste" onclick={editor.paste} />
   <div class="col">
-    <RibbonButton label="Couper" icon={Scissors} onclick={editor.cut} />
-    <RibbonButton label="Copier" icon={Copy} onclick={editor.copy} />
+    <RibbonButton label="Couper" icon="scissors" onclick={editor.cut} />
+    <RibbonButton label="Copier" icon="copy" onclick={editor.copy} />
   </div>
 </RibbonGroup>
 
@@ -76,9 +60,9 @@
       <IconButton label="Gras (Ctrl+B)" {...mark('strong')}><b>G</b></IconButton>
       <IconButton label="Italique (Ctrl+I)" {...mark('em')}><i>I</i></IconButton>
       <IconButton label="Souligné (Ctrl+U)" {...mark('underline')}><u>S</u></IconButton>
-      <IconButton label="Exposant" {...mark('superscript')}><Superscript {...icon} /></IconButton>
-      <IconButton label="Indice" {...mark('subscript')}><Subscript {...icon} /></IconButton>
-      <IconButton label="Petites capitales" {...mark('small_caps')}><SmallCaps {...icon} /></IconButton>
+      <IconButton label="Exposant" {...mark('superscript')}><Icon name="superscript" size={16} /></IconButton>
+      <IconButton label="Indice" {...mark('subscript')}><Icon name="subscript" size={16} /></IconButton>
+      <IconButton label="Petites capitales" {...mark('small_caps')}><Icon name="a-large-small" size={16} /></IconButton>
     </div>
   </div>
 </RibbonGroup>
@@ -89,20 +73,20 @@
       <IconButton
         label="Liste à puces"
         pressed={editor.list === 'bullet_list'}
-        onclick={() => editor.run(toggleList('bullet_list'))}><List {...icon} /></IconButton>
+        onclick={() => editor.run(toggleList('bullet_list'))}><Icon name="list" size={16} /></IconButton>
       <IconButton
         label="Liste numérotée"
         pressed={editor.list === 'ordered_list'}
-        onclick={() => editor.run(toggleList('ordered_list'))}><ListOrdered {...icon} /></IconButton>
+        onclick={() => editor.run(toggleList('ordered_list'))}><Icon name="list-ordered" size={16} /></IconButton>
       <IconButton
         label="Citation"
         pressed={editor.style === 'quote'}
-        onclick={() => editor.run(toggleQuote)}><Quote {...icon} /></IconButton>
+        onclick={() => editor.run(toggleQuote)}><Icon name="text-quote" size={16} /></IconButton>
     </div>
     <div class="row">
-      <IconButton label="Aligner à gauche" {...align('left')}><AlignLeft {...icon} /></IconButton>
-      <IconButton label="Centrer" {...align('center')}><AlignCenter {...icon} /></IconButton>
-      <IconButton label="Justifier" {...align('justify')}><AlignJustify {...icon} /></IconButton>
+      <IconButton label="Aligner à gauche" {...align('left')}><Icon name="text-align-start" size={16} /></IconButton>
+      <IconButton label="Centrer" {...align('center')}><Icon name="text-align-center" size={16} /></IconButton>
+      <IconButton label="Justifier" {...align('justify')}><Icon name="text-align-justify" size={16} /></IconButton>
     </div>
   </div>
 </RibbonGroup>
@@ -121,16 +105,16 @@
 </RibbonGroup>
 
 <RibbonGroup label="Insérer">
-  <RibbonButton large label="Équation" icon={Sigma} onclick={editor.insertEquation} />
-  <RibbonButton large label="Image" icon={Image} onclick={editor.insertImages} />
+  <RibbonButton large label="Équation" icon="sigma" onclick={editor.insertEquation} />
+  <RibbonButton large label="Image" icon="image" onclick={editor.insertImages} />
   <TableButton />
-  <RibbonButton large label="Citer" icon={BookMarked} onclick={() => bibliography.open()} />
+  <RibbonButton large label="Citer" icon="book-marked" onclick={() => bibliography.open()} />
 </RibbonGroup>
 
 <RibbonGroup label="Édition">
   <div class="col">
-    <RibbonButton label="Rechercher" icon={Search} onclick={searchPanel.find} />
-    <RibbonButton label="Remplacer" icon={Replace} onclick={searchPanel.replace} />
+    <RibbonButton label="Rechercher" icon="search" onclick={searchPanel.find} />
+    <RibbonButton label="Remplacer" icon="replace" onclick={searchPanel.replace} />
   </div>
 </RibbonGroup>
 

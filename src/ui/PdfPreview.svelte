@@ -1,7 +1,5 @@
 <script lang="ts">
-  import ArrowLeft from '@lucide/svelte/icons/arrow-left'
-  import ZoomIn from '@lucide/svelte/icons/zoom-in'
-  import ZoomOut from '@lucide/svelte/icons/zoom-out'
+  import Icon from './icons/Icon.svelte'
   import type { PDFDocumentProxy } from 'pdfjs-dist'
   import { onMount, tick } from 'svelte'
   import { editor } from '../editor/editor.svelte'
@@ -72,18 +70,18 @@
 <section class="preview" aria-label="Aperçu PDF">
   <div class="bar">
     <button type="button" class="secondary" onclick={ui.closePreview}>
-      <ArrowLeft size={14} strokeWidth={1.5} aria-hidden="true" />
+      <Icon name="arrow-left" size={14} />
       Revenir au document
     </button>
     {#if count}
       <span>Page {Math.min(page, count)} sur {count}</span>
       <div class="zoom">
         <IconButton label="Zoom arrière" disabled={!zoom.canZoomOut} onclick={zoom.out}>
-          <ZoomOut size={16} strokeWidth={1.5} />
+          <Icon name="zoom-out" size={16} />
         </IconButton>
         <span>{zoom.value} %</span>
         <IconButton label="Zoom avant" disabled={!zoom.canZoomIn} onclick={zoom.in}>
-          <ZoomIn size={16} strokeWidth={1.5} />
+          <Icon name="zoom-in" size={16} />
         </IconButton>
       </div>
     {/if}

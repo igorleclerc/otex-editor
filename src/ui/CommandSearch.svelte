@@ -1,6 +1,6 @@
 <script lang="ts">
+  import Icon from './icons/Icon.svelte'
   import { tick } from 'svelte'
-  import Search from '@lucide/svelte/icons/search'
   import { editor } from '../editor/editor.svelte'
   import { commandSearch } from '../state/command-search.svelte'
   import { ui } from '../state/ui.svelte'
@@ -44,7 +44,7 @@
 
 <div class="search">
   <label>
-    <Search size={14} strokeWidth={1.5} aria-hidden="true" />
+    <Icon name="search" size={14} />
     <input
       role="combobox"
       aria-label="Rechercher une commande"

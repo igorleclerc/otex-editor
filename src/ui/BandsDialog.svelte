@@ -1,5 +1,5 @@
 <script lang="ts">
-  import X from '@lucide/svelte/icons/x'
+  import Icon from './icons/Icon.svelte'
   import { isEmptyBand, SLOTS, slotText, type SlotKind } from '../editor/bands'
   import { editor } from '../editor/editor.svelte'
   import { FONTS } from '../editor/typography'
@@ -40,7 +40,7 @@
     >
       <header>
         <h2 id="bands-title">En-tête et pied de page</h2>
-        <IconButton label="Fermer" onclick={bandsDialog.close}><X size={14} strokeWidth={1.5} /></IconButton>
+        <IconButton label="Fermer" onclick={bandsDialog.close}><Icon name="x" size={14} /></IconButton>
       </header>
       <div class="body">
         <div class="page" aria-hidden="true" style:font-family={FONTS[editor.settings.font].css}>

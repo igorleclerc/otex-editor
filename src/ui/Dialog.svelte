@@ -1,5 +1,5 @@
 <script lang="ts">
-  import X from '@lucide/svelte/icons/x'
+  import Icon from './icons/Icon.svelte'
   import { dialog } from '../state/dialog.svelte'
   import IconButton from './IconButton.svelte'
   import Shortcut from './Shortcut.svelte'
@@ -23,7 +23,7 @@
     <header>
       <h2 id="dialog-title">{question.title}</h2>
       <IconButton label="Fermer" onclick={() => question.answer(question.cancel)}>
-        <X size={14} strokeWidth={1.5} />
+        <Icon name="x" size={14} />
       </IconButton>
     </header>
     {#if question.message}<p id="dialog-message">{question.message}</p>{/if}

@@ -1,14 +1,5 @@
 <script lang="ts">
-  import Eye from '@lucide/svelte/icons/eye'
-  import File from '@lucide/svelte/icons/file'
-  import Moon from '@lucide/svelte/icons/moon'
-  import MoveHorizontal from '@lucide/svelte/icons/move-horizontal'
-  import PanelBottom from '@lucide/svelte/icons/panel-bottom'
-  import PanelLeft from '@lucide/svelte/icons/panel-left'
-  import PanelRight from '@lucide/svelte/icons/panel-right'
-  import Sun from '@lucide/svelte/icons/sun'
-  import ZoomIn from '@lucide/svelte/icons/zoom-in'
-  import ZoomOut from '@lucide/svelte/icons/zoom-out'
+  import { settings } from '../../state/settings.svelte'
   import { ui } from '../../state/ui.svelte'
   import { zoom } from '../../state/zoom.svelte'
   import RibbonButton from './RibbonButton.svelte'
@@ -16,27 +7,27 @@
 </script>
 
 <RibbonGroup label="Disposition">
-  <RibbonButton large label="Document" icon={File} pressed={!ui.previewOpen} onclick={ui.closePreview} />
-  <RibbonButton large label="Aperçu PDF" icon={Eye} pressed={ui.previewOpen} onclick={ui.openPreview} />
+  <RibbonButton large label="Document" icon="file" pressed={!ui.previewOpen} onclick={ui.closePreview} />
+  <RibbonButton large label="Aperçu PDF" icon="eye" pressed={ui.previewOpen} onclick={ui.openPreview} />
 </RibbonGroup>
 
 <RibbonGroup label="Panneaux">
   <div class="col">
     <RibbonButton
       label="Plan du document"
-      icon={PanelLeft}
+      icon="panel-left"
       pressed={ui.outlineOpen}
       onclick={() => (ui.outlineOpen = !ui.outlineOpen)}
     />
     <RibbonButton
       label="Propriétés"
-      icon={PanelRight}
+      icon="panel-right"
       pressed={ui.sidePanelOpen}
       onclick={() => (ui.sidePanelOpen = !ui.sidePanelOpen)}
     />
     <RibbonButton
       label="Barre d'état"
-      icon={PanelBottom}
+      icon="panel-bottom"
       pressed={ui.statusBarOpen}
       onclick={() => (ui.statusBarOpen = !ui.statusBarOpen)}
     />
@@ -45,16 +36,16 @@
 
 <RibbonGroup label="Zoom">
   <div class="col">
-    <RibbonButton label="Zoom avant" icon={ZoomIn} onclick={zoom.in} />
-    <RibbonButton label="Zoom arrière" icon={ZoomOut} onclick={zoom.out} />
+    <RibbonButton label="Zoom avant" icon="zoom-in" onclick={zoom.in} />
+    <RibbonButton label="Zoom arrière" icon="zoom-out" onclick={zoom.out} />
   </div>
   <div class="col">
-    <RibbonButton label="Pleine page" icon={File} onclick={zoom.fitPage} />
-    <RibbonButton label="Largeur de page" icon={MoveHorizontal} onclick={zoom.fitWidth} />
+    <RibbonButton label="Pleine page" icon="file" onclick={zoom.fitPage} />
+    <RibbonButton label="Largeur de page" icon="move-horizontal" onclick={zoom.fitWidth} />
   </div>
 </RibbonGroup>
 
 <RibbonGroup label="Thème">
-  <RibbonButton large label="Clair" icon={Sun} pressed={ui.theme === 'light'} onclick={() => ui.setTheme('light')} />
-  <RibbonButton large label="Sombre" icon={Moon} pressed={ui.theme === 'dark'} onclick={() => ui.setTheme('dark')} />
+  <RibbonButton large label="Clair" icon="sun" pressed={!settings.isDark} onclick={() => settings.set({ theme: 'light' })} />
+  <RibbonButton large label="Sombre" icon="moon" pressed={settings.isDark} onclick={() => settings.set({ theme: 'dark' })} />
 </RibbonGroup>
