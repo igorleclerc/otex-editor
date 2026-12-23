@@ -83,7 +83,7 @@ function checkCitation(value: unknown) {
 /** Relit une citation copiée depuis l'éditeur. */
 function parseCitation({ dataset }: HTMLElement) {
   try {
-    const items = (JSON.parse(dataset.citation ?? '') as CitedItem[]).map(({ key, page }) => ({ key, page }))
+    const items = (JSON.parse(dataset.citation ?? '') as CitedItem[]).map(({ key, page, prose }) => ({ key, page, ...(prose === true && { prose }) }))
     checkCitation(items)
     return { items }
   } catch {
@@ -206,6 +206,8 @@ const nodes = {
       /** Tout ce que l'auteur peut citer. Le fichier `.otex` se suffit à lui-même. */
       sources: { default: [], validate: checkSources },
       citationStyle: { default: 'apa', validate: checkCitationStyle },
+      /** Le premier niveau de titre est un chapitre. Faux dans un article écrit en LaTeX. */
+      hasChapters: { default: true, validate: 'boolean' },
       /** Le modèle dont le document est parti. Un nom inconnu vient d'une autre version de l'application. */
       template: {
         default: null,
@@ -288,6 +290,25 @@ const nodes = {
     parseDOM: [{ tag: 'span[data-latex]', getAttrs: parseEquation }],
     toDOM: ({ attrs: { latex } }): DOMOutputSpec => ['span', { 'data-latex': latex }, latex],
   },
+  /** Du LaTeX que l'éditeur ne sait pas montrer autrement. Il se modifie comme du code, dans la page. */
+  latex_block: {
+    content: 'text*',
+    marks: '',
+    group: 'block',
+    code: true,
+    defining: true,
+    parseDOM: [{ tag: 'pre[data-latex-code]', preserveWhitespace: 'full' }],
+    toDOM: (): DOMOutputSpec => ['pre', { 'data-latex-code': '', spellcheck: 'false' }, 0],
+  },
+  /** Une commande LaTeX inconnue, dans une phrase. */
+  latex_inline: {
+    inline: true,
+    group: 'inline',
+    atom: true,
+    attrs: { latex: { validate: 'string' } },
+    parseDOM: [{ tag: 'code[data-latex-code]', getAttrs: (dom) => ({ latex: dom.textContent ?? '' }) }],
+    toDOM: ({ attrs: { latex } }): DOMOutputSpec => ['code', { 'data-latex-code': '' }, latex],
+  },
   /** Un appel de citation, comme « (Lamport, 1994) ». Son texte dépend du style de citation. */
   citation: {
     inline: true,
@@ -327,6 +348,8 @@ const nodes = {
   bibliography: {
     group: 'block',
     atom: true,
+    /** Le titre que LaTeX écrit de lui-même dans un fichier `.tex`. Sinon, c'est un titre ordinaire. */
+    attrs: { title: { default: '', validate: 'string' } },
     parseDOM: [{ tag: 'div[data-bibliography]' }],
     toDOM: (): DOMOutputSpec => ['div', { 'data-bibliography': '' }],
   },

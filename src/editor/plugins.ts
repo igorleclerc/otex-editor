@@ -25,6 +25,8 @@ import {
   leaveFootnote,
   skipFootnote,
 } from './footnote'
+import { latexInlineView } from './latex-inline-view'
+import { latexBlockView, latexPreviews, type Drawing, type Sketch } from './latex-preview'
 import { links } from './link'
 import { getNumbers, getOutline } from './outline'
 import { pagesBefore, pagination, type Layout } from './pagination'
@@ -48,7 +50,8 @@ function numberDecorations(doc: Node) {
     .filter((item) => item.number)
     .map((item) =>
       Decoration.node(item.pos, item.pos + doc.nodeAt(item.pos)!.nodeSize, {
-        'data-number': item.level === 1 ? `Chapitre ${item.number}` : item.number,
+        'data-number': item.level === 1 && doc.attrs.hasChapters ? `Chapitre ${item.number}` : item.number,
+        ...(!doc.attrs.hasChapters && { class: 'section' }),
       }),
     )
   const numbers = new Map(
@@ -89,8 +92,8 @@ const numbering: Plugin<DecorationSet> = new Plugin({
 /** Garde de quoi écrire après une image, un tableau, une équation ou la liste des références à la fin du document. */
 const lastParagraph = new Plugin({
   appendTransaction: (transactions, _, { doc, tr }) => {
-    const { figure, figure_row, table_figure, equation, bibliography, contents, paragraph } = nodes
-    const isStuck = [figure, figure_row, table_figure, equation, bibliography, contents].some((type) => type === doc.lastChild!.type)
+    const { figure, figure_row, table_figure, equation, bibliography, contents, latex_block, paragraph } = nodes
+    const isStuck = [figure, figure_row, table_figure, equation, bibliography, contents, latex_block].some((type) => type === doc.lastChild!.type)
     return isStuck && transactions.some((change) => change.docChanged) ? tr.insert(doc.content.size, paragraph.create()) : null
   },
 })
@@ -122,6 +125,8 @@ interface Handlers {
   onEditCrossReference: () => void
   /** L'utilisateur ouvre un lien. */
   onOpenLink: (href: string) => void
+  /** Dessine des blocs LaTeX avec les réglages du fichier. */
+  onDrawLatex: (sketches: Sketch[]) => Promise<(Drawing | null)[] | null>
 }
 
 export const createPlugins = ({
@@ -132,6 +137,7 @@ export const createPlugins = ({
   onGoTo,
   onEditCrossReference,
   onOpenLink,
+  onDrawLatex,
 }: Handlers) => [
   inputRules({
     rules: [
@@ -172,6 +178,8 @@ export const createPlugins = ({
       nodeViews: {
         equation: equationView,
         inline_equation: equationView,
+        latex_inline: latexInlineView,
+        latex_block: latexBlockView,
         citation: citationView,
         bibliography: bibliographyView,
         contents: contentsView,
@@ -181,6 +189,7 @@ export const createPlugins = ({
   }),
   references(),
   contents(),
+  latexPreviews(onDrawLatex),
   crossReferenceTexts(),
   links(onOpenLink),
   footnotes(),

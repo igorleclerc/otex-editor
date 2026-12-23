@@ -187,6 +187,17 @@
       text-transform: uppercase;
       content: attr(data-number);
     }
+    h1.section {
+      margin: 28px 0 12px;
+    }
+    h1.section[data-number]::before {
+      display: inline;
+      margin-right: 0.6em;
+      color: inherit;
+      font-size: 1em;
+      font-weight: inherit;
+      letter-spacing: 0;
+    }
     h2,
     h3 {
       margin: 20px 0 8px;
@@ -637,6 +648,59 @@
     }
     .small-caps {
       font-variant-caps: small-caps;
+    }
+    .latex-block {
+      margin: 0 0 12px;
+    }
+    .latex-block > img {
+      display: none;
+      width: 100%;
+      cursor: pointer;
+      border-radius: var(--radius-sm);
+    }
+    .latex-block > img:hover {
+      outline: 1px solid var(--line-strong);
+      outline-offset: 4px;
+    }
+    .latex-block.drawn > img {
+      display: block;
+    }
+    .latex-block.drawn > pre {
+      display: none;
+    }
+    pre[data-latex-code] {
+      position: relative;
+      margin: 0;
+      padding: 8px 56px 8px 12px;
+      border-radius: var(--radius-sm);
+      background: #f3f3f3;
+      color: #3d3d3d;
+      font: 400 12px/1.5 var(--mono);
+      text-align: left;
+      white-space: pre-wrap;
+      overflow-wrap: anywhere;
+    }
+    pre[data-latex-code]::after {
+      content: 'LaTeX';
+      position: absolute;
+      top: 8px;
+      right: 12px;
+      color: #767676;
+      font: 400 11px/18px var(--sans);
+    }
+    .latex-inline input {
+      max-width: 100%;
+      padding: 1px 4px;
+      border: 0;
+      border-radius: var(--radius-sm);
+      background: #f3f3f3;
+      color: #3d3d3d;
+      font: 400 12px/1.4 var(--mono);
+      box-sizing: content-box;
+    }
+    .latex-inline input:focus-visible,
+    .latex-inline.ProseMirror-selectednode input {
+      outline: 2px solid var(--accent);
     }
   }
 </style>

@@ -12,7 +12,7 @@ use hayagriva::types::{
     Date, EntryType, FormatString, MaybeTyped, PageRanges, Person, Publisher, QualifiedUrl,
 };
 use hayagriva::{
-    BibliographyDriver, BibliographyRequest, CitationItem, CitationRequest, ElemChild,
+    BibliographyDriver, BibliographyRequest, CitationItem, CitationRequest, CitePurpose, ElemChild,
     ElemChildren, Entry, Formatted, LocatorPayload, SpecificLocator,
 };
 use serde::{Deserialize, Serialize};
@@ -106,6 +106,9 @@ pub struct Fields {
 pub struct CitedItem {
     key: String,
     page: String,
+    /// L'auteur fait partie de la phrase : « Lamport (1994) ».
+    #[serde(default)]
+    prose: bool,
 }
 
 /// Un morceau de texte et sa mise en forme.
@@ -168,7 +171,12 @@ pub fn format_references(
                 let page = item.page.trim();
                 let locator = (!page.is_empty())
                     .then_some(SpecificLocator(Locator::Page, LocatorPayload::Str(page)));
-                Some(CitationItem::with_locator(entry, locator))
+                let cited = CitationItem::with_locator(entry, locator);
+                Some(if item.prose {
+                    cited.kind(CitePurpose::Prose)
+                } else {
+                    cited
+                })
             })
             .collect();
         driver.citation(CitationRequest::new(items, csl, locale(), &LOCALES, None));

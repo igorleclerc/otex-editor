@@ -30,13 +30,13 @@ pub async fn import_sources(window: WebviewWindow) -> Result<Option<Vec<Source>>
 }
 
 /// Les anciens fichiers ne sont pas en UTF-8 mais en Latin-1, où chaque octet est un caractère.
-fn decode(contents: Vec<u8>) -> String {
+pub fn decode(contents: Vec<u8>) -> String {
     let text = String::from_utf8(contents)
         .unwrap_or_else(|error| error.into_bytes().into_iter().map(char::from).collect());
     text.trim_start_matches('\u{feff}').to_string()
 }
 
-fn read(contents: &str) -> Result<Vec<Source>, String> {
+pub fn read(contents: &str) -> Result<Vec<Source>, String> {
     let bibliography = Bibliography::parse(contents).map_err(|error| describe(&error, contents))?;
     Ok(bibliography.iter().filter_map(to_source).collect())
 }

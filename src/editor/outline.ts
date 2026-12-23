@@ -73,24 +73,58 @@ export function listEntries(doc: Node, kind: ListKind, depth: number): ListEntry
 /**
  * Numérote les figures, les tableaux ou les équations comme LaTeX : « 2.1 » dans un chapitre, « 1 » avant le premier.
  * Les clés sont les positions des éléments. Chaque type a son propre compteur.
+ * `onRaw` reçoit les noms et le numéro des éléments écrits en LaTeX.
  */
-export function getNumbers(doc: Node, type: 'figure' | 'table_figure' | 'equation'): Map<number, string> {
+export function getNumbers(
+  doc: Node,
+  type: RawItem['type'],
+  onRaw?: (labels: string[], number: string, pos: number) => void,
+): Map<number, string> {
   const numbers = new Map<number, string>()
   let chapter = 0
   let count = 0
+  const next = () => (chapter ? `${chapter}.${++count}` : `${++count}`)
   doc.descendants((node, pos) => {
     if (node.type.name === 'figure_row') return true
+    if (node.type.name === 'latex_block') {
+      for (const item of rawItems(node.textContent)) if (item.type === type) onRaw ? onRaw(item.labels, next(), pos) : next()
+    }
     if (!node.attrs.numbered) return false
-    if (node.type.name === 'heading' && node.attrs.level === 1) {
+    if (node.type.name === 'heading' && node.attrs.level === 1 && doc.attrs.hasChapters) {
       chapter++
       count = 0
     } else if (node.type.name === type) {
-      count++
-      numbers.set(pos, chapter ? `${chapter}.${count}` : `${count}`)
+      numbers.set(pos, next())
     }
     return false
   })
   return numbers
+}
+
+/** Un élément que LaTeX numérote dans un bloc de code. */
+export interface RawItem {
+  type: 'figure' | 'table_figure' | 'equation'
+  /** Le nom que lui donne le code. */
+  labels: string[]
+}
+
+/** Les éléments numérotés d'un bloc de LaTeX, pour y renvoyer et ne pas décaler les suivants. */
+export function rawItems(latex: string): RawItem[] {
+  const items: RawItem[] = []
+  const labelsIn = (text: string) => [...text.matchAll(/\\label\s*\{([^{}]*)\}/g)].map(([, label]) => label)
+  for (const [, name, body] of latex.matchAll(/\\begin\{(figure|table|equation|align|gather|multline)\*?\}([^]*?)\\end\{\1\*?\}/g)) {
+    if (name === 'figure' || name === 'table') {
+      const type = name === 'figure' ? 'figure' : 'table_figure'
+      const outer = body.replace(/\\begin\{sub(figure|table)\}[^]*?\\end\{sub\1\}/g, '')
+      // Le nom suit la légende à laquelle il se rapporte.
+      const [, ...captions] = outer.split(/\\caption\s*(?=[[{])/)
+      for (const caption of captions) items.push({ type, labels: labelsIn(caption) })
+    } else if (!latex.includes(`\\begin{${name}*}`)) {
+      const rows = /align|gather/.test(name) ? body.split('\\\\') : [body]
+      for (const row of rows) if (!/\\(nonumber|notag)\b/.test(row)) items.push({ type: 'equation', labels: labelsIn(row) })
+    }
+  }
+  return items
 }
 
 export interface Statistics {

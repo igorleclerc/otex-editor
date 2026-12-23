@@ -30,6 +30,7 @@ import { schema, type EquationAlign, type SideAlign, type MarkName, type TableBo
 import { sheetOf, type SheetSettings } from './sheet'
 import type { CitationStyle, Source } from './sources'
 import type { TitlePage } from './title-page'
+import { texRefusal } from './to-tex'
 import { activeCellAlign, activeTable } from './table'
 import { messageOf } from '../state/error'
 import type { FontId } from './typography'
@@ -92,10 +93,14 @@ class Editor {
         onGoTo: (pos) => this.goTo(pos),
         onEditCrossReference: () => crossReference.open(),
         onOpenLink: (href) => this.openLink(href),
+        // Chargé à part : ce module a lui-même besoin de l'éditeur.
+        onDrawLatex: async (sketches) => (await import('../state/latex-previews')).drawLatex(sketches),
       }),
     }),
   )
   #view: EditorView | null = null
+  /** Le document vient d'un fichier `.tex`, qui ne sait pas garder tous les réglages. */
+  isTex = $state(false)
   #doc = $derived(this.#state.doc)
 
   /** Le document tel qu'il a été enregistré ou ouvert pour la dernière fois. */
@@ -176,6 +181,11 @@ class Editor {
       state: untrack(() => this.#state),
       attributes: { 'aria-label': 'Document', 'aria-multiline': 'true', role: 'textbox', spellcheck: 'false' },
       dispatchTransaction: (tr) => {
+        const refusal = this.isTex ? texRefusal(tr.steps) : null
+        if (refusal) {
+          void dialog.notify('Réglage indisponible', refusal)
+          return
+        }
         this.#state = view.state.apply(tr)
         view.updateState(this.#state)
       },
@@ -193,7 +203,8 @@ class Editor {
   }
 
   /** Remplace le document. L'historique repart de zéro. */
-  load(doc: Node) {
+  load(doc: Node, isTex = false) {
+    this.isTex = isTex
     this.#state = EditorState.create({ doc, plugins: this.#state.plugins })
     this.#saved = doc
     this.#view?.updateState(this.#state)

@@ -47,6 +47,10 @@ GitHub construit les installateurs, les signe et les publie dans **Releases**. A
 
 La signature demande deux secrets du dépôt, `TAURI_SIGNING_PRIVATE_KEY` et `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. Sans la clé privée, les applications installées refuseraient toute mise à jour : il faut la garder en lieu sûr. La clé publique est dans `src-tauri/tauri.conf.json`.
 
+## Fichiers LaTeX
+
+OTex ouvre aussi les fichiers `.tex` et travaille directement dedans. Les passages que l'on ne touche pas sont réécrits à l'identique, et le LaTeX inconnu s'affiche comme du code, modifiable dans la page. Le PDF suit les réglages du fichier, avec ses images, ses chapitres et sa bibliographie BibTeX. Tectonic ne sait pas empêcher un document d'écrire des fichiers : OTex demande donc, une fois par dossier, si l'auteur est de confiance.
+
 ## Structure
 
 ```

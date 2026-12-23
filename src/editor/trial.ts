@@ -134,6 +134,8 @@ export const trialDocuments = [10, 11, 12].map((fontSize) =>
     list('bullet_list'),
     list('ordered_list'),
     schema.node('blockquote', null, paragraph()),
+    schema.node('latex_block', null, schema.text('\\bigskip')),
+    schema.node('paragraph', null, schema.node('latex_inline', { latex: '\\LaTeX{}' })),
     schema.node('page_break'),
     paragraph(),
   ]),

@@ -48,12 +48,13 @@ export const citationView: NodeViewConstructor = (initial, _view, _getPos, decor
 }
 
 /** La liste des références. La pagination peut la couper entre deux références. */
-export const bibliographyView: NodeViewConstructor = (node, _view, _getPos, decorations): NodeView => {
+export const bibliographyView: NodeViewConstructor = (node, view, _getPos, decorations): NodeView => {
   const dom = document.createElement('div')
   dom.className = 'bibliography'
   dom.contentEditable = 'false'
   let drawn = ''
   let references: References | undefined
+  const { title } = node.attrs
 
   const draw = (decorations: readonly Decoration[]) => {
     const specs = specsOf(decorations)
@@ -78,7 +79,16 @@ export const bibliographyView: NodeViewConstructor = (node, _view, _getPos, deco
           entry.append(number)
         }
         entry.append(...spanElements(text))
-        return breaks.includes(i) ? [createSpacer({ inline: false }), entry] : [entry]
+        let block = entry
+        if (title && !i) {
+          // Le titre et la première source restent sur la même page.
+          const heading = document.createElement('h1')
+          heading.classList.toggle('section', !view.state.doc.attrs.hasChapters)
+          heading.textContent = title
+          block = document.createElement('div')
+          block.append(heading, entry)
+        }
+        return breaks.includes(i) ? [createSpacer({ inline: false }), block] : [block]
       }),
     )
     dom.classList.toggle('empty', !next.list.length)
