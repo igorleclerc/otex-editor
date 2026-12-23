@@ -7,6 +7,7 @@ import { layoutOf, type PageLayout } from '../editor/page-layout'
 import type { TexFile } from '../editor/to-tex'
 import { keep, recall } from './drawing-store'
 import { preambleOf } from './known-drawings'
+import { latexWork } from './latex-work.svelte'
 import { isTrusted } from './trust'
 
 /** À changer quand la mesure change : les anciennes ne valent plus rien. */
@@ -57,7 +58,7 @@ export async function measureLayout(tex: TexFile, path: string | null) {
   if (measured.has(name)) return
   measured.add(name)
   try {
-    const pages = await readPages(await invoke<ArrayBuffer>('draw_latex', { latex: probeLatex(preamble), texFile: path }))
+    const pages = await latexWork.during(invoke<ArrayBuffer>('draw_latex', { latex: probeLatex(preamble), texFile: path }).then(readPages))
     const layout = measureProbe(pages, guess, doc.attrs.hasChapters)
     if (!layout) return
     void keep(new Map([[name, layout]]))

@@ -16,7 +16,7 @@ OTex works directly in `.tex` files. It creates them, and it opens the ones writ
 - **Export to PDF offline.** The LaTeX engine ships with the application: there is no distribution to install.
 - **Open any `.tex`.** Title pages, tables, boxes and TikZ figures appear in the page. The passages you do not touch are written back exactly as they were. Chapters kept in their own files with `\input` or `\include` are shown and edited in place, and saved in their own file.
 
-Planned for later: glossary, two-column layout, focus mode, endnotes, code blocks, a LaTeX code view.
+Planned for later: tables from other editors edited cell by cell, glossary, two-column layout, focus mode, endnotes, code blocks, a LaTeX code view.
 
 ## Run it from source
 

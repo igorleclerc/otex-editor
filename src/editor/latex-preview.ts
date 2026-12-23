@@ -7,7 +7,7 @@ import { inlineText, paint, toDom, type PaintContext, type Painted, type Paintin
 import { noDefinitions } from './latex-macros'
 import { rawItems } from './outline'
 import { createSpacer } from './page-spacer'
-import { citationId, referencesKey, type References } from './references'
+import { citationId, referencesKey, type Known, type References } from './references'
 import { captionName, layoutOf } from './page-layout'
 import { PX_PER_PT } from './typography'
 import { schema } from './schema'
@@ -96,6 +96,15 @@ class Paintings {
   }
 }
 
+const known = new WeakMap<LatexSettings, Paintings>()
+
+/** Un même document se lit plusieurs fois à l'ouverture : ce qui est dessiné sert à chaque fois. */
+function paintingsOf(settings: LatexSettings): Paintings {
+  let paintings = known.get(settings)
+  if (!paintings) known.set(settings, (paintings = new Paintings(settings)))
+  return paintings
+}
+
 /** La taille du texte et le nom des légendes. */
 function lookOf(doc: Node) {
   const layout = layoutOf(doc.attrs)
@@ -144,7 +153,7 @@ function readBlocks(doc: Node, paintings: Paintings, lookups: Lookups): Map<numb
 
 /** Les blocs que seul LaTeX sait dessiner. */
 export const findSketches = (doc: Node, settings = NO_SETTINGS): Sketch[] =>
-  [...readBlocks(doc, new Paintings(settings), NO_LOOKUPS).values()].flatMap(({ sketch }) => sketch ?? [])
+  [...readBlocks(doc, paintingsOf(settings), NO_LOOKUPS).values()].flatMap(({ sketch }) => sketch ?? [])
 
 /**
  * Un document dont chaque page contient un bloc, à la largeur du texte. Une figure n'y flotte pas : LaTeX
@@ -209,7 +218,6 @@ interface State {
   decorations: DecorationSet
 }
 interface News {
-  settings?: LatexSettings
   drawings?: ReadonlyMap<string, DrawingResult>
   isRefused?: boolean
   open?: number
@@ -252,10 +260,6 @@ export const selectLatexBeside =
     return true
   }
 
-/** Donne à la page les commandes du fichier, et les schémas déjà dessinés un autre jour. */
-export const showLatex = (state: EditorState, settings: LatexSettings, drawings: ReadonlyMap<string, DrawingResult>): EditorState =>
-  state.apply(state.tr.setMeta(key, { settings, drawings } satisfies News))
-
 export const latexSettings = (state: EditorState) => key.getState(state)!.paintings.settings
 
 /** Vrai si un bloc a changé d'aspect, donc de hauteur. */
@@ -294,8 +298,11 @@ export function latexPreviews(draw: (sketches: Sketch[]) => Promise<DrawingResul
   return new Plugin<State>({
     key,
     state: {
-      init: (_, state) =>
-        complete(state.doc, { paintings: new Paintings(NO_SETTINGS), drawings: new Map(), isRefused: false, open: null }, referencesKey.getState(state)?.references),
+      // Les commandes du fichier, et les schémas déjà dessinés un autre jour.
+      init: (config, state) => {
+        const { latex = NO_SETTINGS, drawings = new Map() } = config as Known
+        return complete(state.doc, { paintings: paintingsOf(latex), drawings, isRefused: false, open: null }, referencesKey.getState(state)?.references)
+      },
       apply: (tr, value, before, after) => {
         const news = tr.getMeta(key) as News | undefined
         const references = referencesKey.getState(after)?.references
@@ -306,7 +313,7 @@ export function latexPreviews(draw: (sketches: Sketch[]) => Promise<DrawingResul
         const opened = news?.open ?? (value.open === null ? null : tr.mapping.map(value.open))
         const next = complete(tr.doc, {
           open: inside === opened ? inside : null,
-          paintings: news?.settings ? new Paintings(news.settings) : value.paintings,
+          paintings: value.paintings,
           drawings: news?.drawings ? new Map([...value.drawings, ...news.drawings]) : value.drawings,
           isRefused: news?.isRefused ?? value.isRefused,
         }, references)

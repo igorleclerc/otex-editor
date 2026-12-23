@@ -9,6 +9,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { svelte } from '@sveltejs/vite-plugin-svelte'
 import { createServer } from 'vite'
+import { popularDocuments } from './popular-latex.mjs'
 
 const folder = fileURLToPath(new URL('../src-tauri/binaries/', import.meta.url))
 const cache = join(folder, 'latex-cache')
@@ -26,7 +27,7 @@ async function trialDocuments() {
   })
   try {
     const { trialLatex } = await vite.ssrLoadModule('/src/editor/trial.ts')
-    return trialLatex()
+    return [...trialLatex(), ...popularDocuments.map((source) => ({ source, images: [] }))]
   } finally {
     await vite.close()
   }

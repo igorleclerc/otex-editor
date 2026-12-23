@@ -6,8 +6,8 @@ import type { Node } from 'prosemirror-model'
 import { editor } from '../editor/editor.svelte'
 import { newTexFile, writeTex, type TexFile } from '../editor/to-tex'
 import { createDocument, type TemplateId } from '../editor/templates'
-import type { DrawingResult } from '../editor/latex-preview'
 import { splitParts } from '../editor/parts'
+import { prepareReferences, type Known } from '../editor/references'
 import { dialog } from './dialog.svelte'
 import { knownDrawings } from './known-drawings'
 import { measureLayout, withKnownLayout } from './page-layout'
@@ -123,8 +123,8 @@ class DocumentSession {
     return answer === 'discard'
   }
 
-  #show(doc: Node, path: string | null, tex: TexFile = newTexFile(doc), drawings?: ReadonlyMap<string, DrawingResult>) {
-    editor.load(doc, !tex.native, tex.latex, drawings)
+  #show(doc: Node, path: string | null, tex: TexFile = newTexFile(doc), known?: Pick<Known, 'drawings' | 'references'>) {
+    editor.load(doc, !tex.native, { latex: tex.latex, ...known })
     this.tex = tex
     this.path = path
     this.#parts = new Map(tex.parts.map(({ path, contents }) => [path, contents]))
@@ -134,6 +134,12 @@ class DocumentSession {
     this.isActive = true
     ui.closePreview()
     ui.homeOpen = false
+  }
+
+  /** Ce qui peut être prêt avant que la page s'affiche. Un échec n'empêche pas d'ouvrir le document. */
+  async #prepare(doc: Node, tex: TexFile): Promise<Pick<Known, 'drawings' | 'references'>> {
+    const [drawings, references] = await Promise.all([knownDrawings(doc, tex), prepareReferences(doc).catch(() => undefined)])
+    return { drawings, references }
   }
 
   /** Montre l'écran d'attente jusqu'à ce que la page soit dessinée. Il reçoit aussi les clics impatients. */
@@ -155,7 +161,7 @@ class DocumentSession {
   async #showFile({ path, contents }: OpenedFile) {
     const { doc: read, tex } = await openTex(path, contents)
     const doc = await withKnownLayout(read, tex)
-    this.#show(doc, path, tex, await knownDrawings(doc, tex))
+    this.#show(doc, path, tex, await this.#prepare(doc, tex))
     void measureLayout(tex, path)
     void recent.note(path, doc.attrs.template)
   }
@@ -249,7 +255,7 @@ class DocumentSession {
             const { path, has_file, contents, sources } = await recovery.open(id)
             const { doc: read, tex } = await openTex(path, contents, sources)
             const doc = await withKnownLayout(read, tex)
-            this.#show(doc, has_file ? path : null, tex, await knownDrawings(doc, tex))
+            this.#show(doc, has_file ? path : null, tex, await this.#prepare(doc, tex))
             recovery.start(id)
             editor.markUnsaved()
             void measureLayout(tex, this.path)

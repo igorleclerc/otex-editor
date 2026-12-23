@@ -31,6 +31,10 @@ interface Break {
 
 const key = new PluginKey<DecorationSet>('pagination')
 
+/** Une mise en page plus longue se sentirait dans la frappe, en millisecondes. */
+const SMOOTH = 25
+const LONGEST_WAIT = 600
+
 function spacersFor(doc: Node, breaks: Break[]) {
   return DecorationSet.create(
     doc,
@@ -441,7 +445,10 @@ export function pagination(onLayout: (layout: Layout) => void) {
     },
     view: (view) => {
       let frame = 0
+      let timer: ReturnType<typeof setTimeout> | undefined
       let stale = true
+      /** Le temps que prend la mise en page de ce document, en millisecondes. */
+      let cost = 0
       let last: Layout | null = null
 
       /** Lit et place les éléments à 100 %, quel que soit le grossissement choisi. */
@@ -478,9 +485,11 @@ export function pagination(onLayout: (layout: Layout) => void) {
         frame = 0
         // Une touche morte (^, ¨) ou un IME est en cours : on attend la fin de la saisie.
         if (view.composing) return
-        if (stale) {
+        if (stale && !timer) {
           stale = false
+          const start = performance.now()
           paginate()
+          cost = performance.now() - start
         }
         const pages = key.getState(view.state)!.find().length + 1 + pagesBefore(view.state.doc)
         let y = 0
@@ -490,6 +499,14 @@ export function pagination(onLayout: (layout: Layout) => void) {
       }
       const schedule = () => {
         frame ||= requestAnimationFrame(run)
+      }
+      /** Dans un long document, la mise en page attend une pause dans la frappe : elle retiendrait chaque lettre. */
+      const postpone = () => {
+        clearTimeout(timer)
+        timer = setTimeout(() => {
+          timer = undefined
+          schedule()
+        }, Math.min(cost * 3, LONGEST_WAIT))
       }
       const refresh = () => {
         stale = true
@@ -506,9 +523,17 @@ export function pagination(onLayout: (layout: Layout) => void) {
           // Le texte des citations arrive après coup et change la longueur des lignes.
           if (referencesKey.getState(previous) !== referencesKey.getState(view.state)) stale = true
           if (previewsChanged(previous, view.state)) stale = true
+          const { doc } = view.state
+          // Un autre document, ou la mise en page que LaTeX vient de mesurer : rien n'est à sa place.
+          const isOther = previous.doc.firstChild !== doc.firstChild && previous.doc.lastChild !== doc.lastChild
+          if (isOther || previous.doc.attrs.layout !== doc.attrs.layout) {
+            clearTimeout(timer)
+            timer = undefined
+          } else if (cost > SMOOTH && previous.doc !== doc) postpone()
           schedule()
         },
         destroy: () => {
+          clearTimeout(timer)
           cancelAnimationFrame(frame)
           document.fonts.removeEventListener('loadingdone', refresh)
           view.dom.removeEventListener('compositionend', refresh)

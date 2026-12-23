@@ -3,6 +3,7 @@ import { sketchesToLatex, type DrawingResult, type Sketch } from '../editor/late
 import { editor } from '../editor/editor.svelte'
 import { session } from './document.svelte'
 import { labelsOf, preambleOf, rememberDrawings } from './known-drawings'
+import { latexWork } from './latex-work.svelte'
 import { measureLayout } from './page-layout'
 import { isTrusted } from './trust'
 
@@ -59,6 +60,9 @@ async function compileApart(sketches: Sketch[]): Promise<DrawingResult[]> {
 export async function drawLatex(sketches: Sketch[]): Promise<DrawingResult[] | null> {
   const { tex, path } = session
   if (!isTauri() || !tex || (path && refused.has(path))) return null
+  // La question attend que la page soit visible : la poser plus tôt retarderait l'ouverture d'un long document.
+  while (session.opening !== null && !(await isTrusted(path, tex, editor.document, false))) await new Promise((resolve) => setTimeout(resolve, 50))
+  if (session.tex !== tex) return null
   if (!(await isTrusted(path, tex, editor.document))) {
     if (path) refused.add(path)
     return null
@@ -66,7 +70,7 @@ export async function drawLatex(sketches: Sketch[]): Promise<DrawingResult[] | n
   const { document: doc } = editor
   // Si l'auteur vient d'être accepté.
   await measureLayout(tex, path)
-  const results = await compileApart(sketches)
+  const results = await latexWork.during(compileApart(sketches))
   rememberDrawings(doc, tex, sketches, results)
   return results
 }

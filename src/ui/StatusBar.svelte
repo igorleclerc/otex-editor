@@ -3,6 +3,7 @@
   import { locale, t } from '../i18n/index.svelte'
   import { setDocumentAttr } from '../editor/commands'
   import { editor } from '../editor/editor.svelte'
+  import { latexWork } from '../state/latex-work.svelte'
   import { pdf } from '../state/pdf.svelte'
   import { zoom } from '../state/zoom.svelte'
   import IconButton from './IconButton.svelte'
@@ -29,6 +30,7 @@
     }
   />
   <div class="compile">
+    {#if latexWork.isRunning}<span class="work" role="status">{t('Mise en page et schémas en cours…')}</span>{/if}
     {#if pdf.compiling || pdf.exported || pdf.status === 'error'}<PdfStatus />{/if}
   </div>
   <div class="zoom" role="group" aria-label={t('Zoom')}>
@@ -51,7 +53,22 @@
     font: var(--ui-caption);
   }
   .compile {
+    display: flex;
+    gap: var(--space-5);
     margin-left: auto;
+  }
+  .work {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .work::before {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--accent);
+    content: '';
   }
   .zoom {
     display: flex;
