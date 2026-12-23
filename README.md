@@ -4,6 +4,8 @@ A modern, simple editor for LaTeX: you write on the page, as it will be printed,
 
 OTex works directly in `.tex` files. It creates them, and it opens the ones written elsewhere.
 
+**[Read the documentation](https://igorleclerc.github.io/otex-editor/)**
+
 > OTex Editor is still in its 0.x versions. Keep a copy of important documents.
 
 ## What it does
@@ -81,6 +83,7 @@ src/ui/ribbon/      The ribbon, one file per tab
 src/state/          The shared state of the interface
 src/assets/fonts/   The document fonts (each with its licence)
 src-tauri/dictionaries/  The spelling dictionaries (each with its licence)
+docs/               The documentation site (VitePress), published by GitHub Actions
 ```
 
 Code comments are in French for now. Contributions in English are welcome.
