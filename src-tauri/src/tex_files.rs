@@ -99,7 +99,8 @@ fn find_image(root: &Path, name: &str, folders: &[String]) -> Option<PathBuf> {
     std::iter::once("")
         .chain(folders.iter().map(String::as_str))
         .flat_map(|folder| {
-            ["", ".pdf", ".png", ".jpg", ".jpeg"].map(|end| root.join(folder).join(format!("{name}{end}")))
+            ["", ".pdf", ".png", ".jpg", ".jpeg"]
+                .map(|end| root.join(folder).join(format!("{name}{end}")))
         })
         .find(|path| is_picture(path) && path.is_file())
         .filter(|path| fs::metadata(path).is_ok_and(|data| data.len() <= LARGEST_IMAGE))

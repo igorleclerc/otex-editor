@@ -519,17 +519,17 @@ export function pagination(onLayout: (layout: Layout) => void) {
       schedule()
       return {
         update: (_, previous) => {
-          const wasStale = stale
           if (previous.doc !== view.state.doc) stale = true
           // Le texte des citations arrive après coup et change la longueur des lignes.
           if (referencesKey.getState(previous) !== referencesKey.getState(view.state)) stale = true
           if (previewsChanged(previous, view.state)) stale = true
-          const { firstChild, lastChild } = previous.doc
-          const isOther = firstChild !== view.state.doc.firstChild && lastChild !== view.state.doc.lastChild
-          if (isOther) {
+          const { doc } = view.state
+          // Un autre document, ou la mise en page que LaTeX vient de mesurer : rien n'est à sa place.
+          const isOther = previous.doc.firstChild !== doc.firstChild && previous.doc.lastChild !== doc.lastChild
+          if (isOther || previous.doc.attrs.layout !== doc.attrs.layout) {
             clearTimeout(timer)
             timer = undefined
-          } else if (cost > SMOOTH && stale && (!wasStale || previous.doc !== view.state.doc)) postpone()
+          } else if (cost > SMOOTH && previous.doc !== doc) postpone()
           schedule()
         },
         destroy: () => {

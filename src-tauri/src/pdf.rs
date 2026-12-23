@@ -123,6 +123,7 @@ impl Compiler {
         };
         let archive = BufReader::with_capacity(1 << 17, archive);
         tar::Archive::new(GzDecoder::new(archive)).unpack(&temporary)?;
+        self.keep_downloads(&temporary);
         File::create(temporary.join(INSTALLED))?;
         remove_if_present(&self.cache)?;
         fs::rename(&temporary, &self.cache)?;
@@ -135,22 +136,55 @@ impl Compiler {
         self.cache.join(INSTALLED).exists()
     }
 
-    fn remove_older_files(&self) {
-        let Some(siblings) = self
+    /// Les fichiers LaTeX laissés par d'autres versions de l'application.
+    fn older_caches(&self) -> Vec<PathBuf> {
+        let siblings = self
             .cache
             .parent()
-            .and_then(|parent| fs::read_dir(parent).ok())
-        else {
-            return;
-        };
-        for sibling in siblings.flatten() {
-            let is_ours = sibling
-                .file_name()
-                .to_string_lossy()
-                .starts_with("tectonic");
-            if is_ours && sibling.path() != self.cache {
-                let _ = fs::remove_dir_all(sibling.path());
+            .and_then(|parent| fs::read_dir(parent).ok());
+        siblings
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter(|sibling| {
+                sibling
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with("tectonic")
+            })
+            .map(|sibling| sibling.path())
+            .filter(|path| *path != self.cache)
+            .collect()
+    }
+
+    /// Reprend les extensions que les documents de l'utilisateur ont fait télécharger : sans elles, chaque
+    /// mise à jour les redemanderait, et ses schémas mettraient longtemps à revenir.
+    /// Le nom d'un dossier est l'empreinte de sa distribution LaTeX : son contenu ne change jamais.
+    fn keep_downloads(&self, target: &Path) {
+        let distributions = fs::read_dir(target.join("bundles/data"));
+        for distribution in distributions.into_iter().flatten().flatten() {
+            if !distribution.path().is_dir() {
+                continue;
             }
+            for older in self.older_caches() {
+                let older = older.join("bundles/data").join(distribution.file_name());
+                if older.starts_with(target) {
+                    continue;
+                }
+                for file in fs::read_dir(older).into_iter().flatten().flatten() {
+                    let copy = distribution.path().join(file.file_name());
+                    // Un fichier manqué sera téléchargé.
+                    if !copy.exists() && fs::hard_link(file.path(), &copy).is_err() {
+                        let _ = fs::copy(file.path(), &copy);
+                    }
+                }
+            }
+        }
+    }
+
+    fn remove_older_files(&self) {
+        for older in self.older_caches() {
+            let _ = fs::remove_dir_all(older);
         }
     }
 
@@ -603,7 +637,7 @@ mod tests {
         header.set_size(1);
         header.set_mode(0o644);
         archive
-            .append_data(&mut header, "bundles/a.sty", &b"a"[..])
+            .append_data(&mut header, "bundles/data/f00d/a.sty", &b"a"[..])
             .unwrap();
         archive.into_inner().unwrap().finish().unwrap();
         fs::write(folder.join("latex-files.id"), version).unwrap();
@@ -613,6 +647,7 @@ mod tests {
     fn installe_les_fichiers_latex_et_retire_les_anciens() {
         let folder = tempfile::tempdir().unwrap();
         let caches = folder.path().join("cache");
+        let distribution = caches.join("tectonic-2/bundles/data/f00d");
         for version in ["1", "2"] {
             write_archive(folder.path(), version);
             let compiler = Compiler::new(folder.path(), &caches).unwrap();
@@ -624,10 +659,17 @@ mod tests {
             compiler
                 .install_files(|_| panic!("déjà installés"))
                 .unwrap();
+            if version == "1" {
+                // Une extension téléchargée pour un document de l'utilisateur, et un fichier que la mise à jour livre aussi.
+                let data = caches.join("tectonic-1/bundles/data/f00d");
+                fs::write(data.join("tikz.sty"), "tikz").unwrap();
+                fs::write(data.join("a.sty"), "ancien").unwrap();
+            }
         }
+        assert_eq!(fs::read(distribution.join("tikz.sty")).unwrap(), b"tikz");
+        assert_eq!(fs::read(distribution.join("a.sty")).unwrap(), b"a");
         let left: Vec<_> = fs::read_dir(&caches).unwrap().flatten().collect();
         assert_eq!(left.len(), 1);
-        assert!(caches.join("tectonic-2/bundles/a.sty").exists());
         assert!(!caches.join("tectonic-2/x").exists());
     }
 
