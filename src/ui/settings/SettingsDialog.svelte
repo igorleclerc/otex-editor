@@ -2,12 +2,14 @@
   import { credits } from 'virtual:icons'
   import { version } from '../../../package.json'
   import { editor } from '../../editor/editor.svelte'
-  import { language, t } from '../../i18n/index.svelte'
+  import { t } from '../../i18n/index.svelte'
+  import { ACCENTS } from '../../state/accent'
   import { settings, type Theme } from '../../state/settings.svelte'
   import { spelling } from '../../state/spelling.svelte'
   import IconButton from '../IconButton.svelte'
   import Icon from '../icons/Icon.svelte'
-  import { ICON_SETS, type IconName } from '../icons/names'
+  import { ICON_SETS, LOOKS, type IconName } from '../icons/names'
+  import { documentation, REPOSITORY } from '../links'
   import Select from '../Select.svelte'
   import Section from './Section.svelte'
   import Setting from './Setting.svelte'
@@ -23,14 +25,35 @@
   const languages = Object.keys(LANGUAGES) as (keyof typeof LANGUAGES)[]
   const SAMPLES: IconName[] = ['save', 'folder-open', 'undo-2', 'image', 'table', 'sigma', 'book-marked', 'settings']
   const LICENSE = 'GNU GPL 3'
-  const REPOSITORY = 'https://github.com/igorleclerc/otex-editor'
-  const site = $derived(`https://igorleclerc.github.io/otex-editor/${language() === 'fr' ? 'fr/' : ''}`)
   const links = $derived([
-    { label: 'Documentation', url: site },
-    { label: 'Nouveautés', url: `${site}changelog` },
+    { label: 'Documentation', url: documentation() },
+    { label: 'Nouveautés', url: documentation('changelog') },
     { label: 'Signaler un problème', url: `${REPOSITORY}/issues` },
     { label: 'Code source', url: REPOSITORY },
   ])
+
+  const PARTS = [
+    { label: 'Auteur', value: 'igorleclerc, avec Claude' },
+    { label: 'Moteur LaTeX', value: 'Tectonic' },
+    { label: 'Équations', value: 'MathLive' },
+    { label: 'Polices', value: 'Latin Modern et TeX Gyre' },
+  ]
+  const isCustom = $derived(!ACCENTS.some(({ color }) => color === settings.accent))
+  /** Une recherche comme « solar » ne garde que ces séries. */
+  const named = $derived(view.isSearching ? ICON_SETS.filter(({ label }) => view.matches(label)) : [])
+  const shownSets = $derived(named.length ? named : ICON_SETS)
+  const looks = $derived(
+    Object.entries(LOOKS)
+      .map(([look, name]) => ({ look, name, sets: shownSets.filter((set) => set.look === look) }))
+      .filter(({ sets }) => sets.length > 0),
+  )
+
+  function typeAccent(input: HTMLInputElement) {
+    const typed = input.value.trim().replace(/^#?/, '#').toLowerCase()
+    const color = /^#[\da-f]{3}$/.test(typed) ? typed.replace(/[\da-f]/g, '$&$&') : typed
+    if (/^#[\da-f]{6}$/.test(color)) settings.set({ accent: color })
+    input.value = settings.accent
+  }
 
   const close = () => {
     settings.isOpen = false
@@ -91,6 +114,9 @@
             >
               <Switch label="Enregistrer automatiquement" checked={settings.autosave} onchange={(autosave) => settings.set({ autosave })} />
             </Setting>
+            <Setting label="Réglages d'origine" description="Remet tous les réglages comme à l'installation. Vos documents et votre dictionnaire ne changent pas.">
+              <button type="button" class="action" disabled={settings.isDefault} onclick={settings.reset}>{t('Rétablir##reset')}</button>
+            </Setting>
           </Section>
 
           <Section id="appearance">
@@ -111,6 +137,37 @@
                 {/each}
               </div>
             </Setting>
+            <Setting
+              label="Couleur principale"
+              description="Celle des boutons et de la sélection. OTex l'ajuste pour qu'elle reste lisible. Vos documents ne changent pas."
+              keywords={ACCENTS.map(({ label }) => t(label))}
+              wide
+            >
+              <div class="accents" role="radiogroup" aria-label={t('Couleur principale')}>
+                {#each ACCENTS as { color, label } (color)}
+                  <label class="swatch" title={t(label)} style:--swatch={color}>
+                    <input type="radio" name="accent" aria-label={t(label)} checked={settings.accent === color} onchange={() => settings.set({ accent: color })} />
+                  </label>
+                {/each}
+                <span class={['custom', { chosen: isCustom }]}>
+                  <input
+                    type="color"
+                    aria-label={t('Choisir une autre couleur')}
+                    title={t('Choisir une autre couleur')}
+                    value={settings.accent}
+                    oninput={(event) => settings.set({ accent: event.currentTarget.value.toLowerCase() })}
+                  />
+                  <input
+                    type="text"
+                    aria-label={t('Code de la couleur')}
+                    spellcheck="false"
+                    maxlength="7"
+                    value={settings.accent}
+                    onchange={(event) => typeAccent(event.currentTarget)}
+                  />
+                </span>
+              </div>
+            </Setting>
             <Setting label="Page sombre en thème sombre" description="Sinon, la page reste blanche comme le papier. Le PDF n'est jamais modifié.">
               <Switch label="Page sombre en thème sombre" checked={settings.darkPage} onchange={(darkPage) => settings.set({ darkPage })} />
             </Setting>
@@ -118,17 +175,20 @@
 
           <Section id="icons">
             <Setting label="Série d'icônes" description="Change toutes les icônes de l'application." keywords={ICON_SETS.map(({ label }) => label)} wide>
-              <div class="sets" role="radiogroup" aria-label={t("Série d'icônes")}>
-                {#each ICON_SETS as { id, label } (id)}
-                  <label class="card">
-                    <span class="name">
-                      <input type="radio" name="icons" checked={settings.icons === id} onchange={() => settings.set({ icons: id })} />
-                      {label}
-                    </span>
-                    <span class="samples">{#each SAMPLES as name (name)}<Icon {name} set={id} size={18} />{/each}</span>
-                  </label>
-                {/each}
-              </div>
+              {#each looks as { look, name, sets } (look)}
+                <h4 id="look-{look}">{t(name)}</h4>
+                <div class="sets" role="radiogroup" aria-labelledby="look-{look}">
+                  {#each sets as { id, label } (id)}
+                    <label class="card">
+                      <span class="name">
+                        <input type="radio" name="icons" checked={settings.icons === id} onchange={() => settings.set({ icons: id })} />
+                        {label}
+                      </span>
+                      <span class="samples">{#each SAMPLES as name (name)}<Icon {name} set={id} size={18} />{/each}</span>
+                    </label>
+                  {/each}
+                </div>
+              {/each}
             </Setting>
           </Section>
 
@@ -157,6 +217,9 @@
           <Section id="about">
             <Setting label="Version" keywords={['OTex Editor']}><span class="value">{version}</span></Setting>
             <Setting label="Licence" description="Un logiciel libre : chacun peut l'utiliser, l'étudier et le modifier."><span class="value">{LICENSE}</span></Setting>
+            {#each PARTS as { label, value } (label)}
+              <Setting {label}><span class="value">{t(value)}</span></Setting>
+            {/each}
             <Setting label="Liens" keywords={links.map(({ label }) => t(label))}>
               <div class="links">
                 {#each links as { label, url } (label)}
@@ -164,10 +227,10 @@
                 {/each}
               </div>
             </Setting>
-            <Setting label="Auteurs des icônes" keywords={credits.map(({ name }) => name)} wide>
+            <Setting label="Auteurs des icônes" description="Les dessins de Solar ont été retouchés par Icons D2." keywords={credits.map(({ name }) => name)} wide>
               <ul class="credits">
-                {#each credits as { name, author, license, url } (name)}
-                  <li><button type="button" title={url} onclick={() => editor.openLink(url)}>{name}</button><span>{author}</span><span>{license}</span></li>
+                {#each credits as { name, author, license, url, licenseUrl } (name)}
+                  <li><button type="button" title={url} onclick={() => editor.openLink(url)}>{name}</button><span>{author}</span><button type="button" title={licenseUrl} onclick={() => editor.openLink(licenseUrl)}>{license}</button></li>
                 {/each}
               </ul>
             </Setting>
@@ -322,6 +385,87 @@
     margin: 0;
     accent-color: var(--accent);
   }
+  h4 {
+    margin: var(--space-2) 0 0;
+    color: var(--ink-muted);
+    font: var(--ui-label);
+    font-weight: 600;
+  }
+  .accents {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-4);
+  }
+  .swatch input {
+    display: block;
+    width: 26px;
+    height: 26px;
+    margin: 0;
+    appearance: none;
+    -webkit-appearance: none;
+    border: 3px solid var(--bg-raised);
+    border-radius: 50%;
+    background: var(--swatch);
+    box-shadow: 0 0 0 1px var(--line);
+  }
+  .swatch input:hover {
+    box-shadow: 0 0 0 1px var(--line-strong);
+  }
+  .swatch input:checked,
+  .custom.chosen input[type='color'] {
+    box-shadow: 0 0 0 2px var(--ink);
+  }
+  .custom {
+    display: flex;
+    align-items: center;
+    gap: var(--space-3);
+    padding-left: var(--space-4);
+    border-left: 1px solid var(--line);
+  }
+  .custom input[type='color'] {
+    width: 34px;
+    height: 26px;
+    padding: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: none;
+  }
+  .custom input[type='color']::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+  .custom input[type='color']::-webkit-color-swatch {
+    border: 0;
+    border-radius: var(--radius-md);
+  }
+  .custom input[type='text'] {
+    box-sizing: border-box;
+    width: 80px;
+    height: var(--size-control-lg);
+    padding: 0 var(--space-3);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-md);
+    background: var(--bg-raised);
+    color: inherit;
+    font: var(--ui-label);
+    user-select: text;
+    -webkit-user-select: text;
+  }
+  .action {
+    flex: none;
+    height: var(--size-control-lg);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-md);
+    background: var(--bg-raised);
+  }
+  .action:hover:enabled {
+    background: var(--bg-hover);
+  }
+  .action:disabled {
+    opacity: 0.4;
+  }
   .samples {
     display: flex;
     justify-content: space-between;
@@ -409,6 +553,6 @@
   }
   .credits li {
     display: grid;
-    grid-template-columns: 1fr 1fr 80px;
+    grid-template-columns: 1fr 1fr 88px;
   }
 </style>

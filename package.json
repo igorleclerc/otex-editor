@@ -6,7 +6,7 @@
   "contributors": [
     "Claude (Anthropic)"
   ],
-  "version": "0.1.1",
+  "version": "0.1.2",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -44,6 +44,7 @@
     "@iconify-json/material-symbols": "^1.2.103",
     "@iconify-json/ph": "^1.2.2",
     "@iconify-json/tabler": "^1.2.54",
+    "@icons-d2/svg": "^0.1.0",
     "@sveltejs/ts-content-mapper": "^0.2.1",
     "@sveltejs/vite-plugin-svelte": "^7.4.0",
     "@tauri-apps/cli": "^2.13.1",

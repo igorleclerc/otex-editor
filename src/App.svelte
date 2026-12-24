@@ -19,7 +19,7 @@
   import Home from './ui/home/Home.svelte'
   import LinkDialog from './ui/LinkDialog.svelte'
   import MenuBar from './ui/MenuBar.svelte'
-  import { showAbout } from './ui/menus'
+  import { openSettings } from './ui/settings/view.svelte'
   import { isMac } from './ui/platform'
   import Opening from './ui/Opening.svelte'
   import Outline from './ui/Outline.svelte'
@@ -39,7 +39,7 @@
       void listen<string>('menu', ({ payload }) => {
         if (document.querySelector('dialog[open]')) return
         if (payload === 'quit') void session.close()
-        else if (payload === 'about') void showAbout()
+        else if (payload === 'about') openSettings('about')
         else if (payload === 'settings') settings.open()
       })
     }

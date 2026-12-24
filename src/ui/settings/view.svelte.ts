@@ -1,3 +1,4 @@
+import { settings } from '../../state/settings.svelte'
 import { fold } from '../find-commands'
 import type { IconName } from '../icons/names'
 
@@ -31,3 +32,8 @@ class SettingsView {
 }
 
 export const view = new SettingsView()
+
+export function openSettings(section: SectionId) {
+  view.open(section)
+  settings.open()
+}

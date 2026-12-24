@@ -6,9 +6,13 @@
   import { FEATURED, SECTORS, type TemplateId } from '../../editor/templates'
   import { session } from '../../state/document.svelte'
   import { recent } from '../../state/recent.svelte'
+  import { newVersion } from '../../state/new-version.svelte'
   import { settings } from '../../state/settings.svelte'
   import { ui, type HomeView } from '../../state/ui.svelte'
+  import { editor } from '../../editor/editor.svelte'
+  import { documentation } from '../links'
   import type { IconName } from '../icons/names'
+  import IconButton from '../IconButton.svelte'
   import Shortcut from '../Shortcut.svelte'
   import RecentCard from './RecentCard.svelte'
   import RecentTable from './RecentTable.svelte'
@@ -20,8 +24,6 @@
     { id: 'recent', label: 'Récents', icon: 'clock' },
   ]
 
-  let isLatexReady = $state(true)
-  if (isTauri()) void invoke<boolean>('is_latex_ready').then((ready) => (isLatexReady = ready !== false))
 </script>
 
 {#snippet cards(templates: TemplateId[])}
@@ -38,6 +40,15 @@
       <span class="logo" aria-hidden="true">OT</span>
       <span><b>OTex Editor</b><small>{t('Version {version}', { version })}</small></span>
     </div>
+    {#if newVersion.isShown}
+      <div class="updated" role="status">
+        <span>
+          {t('Vous avez maintenant la version {version}.', { version })}
+          <button type="button" class="link" onclick={() => (newVersion.dismiss(), editor.openLink(documentation('changelog')))}>{t('Voir les nouveautés')}</button>
+        </span>
+        <IconButton label="Fermer" onclick={newVersion.dismiss}><Icon name="x" size={12} /></IconButton>
+      </div>
+    {/if}
     {#if session.isActive}
       <button type="button" class="item back" onclick={session.leaveHome}><Icon name="arrow-left" />{t('Revenir au document')}</button>
     {/if}
@@ -55,11 +66,7 @@
         {#if id === 'recent' && recent.documents.length}<small>{recent.documents.length}</small>{/if}
       </button>
     {/each}
-    <div class="engine">
-      <b class={{ ready: isLatexReady }}>{t(isLatexReady ? 'Moteur LaTeX prêt' : 'Moteur LaTeX incomplet')}</b>
-      <small>{t(isLatexReady ? 'Les PDF se créent sans connexion.' : 'Le premier PDF demandera une connexion.')}</small>
-    </div>
-    <button type="button" class="item" onclick={() => settings.set({ theme: settings.isDark ? 'light' : 'dark' })}>
+    <button type="button" class="item theme" onclick={() => settings.set({ theme: settings.isDark ? 'light' : 'dark' })}>
       {#if settings.isDark}<Icon name="sun" />{t('Thème clair')}{:else}<Icon name="moon" />{t('Thème sombre')}{/if}
     </button>
     <button type="button" class="item" onclick={settings.open}><Icon name="settings" />{t('Réglages…')}</button>
@@ -163,6 +170,21 @@
     color: var(--bg-chrome);
     font: 600 12px/1 var(--sans);
   }
+  .updated {
+    display: flex;
+    flex: none;
+    align-items: flex-start;
+    justify-content: space-between;
+    margin: 0 2px 10px;
+    padding: var(--space-3) var(--space-2) var(--space-3) var(--space-4);
+    border-radius: var(--radius-md);
+    background: var(--accent-soft);
+    font: var(--ui-label);
+  }
+  .updated .link {
+    display: block;
+    margin-top: var(--space-1);
+  }
   .new,
   .open {
     display: flex;
@@ -219,31 +241,8 @@
     color: var(--accent);
     font-weight: 600;
   }
-  .engine {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    margin: auto 2px var(--space-3);
-    padding: 10px 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    background: var(--bg-raised);
-  }
-  .engine b {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    font: 600 12px/16px var(--sans);
-  }
-  .engine b::before {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--warning);
-    content: '';
-  }
-  .engine b.ready::before {
-    background: var(--success);
+  .item.theme {
+    margin-top: auto;
   }
   main {
     display: flex;

@@ -3,6 +3,7 @@
   import { locale, t } from '../i18n/index.svelte'
   import { setDocumentAttr } from '../editor/commands'
   import { editor } from '../editor/editor.svelte'
+  import { session } from '../state/document.svelte'
   import { latexWork } from '../state/latex-work.svelte'
   import { pdf } from '../state/pdf.svelte'
   import { zoom } from '../state/zoom.svelte'
@@ -17,26 +18,29 @@
 </script>
 
 <footer>
-  <span>{t('Page {page} sur {pages}', { page: editor.layout.page, pages: editor.layout.pages })}</span>
-  <span>{count.format(editor.words)} {t('{count|mot|mots}', { count: editor.words })}</span>
-  <Select
-    label="Langue du document"
-    plain
-    width="auto"
-    options={Object.values(LANGUAGES)}
-    bind:value={
-      () => LANGUAGES[editor.language],
-      (label) => editor.run(setDocumentAttr('language', label === LANGUAGES.fr ? 'fr' : 'en'))
-    }
-  />
-  <div class="compile">
+  <div class="side">
+    <span>{t('Page {page} sur {pages}', { page: editor.layout.page, pages: editor.layout.pages })}</span>
+    <span>{count.format(editor.words)} {t('{count|mot|mots}', { count: editor.words })}</span>
+    <Select
+      label="Langue du document"
+      plain
+      width="auto"
+      options={Object.values(LANGUAGES)}
+      bind:value={
+        () => LANGUAGES[editor.language],
+        (label) => editor.run(setDocumentAttr('language', label === LANGUAGES.fr ? 'fr' : 'en'))
+      }
+    />
+  </div>
+  <span class="file" title={session.path}>{session.name}{editor.modified ? ` ${t('(modifié)')}` : ''}</span>
+  <div class="side right">
     {#if latexWork.isRunning}<span class="work" role="status">{t('Mise en page et schémas en cours…')}</span>{/if}
     {#if pdf.compiling || pdf.exported || pdf.status === 'error'}<PdfStatus />{/if}
-  </div>
-  <div class="zoom" role="group" aria-label={t('Zoom')}>
-    <IconButton label="Zoom arrière (Ctrl+-)" disabled={!zoom.canZoomOut} onclick={zoom.out}><Icon name="minus" size={16} /></IconButton>
-    <button type="button" title={withKeys(t('Revenir à 100 % (Ctrl+0)'))} onclick={zoom.reset}>{t('{value} %', { value: zoom.value })}</button>
-    <IconButton label="Zoom avant (Ctrl++)" disabled={!zoom.canZoomIn} onclick={zoom.in}><Icon name="plus" size={16} /></IconButton>
+    <div class="zoom" role="group" aria-label={t('Zoom')}>
+      <IconButton label="Zoom arrière (Ctrl+-)" disabled={!zoom.canZoomOut} onclick={zoom.out}><Icon name="minus" size={16} /></IconButton>
+      <button type="button" title={withKeys(t('Revenir à 100 % (Ctrl+0)'))} onclick={zoom.reset}>{t('{value} %', { value: zoom.value })}</button>
+      <IconButton label="Zoom avant (Ctrl++)" disabled={!zoom.canZoomIn} onclick={zoom.in}><Icon name="plus" size={16} /></IconButton>
+    </div>
   </div>
 </footer>
 
@@ -52,10 +56,22 @@
     color: var(--ink-muted);
     font: var(--ui-caption);
   }
-  .compile {
+  /* Les deux côtés se partagent la place : le nom du fichier reste au milieu. */
+  .side {
     display: flex;
+    flex: 1 0 0;
+    align-items: center;
     gap: var(--space-5);
-    margin-left: auto;
+    white-space: nowrap;
+  }
+  .right {
+    justify-content: flex-end;
+  }
+  .file {
+    overflow: hidden;
+    color: var(--ink);
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .work {
     display: flex;

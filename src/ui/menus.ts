@@ -1,6 +1,5 @@
 import { selectAll } from 'prosemirror-commands'
 import type { Command } from 'prosemirror-state'
-import { version } from '../../package.json'
 import { hasPageNumbers, togglePageNumbers } from '../editor/bands'
 import {
   clearFormatting,
@@ -39,6 +38,7 @@ import { dialog } from '../state/dialog.svelte'
 import { session } from '../state/document.svelte'
 import { pdf } from '../state/pdf.svelte'
 import { searchPanel } from '../state/search.svelte'
+import { openSettings, SECTIONS } from './settings/view.svelte'
 import { settings } from '../state/settings.svelte'
 import { spelling } from '../state/spelling.svelte'
 import { titlePageWizard } from '../state/title-page.svelte'
@@ -240,16 +240,17 @@ export const menus: { label: string; items: MenuEntry[]; /** Ses commandes agiss
       { label: 'Visite guidée', action: () => session.createFrom('tour') },
       { label: 'Raccourcis clavier…', action: showShortcuts },
       'separator',
-      { label: "À propos d'OTex Editor…", action: showAbout },
+      { label: "À propos d'OTex Editor…", action: () => openSettings('about') },
     ],
   },
 ]
 
-/** Toutes les commandes des menus, une seule fois chacune. */
+/** Toutes les commandes des menus, une seule fois chacune, puis les rubriques des réglages. */
 export const commands = menus
   .flatMap(({ label: menu, items, onPage }) =>
     items.filter((item) => item !== 'separator').map((item) => ({ ...item, menu, onPage })),
   )
+  .concat(SECTIONS.filter(({ id }) => id !== 'about').map(({ id, label }) => ({ label, menu: 'Réglages', onPage: undefined, action: () => openSettings(id) })))
   .filter(({ label }, i, all) => all.findIndex((other) => other.label === label) === i)
 
 /** Ce que le clic droit propose pour un mot mal écrit. `null` tant que les suggestions sont cherchées. */
@@ -319,21 +320,5 @@ async function showShortcuts() {
     ['Aller à la ligne sans changer de paragraphe', 'Maj+Entrée'],
     ['Ouvrir un lien', 'Ctrl+clic'],
   ], true)
-  editor.focus()
-}
-
-export async function showAbout() {
-  await dialog.notify(
-    'OTex Editor',
-    "Un éditeur LaTeX moderne et simple. On écrit la page telle qu'elle sera, et LaTeX produit le PDF.",
-    [
-      ['Version', version],
-      ['Auteur', 'igorleclerc, avec Claude'],
-      ['Licence', 'Logiciel libre, GPL version 3'],
-      ['Moteur LaTeX', 'Tectonic'],
-      ['Équations', 'MathLive'],
-      ['Polices', 'Latin Modern et TeX Gyre'],
-    ],
-  )
   editor.focus()
 }

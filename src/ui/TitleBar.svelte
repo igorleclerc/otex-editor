@@ -23,7 +23,10 @@
       <IconButton label="Rétablir (Ctrl+Y)" disabled={!editor.canRedo} onclick={editor.redo}><Icon name="redo-2" size={16} /></IconButton>
     {/if}
   </div>
-  <div class="title" data-tauri-drag-region>{session.title}</div>
+  <!-- Le nom du fichier est dans la barre d'état. Il revient ici quand elle est masquée. -->
+  {#if ui.homeOpen || !ui.statusBarOpen}
+    <div class="title" data-tauri-drag-region>{session.title}</div>
+  {/if}
   {#if !ui.homeOpen}
     <CommandSearch />
   {/if}
