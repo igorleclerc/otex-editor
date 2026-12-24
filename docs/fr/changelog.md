@@ -6,6 +6,14 @@ outline: 2
 
 Ce qui change dans chaque version d'OTex. Les installateurs sont sur la [page des versions](https://github.com/igorleclerc/otex-editor/releases).
 
+## 0.1.2
+
+- Choisir la couleur principale d'OTex, parmi huit pastilles ou n'importe quelle autre couleur.
+- Huit séries d'icônes de plus, soit 24 en tout : cinq variantes de Solar, Vadivam, Pixelarticons et Sticker. Les séries sont maintenant rangées par style.
+- Ouvrir une rubrique des réglages directement depuis la recherche de commandes.
+- Remettre tous les réglages d'origine avec un bouton.
+- Après une mise à jour, l'accueil propose de voir les nouveautés.
+
 ## 0.1.1
 
 - Les réglages sont plus faciles à parcourir, avec des rubriques, une recherche et un aperçu de chaque thème.

@@ -106,7 +106,9 @@
   }
   .document {
     /* Sauf réglage contraire, la page reste blanche en thème sombre : ses couleurs sont celles du thème clair. */
-    --accent: #1a5bbe;
+    --accent: var(--accent-light);
+    /* Celle du PDF, quelle que soit la couleur de l'application. */
+    --link: #1a5bbe;
     --ink-muted: #5c5c5c;
     --on-accent: #ffffff;
     --line-strong: #8a8a8a;
@@ -125,9 +127,10 @@
   .document.dark {
     --page: #1e1e1e;
     --page-ink: #e0e0e0;
-    --accent: #6aa5f5;
+    --accent: var(--accent-dark);
+    --link: #6aa5f5;
     --ink-muted: #ababab;
-    --on-accent: #0b1a2e;
+    --on-accent: var(--on-accent-dark);
     --line-strong: #7a7a7a;
     --danger-text: #ff6b5e;
     --page-raised: #2e2e2e;
@@ -424,7 +427,7 @@
       outline-offset: 1px;
     }
     a {
-      color: var(--accent);
+      color: var(--link);
       cursor: text;
       text-decoration: none;
     }

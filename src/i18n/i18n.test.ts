@@ -34,7 +34,7 @@ const isText = (text: string) => /[éèêàçùûôîœ«]/i.test(text) || /^\p{
 
 /** Les textes identiques dans les deux langues, et les noms propres. */
 const SAME = new Set<string>([
-  ...['10.xxxx/…', 'https://…', 'REF-001', 'DOI', 'ISBN', 'APA 7', 'IEEE', 'Alt', 'Cmd', 'Ctrl', 'English'],
+  ...['10.xxxx/…', 'https://…', 'REF-001', 'DOI', 'ISBN', 'APA 7', 'IEEE', 'Tectonic', 'Alt', 'Cmd', 'Ctrl', 'English'],
   ...['Latin Modern Roman', 'Latin Modern Sans', 'Times (Termes)', 'Palatino (Pagella)', 'Helvetica (Heros)'],
   ...ICON_SETS.map(({ label }) => label),
   // Du code, ou les mots que LaTeX écrit dans la langue du document.

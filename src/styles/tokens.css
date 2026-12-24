@@ -24,9 +24,15 @@
   --ink-muted: #5c5c5c;
 
   /* Accent */
-  --accent: #1a5bbe;
+  --accent: var(--accent-light);
   --on-accent: #ffffff;
-  --accent-soft: #dde8f8;
+  --accent-soft: var(--accent-soft-light);
+  /* Les deux déclinaisons de la couleur principale, que les réglages peuvent remplacer. */
+  --accent-light: #1a5bbe;
+  --accent-soft-light: #dde8f8;
+  --accent-dark: #6aa5f5;
+  --on-accent-dark: #0b1a2e;
+  --accent-soft-dark: #203550;
 
   /* Signaux */
   --danger: #e5372c;
@@ -94,9 +100,9 @@
   --ink: #e8e8e8;
   --ink-muted: #ababab;
 
-  --accent: #6aa5f5;
-  --on-accent: #0b1a2e;
-  --accent-soft: #203550;
+  --accent: var(--accent-dark);
+  --on-accent: var(--on-accent-dark);
+  --accent-soft: var(--accent-soft-dark);
 
   --danger: #ff6b5e;
   --danger-text: #ff6b5e;

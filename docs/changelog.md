@@ -6,6 +6,14 @@ outline: 2
 
 What changes in each version of OTex. The installers are on the [releases page](https://github.com/igorleclerc/otex-editor/releases).
 
+## 0.1.2
+
+- Choose the main color of OTex, from eight swatches or any color you like.
+- Eight more icon sets, 24 in total: five variants of Solar, Vadivam, Pixelarticons and Sticker. Sets are now grouped by look.
+- Open a section of the settings directly from the command search.
+- Put all settings back to the original ones with one button.
+- After an update, the home screen links to what changed.
+
 ## 0.1.1
 
 - Settings are easier to browse, with sections, a search box and a preview of each theme.
