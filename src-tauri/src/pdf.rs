@@ -462,11 +462,6 @@ pub fn draw_latex(
 }
 
 #[tauri::command]
-pub fn is_latex_ready(compiler: State<'_, Compiler>) -> bool {
-    compiler.is_ready()
-}
-
-#[tauri::command]
 pub fn cancel_pdf(compiler: State<'_, Compiler>) {
     compiler.cancel();
 }

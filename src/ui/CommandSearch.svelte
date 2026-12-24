@@ -98,7 +98,7 @@
     display: flex;
     align-items: center;
     gap: 6px;
-    width: 300px;
+    width: min(440px, 40vw);
     height: var(--size-control);
     padding: 0 var(--space-3);
     border: 1px solid var(--line);

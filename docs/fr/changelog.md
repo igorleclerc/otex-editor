@@ -12,6 +12,7 @@ Ce qui change dans chaque version d'OTex. Les installateurs sont sur la [page de
 - Huit séries d'icônes de plus, soit 24 en tout : cinq variantes de Solar, Vadivam, Pixelarticons et Sticker. Les séries sont maintenant rangées par style.
 - Ouvrir une rubrique des réglages directement depuis la recherche de commandes.
 - Remettre tous les réglages d'origine avec un bouton.
+- Plus de place pour la recherche de commandes : le nom du fichier est maintenant en bas de la fenêtre.
 - Après une mise à jour, l'accueil propose de voir les nouveautés.
 
 ## 0.1.1

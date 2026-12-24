@@ -24,8 +24,6 @@
     { id: 'recent', label: 'Récents', icon: 'clock' },
   ]
 
-  let isLatexReady = $state(true)
-  if (isTauri()) void invoke<boolean>('is_latex_ready').then((ready) => (isLatexReady = ready !== false))
 </script>
 
 {#snippet cards(templates: TemplateId[])}
@@ -68,11 +66,7 @@
         {#if id === 'recent' && recent.documents.length}<small>{recent.documents.length}</small>{/if}
       </button>
     {/each}
-    <div class="engine">
-      <b class={{ ready: isLatexReady }}>{t(isLatexReady ? 'Moteur LaTeX prêt' : 'Moteur LaTeX incomplet')}</b>
-      <small>{t(isLatexReady ? 'Les PDF se créent sans connexion.' : 'Le premier PDF demandera une connexion.')}</small>
-    </div>
-    <button type="button" class="item" onclick={() => settings.set({ theme: settings.isDark ? 'light' : 'dark' })}>
+    <button type="button" class="item theme" onclick={() => settings.set({ theme: settings.isDark ? 'light' : 'dark' })}>
       {#if settings.isDark}<Icon name="sun" />{t('Thème clair')}{:else}<Icon name="moon" />{t('Thème sombre')}{/if}
     </button>
     <button type="button" class="item" onclick={settings.open}><Icon name="settings" />{t('Réglages…')}</button>
@@ -247,31 +241,8 @@
     color: var(--accent);
     font-weight: 600;
   }
-  .engine {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    margin: auto 2px var(--space-3);
-    padding: 10px 12px;
-    border: 1px solid var(--line);
-    border-radius: var(--radius-lg);
-    background: var(--bg-raised);
-  }
-  .engine b {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    font: 600 12px/16px var(--sans);
-  }
-  .engine b::before {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: var(--warning);
-    content: '';
-  }
-  .engine b.ready::before {
-    background: var(--success);
+  .item.theme {
+    margin-top: auto;
   }
   main {
     display: flex;

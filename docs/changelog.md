@@ -12,6 +12,7 @@ What changes in each version of OTex. The installers are on the [releases page](
 - Eight more icon sets, 24 in total: five variants of Solar, Vadivam, Pixelarticons and Sticker. Sets are now grouped by look.
 - Open a section of the settings directly from the command search.
 - Put all settings back to the original ones with one button.
+- More room for the command search: the file name is now at the bottom of the window.
 - After an update, the home screen links to what changed.
 
 ## 0.1.1
