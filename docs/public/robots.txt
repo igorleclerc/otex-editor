@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://otex-editor.org/sitemap.xml

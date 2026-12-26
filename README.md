@@ -4,7 +4,9 @@ A modern, simple editor for LaTeX: you write on the page, as it will be printed,
 
 OTex works directly in `.tex` files. It creates them, and it opens the ones written elsewhere.
 
-**[Read the documentation](https://igorleclerc.github.io/otex-editor/)**
+**[otex-editor.org](https://otex-editor.org)**: documentation, changelog and roadmap
+
+![OTex Editor with a scientific document: the outline on the left, the page in the middle](docs/public/shots/writing.webp)
 
 > OTex Editor is still in its 0.x versions. Keep a copy of important documents.
 

@@ -1,6 +1,7 @@
 import { defineConfig, type DefaultTheme } from 'vitepress'
 
 const repository = 'https://github.com/igorleclerc/otex-editor'
+const site = 'https://otex-editor.org'
 
 /** Chaque page existe sous le même nom dans les deux langues. */
 const sections: { en: string; fr: string; pages: [name: string, en: string, fr: string][] }[] = [
@@ -69,9 +70,24 @@ const ABOUT_PROJECT = '(changelog|roadmap|contributing|what-is-latex|who-uses-la
 
 export default defineConfig({
   title: 'OTex Editor',
-  base: '/otex-editor/',
   cleanUrls: true,
-  head: [['link', { rel: 'icon', href: '/otex-editor/logo.png' }]],
+  sitemap: { hostname: site },
+  head: [['link', { rel: 'icon', href: '/logo.png' }]],
+  // L'adresse de référence pour les moteurs de recherche, et l'aperçu montré quand on partage un lien.
+  transformHead: ({ page, title, description }) => {
+    if (page === '404.md') return
+    const url = `${site}/${page.replace(/(index)?\.md$/, '')}`
+    return [
+      ['link', { rel: 'canonical', href: url }],
+      ['meta', { property: 'og:type', content: 'website' }],
+      ['meta', { property: 'og:site_name', content: 'OTex Editor' }],
+      ['meta', { property: 'og:url', content: url }],
+      ['meta', { property: 'og:title', content: title }],
+      ['meta', { property: 'og:description', content: description }],
+      ['meta', { property: 'og:image', content: `${site}/${page.startsWith('fr/') ? 'social-fr' : 'social'}.png` }],
+      ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
+    ]
+  },
   locales: {
     root: {
       label: 'English',
