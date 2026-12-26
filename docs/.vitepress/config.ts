@@ -56,6 +56,7 @@ const sections: { en: string; fr: string; pages: [name: string, en: string, fr: 
       ['changelog', 'Changelog', 'Nouveautés'],
       ['roadmap', 'Roadmap', 'Feuille de route'],
       ['contributing', 'Contributing', 'Contribuer'],
+      ['legal', 'Legal notice and privacy', 'Mentions légales et vie privée'],
     ],
   },
 ]
@@ -66,7 +67,7 @@ const sidebar = (language: 'en' | 'fr'): DefaultTheme.Sidebar =>
     items: section.pages.map(([name, en, fr]) => ({ text: { en, fr }[language], link: language === 'fr' ? `/fr/${name}` : `/${name}` })),
   }))
 
-const ABOUT_PROJECT = '(changelog|roadmap|contributing|what-is-latex|who-uses-latex)'
+const ABOUT_PROJECT = '(changelog|roadmap|contributing|legal|what-is-latex|who-uses-latex)'
 
 export default defineConfig({
   title: 'OTex Editor',
@@ -103,7 +104,7 @@ export default defineConfig({
         ],
         sidebar: sidebar('en'),
         editLink: { pattern: `${repository}/edit/main/docs/:path`, text: 'Suggest a change to this page' },
-        footer: { message: 'Free software under the GNU GPL, version 3.', copyright: 'A project by @igorleclerc' },
+        footer: { message: 'Free software under the GNU GPL, version 3.', copyright: 'A project by @igorleclerc · <a href="/legal">Legal notice and privacy</a>' },
       },
     },
     fr: {
@@ -120,7 +121,7 @@ export default defineConfig({
         ],
         sidebar: sidebar('fr'),
         editLink: { pattern: `${repository}/edit/main/docs/:path`, text: 'Proposer une modification de cette page' },
-        footer: { message: 'Logiciel libre sous licence GNU GPL, version 3.', copyright: 'Un projet de @igorleclerc' },
+        footer: { message: 'Logiciel libre sous licence GNU GPL, version 3.', copyright: 'Un projet de @igorleclerc · <a href="/fr/legal">Mentions légales et vie privée</a>' },
         outline: { label: 'Sur cette page' },
         docFooter: { prev: 'Page précédente', next: 'Page suivante' },
         darkModeSwitchLabel: 'Apparence',
