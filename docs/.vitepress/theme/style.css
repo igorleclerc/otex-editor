@@ -59,3 +59,13 @@
     display: none;
   }
 }
+
+/* Un seul trait sous l'en-tête : au-dessus du menu de gauche, il était un pixel plus haut et plus court. */
+@media (min-width: 960px) {
+  .VPNavBar.has-sidebar .VPNavBarTitle .title {
+    border-bottom-color: transparent;
+  }
+  .VPNav .VPNavBar.has-sidebar > .divider:last-child {
+    padding-left: 0;
+  }
+}
