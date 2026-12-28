@@ -1,3 +1,7 @@
+---
+description: "Thème, couleur principale, icônes, langue et enregistrement automatique : tous les réglages d'OTex Editor."
+---
+
 # Réglages
 
 Appuyez sur <kbd>Ctrl</kbd> <kbd>,</kbd>, ou <kbd>⌘</kbd> <kbd>,</kbd> sur Mac. Choisissez une rubrique à gauche, ou tapez dans la recherche pour trouver un réglage.

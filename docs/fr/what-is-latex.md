@@ -1,3 +1,7 @@
+---
+description: "LaTeX expliqué simplement : à quoi il sert, ce qu'il fait bien, ce qui est plus difficile, et les mots que vous allez croiser."
+---
+
 # Qu'est-ce que LaTeX ?
 
 LaTeX est un système pour créer des documents. Vous écrivez le texte et vous dites ce qu'est chaque partie : un titre, une section, une figure, une citation. LaTeX met alors les pages en forme, numérote tout et crée le PDF.

@@ -1,6 +1,6 @@
 # OTex Editor
 
-A modern, simple editor for LaTeX: you write on the page, as it will be printed, without typing LaTeX commands. The O stands for *open*.
+A free, open source LaTeX editor for Mac and Windows: you write on the page, as it will be printed, without typing LaTeX commands. The O stands for *open*.
 
 OTex works directly in `.tex` files. It creates them, and it opens the ones written elsewhere.
 

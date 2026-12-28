@@ -1,3 +1,7 @@
+---
+description: "Science, engineering, humanities, business, publishing: who writes in LaTeX, with which tools, and how to share a document."
+---
+
 # Who uses LaTeX, and how?
 
 LaTeX is best known among scientists, but it suits any document that is long, structured or full of references.
@@ -25,7 +29,7 @@ The traditional way: install a distribution such as TeX Live or MiKTeX, then wri
 
 ### In a browser
 
-Online services such as [Overleaf](https://www.overleaf.com) need no installation, and several people can write the same document. Your files are on their servers, and you still write code.
+Online services such as [Overleaf](https://www.overleaf.com) need no installation, and several people can write the same document. Your files are on their servers. You write code, or switch to a visual editor.
 
 ### With a visual editor
 
@@ -45,4 +49,4 @@ Many programs produce LaTeX for you. Pandoc converts Markdown and Word files, Ju
 
 Yes. With OTex, you choose a template and write on the page. If you become curious, the `.tex` file is there: open it in any text editor to see how it is made.
 
-**Next:** [Install OTex](/install)
+**Next:** [Which LaTeX editor should you choose?](/latex-editors)

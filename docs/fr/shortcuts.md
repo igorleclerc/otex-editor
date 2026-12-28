@@ -1,3 +1,7 @@
+---
+description: "Les raccourcis clavier d'OTex Editor sur Windows et Mac."
+---
+
 # Raccourcis clavier
 
 | Action | Windows | Mac |

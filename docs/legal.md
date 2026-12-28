@@ -1,3 +1,7 @@
+---
+description: "Who publishes this site, who hosts it, and what happens to your data on the site and in OTex Editor."
+---
+
 # Legal notice and privacy
 
 ## Who publishes this site

@@ -1,3 +1,7 @@
+---
+description: "Titres, listes, notes de bas de page, renvois, table des matières et orthographe dans OTex, sans commandes LaTeX."
+---
+
 # Texte et titres
 
 ## Titres

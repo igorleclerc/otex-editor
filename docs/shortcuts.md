@@ -1,3 +1,7 @@
+---
+description: "The keyboard shortcuts of OTex Editor on Windows and Mac."
+---
+
 # Keyboard shortcuts
 
 | Action | Windows | Mac |

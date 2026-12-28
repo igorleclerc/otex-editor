@@ -1,3 +1,8 @@
+---
+title: "Ouvrir et modifier un fichier .tex"
+description: "Ouvrez un fichier .tex et voyez ses pages au lieu de son code. OTex ne réécrit que les passages que vous modifiez."
+---
+
 # Ouvrir un .tex existant
 
 Choisissez **Fichier**, **Ouvrir**. OTex montre le document sous forme de pages, et non de code, et travaille dans votre fichier.

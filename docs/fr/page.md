@@ -1,3 +1,7 @@
+---
+description: "Réglez le format, les marges, la police, l'en-tête, le pied de page et la page de garde d'un document LaTeX dans OTex."
+---
+
 # Page et page de garde
 
 ## La page
