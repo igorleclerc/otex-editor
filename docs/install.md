@@ -1,4 +1,11 @@
+---
+title: "Download the LaTeX app for Mac and Windows"
+description: "Download OTex Editor, a free LaTeX app for Mac and Windows. The LaTeX engine is included: there is no distribution to install."
+---
+
 # Install OTex
+
+OTex Editor is a free LaTeX app for Mac and Windows. The LaTeX engine is included, so there is nothing else to install.
 
 ::: warning Early version
 OTex is still in its 0.x versions. Keep a copy of important documents.

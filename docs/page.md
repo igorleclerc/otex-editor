@@ -1,3 +1,7 @@
+---
+description: "Set the paper size, margins, font, header, footer and title page of a LaTeX document in OTex."
+---
+
 # Page and title page
 
 ## The page

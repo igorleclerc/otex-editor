@@ -1,8 +1,10 @@
 ---
+title: "Free visual LaTeX editor for Mac and Windows"
+description: "OTex Editor is a free, open source LaTeX app. Write on the page without typing commands, open your .tex files and create the PDF offline."
 layout: home
 hero:
   name: OTex Editor
-  text: Write LaTeX on the page
+  text: The LaTeX editor where you write on the page
   tagline: You see your document as it will be printed, and never type a command. It works directly in .tex files, and it is free.
   actions:
     - theme: brand
@@ -11,6 +13,9 @@ hero:
     - theme: alt
       text: What is LaTeX?
       link: /what-is-latex
+    - theme: alt
+      text: Compare LaTeX editors
+      link: /latex-editors
 features:
   - title: Opens the .tex you already have
     details: Title pages, tables and TikZ figures appear in the page. What you do not touch is written back exactly as it was.
@@ -20,7 +25,7 @@ features:
     link: /citations
   - title: Creates the PDF offline
     details: The LaTeX engine comes with the application. There is no distribution to install.
-    link: /pdf
+    link: /offline-latex
 ---
 
 <div class="shot">

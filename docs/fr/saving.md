@@ -1,3 +1,7 @@
+---
+description: "Où OTex garde votre fichier .tex, ses images et ses sources, comment marche l'enregistrement automatique, et comment récupérer un document."
+---
+
 # Enregistrer et récupérer
 
 ## Où se trouve votre document

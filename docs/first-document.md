@@ -1,3 +1,7 @@
+---
+description: "Write your first LaTeX document in five steps: choose a template, write on the page, save the .tex file and export the PDF."
+---
+
 # Your first document
 
 ![The home screen, with a row of templates](/shots/home.webp)

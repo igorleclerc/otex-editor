@@ -1,3 +1,8 @@
+---
+title: "Images and tables in LaTeX, without code"
+description: "Add images side by side, captions and tables to a LaTeX document, directly on the page."
+---
+
 # Images and tables
 
 ## Images

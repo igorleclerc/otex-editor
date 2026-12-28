@@ -1,3 +1,8 @@
+---
+title: "LaTeX equation editor"
+description: "Write LaTeX equations with the keyboard or by clicking symbols, and see the result as you type. No commands to learn."
+---
+
 # Equations
 
 Choose **Equation** in the **Home** tab. Type the equation, or click its symbols.

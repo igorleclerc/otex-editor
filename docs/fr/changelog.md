@@ -1,4 +1,5 @@
 ---
+description: "Les nouveautés de chaque version d'OTex Editor, l'éditeur LaTeX visuel et gratuit."
 outline: 2
 ---
 

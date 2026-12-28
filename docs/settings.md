@@ -1,3 +1,7 @@
+---
+description: "Theme, main color, icons, language and automatic saving: every setting of OTex Editor, explained."
+---
+
 # Settings
 
 Press <kbd>Ctrl</kbd> <kbd>,</kbd>, or <kbd>⌘</kbd> <kbd>,</kbd> on a Mac. Choose a section on the left, or type in the search box to find a setting.

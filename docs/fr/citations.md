@@ -1,3 +1,8 @@
+---
+title: "Citations et bibliographie LaTeX"
+description: "Ajoutez une source par son DOI, son ISBN ou un fichier .bib, citez-la dans le texte et choisissez le style : APA 7, IEEE, ISO 690 ou Chicago."
+---
+
 # Sources et citations
 
 Ouvrez l'onglet **Références**, puis **Gérer les sources**.

@@ -1,3 +1,7 @@
+---
+description: "What LaTeX is, explained simply: what it is for, what it does well, what is harder, and the words you will meet."
+---
+
 # What is LaTeX?
 
 LaTeX is a system for making documents. You write the text and say what each part is: a title, a section, a figure, a quotation. LaTeX then lays out the pages, numbers everything and creates the PDF.

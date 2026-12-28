@@ -1,3 +1,7 @@
+---
+description: "Sciences, ingénierie, lettres, entreprises, édition : qui écrit en LaTeX, avec quels outils, et comment partager un document."
+---
+
 # Qui utilise LaTeX, et comment ?
 
 LaTeX est surtout connu des scientifiques, mais il convient à tout document long, structuré ou plein de références.
@@ -25,7 +29,7 @@ C'est la façon traditionnelle : on installe une distribution comme TeX Live ou 
 
 ### Dans un navigateur
 
-Les services en ligne comme [Overleaf](https://www.overleaf.com) ne demandent aucune installation, et l'on peut écrire à plusieurs dans le même document. Vos fichiers sont sur leurs serveurs, et vous écrivez toujours du code.
+Les services en ligne comme [Overleaf](https://www.overleaf.com) ne demandent aucune installation, et l'on peut écrire à plusieurs dans le même document. Vos fichiers sont sur leurs serveurs, et l'on écrit du code, ou l'on passe à un éditeur visuel.
 
 ### Avec un éditeur visuel
 
@@ -45,4 +49,4 @@ Beaucoup de logiciels produisent du LaTeX à votre place. Pandoc convertit les f
 
 Vous pouvez l'utiliser. Avec OTex, vous choisissez un modèle et vous écrivez sur la page. Si la curiosité vous prend, le fichier `.tex` est là : ouvrez-le dans n'importe quel éditeur de texte pour voir comment il est fait.
 
-**Ensuite :** [Installer OTex](/fr/install)
+**Ensuite :** [Quel éditeur LaTeX choisir ?](/fr/latex-editors)

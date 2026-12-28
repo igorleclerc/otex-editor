@@ -1,3 +1,8 @@
+---
+title: "Éditeur d'équations LaTeX"
+description: "Écrivez des équations LaTeX au clavier ou en cliquant sur les symboles, et voyez le résultat en direct. Aucune commande à apprendre."
+---
+
 # Équations
 
 Choisissez **Équation** dans l'onglet **Accueil**. Tapez l'équation, ou cliquez sur ses symboles.

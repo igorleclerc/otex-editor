@@ -1,4 +1,5 @@
 ---
+description: "What is new in each version of OTex Editor, the free visual LaTeX editor."
 outline: 2
 ---
 

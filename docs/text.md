@@ -1,3 +1,7 @@
+---
+description: "Headings, lists, footnotes, cross-references, table of contents and spelling in OTex, without LaTeX commands."
+---
+
 # Text and headings
 
 ## Headings
