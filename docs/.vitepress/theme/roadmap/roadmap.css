@@ -1,0 +1,100 @@
+/* La feuille de route : le parcours des versions en haut, puis un dessin par nouveauté. */
+.vp-doc .roadmap-path ul {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 1fr;
+  margin: 32px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.vp-doc .roadmap-path li {
+  position: relative;
+  margin: 0;
+  padding: 24px 12px 0 0;
+}
+.vp-doc .roadmap-path li::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  box-sizing: border-box;
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--vp-c-brand-1);
+  border-radius: 50%;
+  background: var(--vp-c-bg);
+}
+.vp-doc .roadmap-path li:first-child::before {
+  background: var(--vp-c-brand-1);
+}
+.vp-doc .roadmap-path li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 6px;
+  left: 14px;
+  right: 0;
+  height: 2px;
+  background: var(--vp-c-divider);
+}
+.vp-doc .roadmap-path a {
+  display: block;
+  color: var(--vp-c-text-2);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 18px;
+  text-decoration: none;
+}
+.vp-doc .roadmap-path a:hover {
+  color: var(--vp-c-brand-1);
+}
+.vp-doc .roadmap-path strong {
+  display: block;
+  color: var(--vp-c-text-1);
+  font-size: 16px;
+  line-height: 24px;
+}
+
+.roadmap-features {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 32px 24px;
+  margin-top: 24px;
+}
+.vp-doc .roadmap-feature h3 {
+  margin: 12px 0 0;
+  font-size: 16px;
+  line-height: 24px;
+}
+.vp-doc .roadmap-feature p {
+  margin: 4px 0 0;
+  color: var(--vp-c-text-2);
+  font-size: 14px;
+  line-height: 22px;
+}
+
+@media (max-width: 639px) {
+  .roadmap-features {
+    grid-template-columns: 1fr;
+  }
+  .vp-doc .roadmap-path ul {
+    grid-auto-flow: row;
+  }
+  .vp-doc .roadmap-path li {
+    padding: 0 0 20px 28px;
+  }
+  .vp-doc .roadmap-path li:last-child {
+    padding-bottom: 0;
+  }
+  .vp-doc .roadmap-path li::before {
+    top: 5px;
+  }
+  .vp-doc .roadmap-path li:not(:last-child)::after {
+    top: 19px;
+    bottom: -5px;
+    left: 6px;
+    right: auto;
+    width: 2px;
+    height: auto;
+  }
+}
