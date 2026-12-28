@@ -1,3 +1,7 @@
+---
+description: "Where OTex keeps your .tex file, its images and its sources, how automatic saving works, and how to recover a document after a crash."
+---
+
 # Save and recover
 
 ## Where your document is

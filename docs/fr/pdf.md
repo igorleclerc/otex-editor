@@ -1,3 +1,8 @@
+---
+title: "Créer un PDF avec LaTeX"
+description: "Prévisualisez et exportez le PDF d'un document LaTeX, sans connexion, et voyez que faire s'il n'apparaît pas."
+---
+
 # Créer le PDF
 
 Cliquez sur **Aperçu PDF** en haut à droite. OTex crée le PDF et le montre à la place du document. **Revenir au document** vous ramène à votre texte.

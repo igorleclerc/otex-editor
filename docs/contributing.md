@@ -1,3 +1,7 @@
+---
+description: "Report a problem, run OTex Editor from its source code or improve its documentation. OTex is an open source LaTeX editor."
+---
+
 # Contributing
 
 OTex is free software, and its code is [on GitHub](https://github.com/igorleclerc/otex-editor).

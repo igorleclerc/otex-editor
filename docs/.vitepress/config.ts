@@ -1,4 +1,4 @@
-import { defineConfig, type DefaultTheme } from 'vitepress'
+import { defineConfig, type DefaultTheme, type HeadConfig } from 'vitepress'
 
 const repository = 'https://github.com/igorleclerc/otex-editor'
 const site = 'https://otex-editor.org'
@@ -11,6 +11,9 @@ const sections: { en: string; fr: string; pages: [name: string, en: string, fr: 
     pages: [
       ['what-is-latex', 'What is LaTeX?', "Qu'est-ce que LaTeX ?"],
       ['who-uses-latex', 'Who uses it, and how?', "Qui l'utilise, et comment ?"],
+      ['latex-editors', 'Choose a LaTeX editor', 'Choisir un éditeur LaTeX'],
+      ['latex-without-code', 'LaTeX without code', 'LaTeX sans code'],
+      ['offline-latex', 'LaTeX offline', 'LaTeX hors ligne'],
     ],
   },
   {
@@ -67,7 +70,30 @@ const sidebar = (language: 'en' | 'fr'): DefaultTheme.Sidebar =>
     items: section.pages.map(([name, en, fr]) => ({ text: { en, fr }[language], link: language === 'fr' ? `/fr/${name}` : `/${name}` })),
   }))
 
-const ABOUT_PROJECT = '(changelog|roadmap|contributing|legal|what-is-latex|who-uses-latex)'
+const ABOUT_LATEX = '(what-is-latex|who-uses-latex|latex-editors|latex-without-code|offline-latex)'
+const ABOUT_PROJECT = `(changelog|roadmap|contributing|legal|${ABOUT_LATEX})`
+
+/** Ce que l'accueil dit aux moteurs de recherche : le nom du site, et une application gratuite. */
+const structuredData = (url: string, description: string) =>
+  JSON.stringify({
+    '@context': 'https://schema.org',
+    '@graph': [
+      { '@type': 'WebSite', name: 'OTex Editor', alternateName: 'OTex', url: `${site}/` },
+      {
+        '@type': 'SoftwareApplication',
+        name: 'OTex Editor',
+        description,
+        url,
+        inLanguage: ['en', 'fr'],
+        image: `${site}/logo.png`,
+        applicationCategory: 'BusinessApplication',
+        operatingSystem: 'macOS, Windows',
+        license: 'https://www.gnu.org/licenses/gpl-3.0.html',
+        downloadUrl: `${repository}/releases`,
+        offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
+      },
+    ],
+  })
 
 export default defineConfig({
   title: 'OTex Editor',
@@ -78,7 +104,11 @@ export default defineConfig({
   transformHead: ({ page, title, description }) => {
     if (page === '404.md') return
     const url = `${site}/${page.replace(/(index)?\.md$/, '')}`
+    const home: HeadConfig[] = /^(fr\/)?index\.md$/.test(page)
+      ? [['script', { type: 'application/ld+json' }, structuredData(url, description)]]
+      : []
     return [
+      ...home,
       ['link', { rel: 'canonical', href: url }],
       ['meta', { property: 'og:type', content: 'website' }],
       ['meta', { property: 'og:site_name', content: 'OTex Editor' }],
@@ -96,7 +126,7 @@ export default defineConfig({
       description: 'A free LaTeX editor where you write on the page, without typing commands.',
       themeConfig: {
         nav: [
-          { text: 'LaTeX', link: '/what-is-latex', activeMatch: '^/(what-is|who-uses)-latex' },
+          { text: 'LaTeX', link: '/what-is-latex', activeMatch: `^/${ABOUT_LATEX}` },
           { text: 'Guide', link: '/install', activeMatch: `^/(?!fr/|${ABOUT_PROJECT}|$)` },
           { text: 'Changelog', link: '/changelog' },
           { text: 'Roadmap', link: '/roadmap' },
@@ -113,7 +143,7 @@ export default defineConfig({
       description: 'Un éditeur LaTeX gratuit où l’on écrit sur la page, sans taper de commandes.',
       themeConfig: {
         nav: [
-          { text: 'LaTeX', link: '/fr/what-is-latex', activeMatch: '^/fr/(what-is|who-uses)-latex' },
+          { text: 'LaTeX', link: '/fr/what-is-latex', activeMatch: `^/fr/${ABOUT_LATEX}` },
           { text: 'Guide', link: '/fr/install', activeMatch: `^/fr/(?!${ABOUT_PROJECT}|$)` },
           { text: 'Nouveautés', link: '/fr/changelog' },
           { text: 'Feuille de route', link: '/fr/roadmap' },

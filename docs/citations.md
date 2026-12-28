@@ -1,3 +1,8 @@
+---
+title: "LaTeX citations and bibliography"
+description: "Add a source from its DOI, its ISBN or a .bib file, cite it in the text and choose the style: APA 7, IEEE, ISO 690 or Chicago."
+---
+
 # Sources and citations
 
 Open the **References** tab, then **Manage sources**.

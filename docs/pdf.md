@@ -1,3 +1,8 @@
+---
+title: "Create a PDF from LaTeX"
+description: "Preview and export the PDF of a LaTeX document, without a connection, and find out what to do if it does not appear."
+---
+
 # Create the PDF
 
 Click **PDF preview** at the top right. OTex creates the PDF and shows it in place of the document. **Back to document** returns to your text.

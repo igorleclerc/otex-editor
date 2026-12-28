@@ -1,3 +1,8 @@
+---
+title: "Images et tableaux en LaTeX, sans code"
+description: "Ajoutez des images côte à côte, des légendes et des tableaux à un document LaTeX, directement sur la page."
+---
+
 # Images et tableaux
 
 ## Images

@@ -1,3 +1,7 @@
+---
+description: "Écrivez votre premier document LaTeX en cinq étapes : choisissez un modèle, écrivez sur la page, enregistrez le .tex et exportez le PDF."
+---
+
 # Votre premier document
 
 ![L'écran d'accueil, avec une rangée de modèles](/shots/fr/home.webp)

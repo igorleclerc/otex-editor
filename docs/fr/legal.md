@@ -1,3 +1,7 @@
+---
+description: "Qui publie ce site, qui l'héberge, et ce que deviennent vos données sur le site et dans OTex Editor."
+---
+
 # Mentions légales et vie privée
 
 ## Qui publie ce site
