@@ -11,6 +11,15 @@ Click **PDF preview** at the top right. OTex creates the PDF and shows it in pla
 
 Click **Export as PDF** to save it.
 
+## Print
+
+From version 0.2, choose **Print…** in the **File** menu, or press <kbd>Ctrl</kbd> <kbd>P</kbd> (<kbd>⌘</kbd> <kbd>P</kbd> on Mac). The **Print** button in the PDF preview opens the same window.
+
+1. Choose the pages: all of them, the one you are looking at, or some of them, such as `1, 3-8`. The numbers are those of the PDF, where the title page comes first.
+2. Clear **Print the title page** if you don't want it.
+3. Choose one or two pages per sheet. The preview shows each sheet.
+4. Click **Print…**. Your system's window opens, with the printer, copies, color and double-sided printing.
+
 ## Without a connection
 
 The LaTeX engine, Tectonic, comes with OTex, along with the most common LaTeX packages. The PDF of a document created by OTex never needs a connection.

@@ -37,6 +37,7 @@ import { crossReference } from '../state/cross-reference.svelte'
 import { dialog } from '../state/dialog.svelte'
 import { session } from '../state/document.svelte'
 import { pdf } from '../state/pdf.svelte'
+import { print } from '../state/print.svelte'
 import { searchPanel } from '../state/search.svelte'
 import { openSettings, SECTIONS } from './settings/view.svelte'
 import { settings } from '../state/settings.svelte'
@@ -110,6 +111,7 @@ export const menus: { label: string; items: MenuEntry[]; /** Ses commandes agiss
       { label: 'Enregistrer', shortcut: 'Ctrl+S', action: session.save },
       { label: 'Enregistrer sous…', shortcut: 'Ctrl+Maj+S', action: session.saveAs },
       { label: 'Exporter en PDF…', action: pdf.export },
+      { label: 'Imprimer…', shortcut: 'Ctrl+P', action: print.open },
       'separator',
       { label: 'Réglages…', shortcut: 'Ctrl+,', action: settings.open },
       { label: 'Quitter', action: session.close },

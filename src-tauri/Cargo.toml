@@ -36,6 +36,17 @@ tauri-plugin-opener = "2"
 tauri-plugin-updater = { version = "2.14.1", default-features = false, features = ["native-tls", "system-proxy", "zip"] }
 tokio = { version = "1", default-features = false, features = ["macros", "sync", "time"] }
 
+# Pour ouvrir la fenêtre d'impression du système. Mêmes versions que celles de Tauri.
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = "0.3"
+objc2-foundation = "0.3"
+objc2-pdf-kit = "0.3"
+
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows = "0.62"
+
 # Sans optimisation, décompresser les fichiers LaTeX ralentit le premier démarrage en développement,
 # et la bibliographie ralentit l'ouverture d'un document.
 [profile.dev.package]

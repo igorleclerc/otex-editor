@@ -52,6 +52,7 @@ export const NAMES = {
   'panel-right': row('square-half', 'layout-sidebar-right', 'panel-right', 'dock-to-left', 'layout-sidebar-reverse', 'open-panel-right', 'layout-right', 'sidebar-right', 'panel-right', null),
   'panel-top': row('square-split-vertical', 'layout-navbar', 'document-header-footer', 'toolbar', 'window', 'open-panel-top', null, 'sidebar-top', 'panel-top', null),
   plus: row('plus', 'plus', 'add', 'add', 'plus-lg', 'add', 'plus', 'plus-sign', 'add', 'plus'),
+  printer: row('printer', 'printer', 'print', 'print', 'printer', 'printer', 'printer', 'printer', 'printer', 'printer'),
   'redo-2': row('arrow-u-up-right', 'arrow-forward-up', 'arrow-redo', 'redo', 'arrow-clockwise', 'redo', 'redo', 'redo-02', 'undo-right', 'redo'),
   replace: row('swap', 'replace', 'text-replace', 'find-replace', 'repeat', 'repeat', 'repeat', 'search-replace', 'refresh', 'repeat'),
   save: row('floppy-disk', 'device-floppy', 'save', 'save', 'floppy', 'save', 'floppy-disk', 'floppy-disk', 'diskette', 'save'),

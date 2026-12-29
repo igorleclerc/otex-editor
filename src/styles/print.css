@@ -1,0 +1,26 @@
+/* L'impression : seules les feuilles préparées par `print-page.ts` partent vers l'imprimante. */
+.print-sheets {
+  display: none;
+}
+
+@media print {
+  html,
+  body {
+    height: auto;
+    overflow: visible;
+    background: #fff;
+  }
+  body > :not(.print-sheets) {
+    display: none !important;
+  }
+  .print-sheets {
+    display: block;
+  }
+  .print-sheets img {
+    display: block;
+    break-inside: avoid;
+  }
+  .print-sheets img + img {
+    break-before: page;
+  }
+}

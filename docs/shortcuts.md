@@ -11,6 +11,7 @@ description: "The keyboard shortcuts of OTex Editor on Windows and Mac."
 | Open | <kbd>Ctrl</kbd> <kbd>O</kbd> | <kbd>⌘</kbd> <kbd>O</kbd> |
 | Save | <kbd>Ctrl</kbd> <kbd>S</kbd> | <kbd>⌘</kbd> <kbd>S</kbd> |
 | Save as | <kbd>Ctrl</kbd> <kbd>Shift</kbd> <kbd>S</kbd> | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>S</kbd> |
+| Print | <kbd>Ctrl</kbd> <kbd>P</kbd> | <kbd>⌘</kbd> <kbd>P</kbd> |
 | Settings | <kbd>Ctrl</kbd> <kbd>,</kbd> | <kbd>⌘</kbd> <kbd>,</kbd> |
 | Undo | <kbd>Ctrl</kbd> <kbd>Z</kbd> | <kbd>⌘</kbd> <kbd>Z</kbd> |
 | Redo | <kbd>Ctrl</kbd> <kbd>Y</kbd> | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> |
