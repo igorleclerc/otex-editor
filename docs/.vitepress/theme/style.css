@@ -60,12 +60,22 @@
   }
 }
 
-/* Un seul trait sous l'en-tête : au-dessus du menu de gauche, il était un pixel plus haut et plus court. */
+/* Un seul trait sous l'en-tête, et un menu de gauche qui défile dessous : sa barre de défilement ne traverse plus l'en-tête. */
 @media (min-width: 960px) {
   .VPNavBar.has-sidebar .VPNavBarTitle .title {
     border-bottom-color: transparent;
   }
   .VPNav .VPNavBar.has-sidebar > .divider:last-child {
     padding-left: 0;
+  }
+  .VPNav .VPNavBar.has-sidebar > .wrapper > .container > .title {
+    background-color: var(--vp-sidebar-bg-color);
+  }
+  .Layout > .VPSidebar {
+    top: calc(var(--vp-layout-top-height, 0px) + var(--vp-nav-height) + 1px);
+    padding-top: 0;
+  }
+  .Layout > .VPSidebar > .curtain {
+    display: none;
   }
 }
