@@ -39,13 +39,9 @@ class PrintState {
     this.withTitlePage = true
     this.count = 0
     this.isOpen = true
-    void this.#refresh()
-  }
-
-  async #refresh() {
-    await pdf.update()
-    // Le document a déjà échoué tel quel : la cause a pu disparaître depuis.
-    if (pdf.error && this.isOpen) await pdf.retry()
+    // Une question sur le document doit s'ouvrir après cette fenêtre, sinon elle resterait cachée dessous.
+    // Si le document a déjà échoué tel quel, la cause a pu disparaître depuis.
+    void tick().then(() => (pdf.upToDate && pdf.error ? pdf.retry() : pdf.update()))
   }
 
   close = () => {
