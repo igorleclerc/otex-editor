@@ -36,6 +36,7 @@ import { commandSearch } from '../state/command-search.svelte'
 import { crossReference } from '../state/cross-reference.svelte'
 import { dialog } from '../state/dialog.svelte'
 import { session } from '../state/document.svelte'
+import { news } from '../state/news.svelte'
 import { pdf } from '../state/pdf.svelte'
 import { print } from '../state/print.svelte'
 import { searchPanel } from '../state/search.svelte'
@@ -241,6 +242,7 @@ export const menus: { label: string; items: MenuEntry[]; /** Ses commandes agiss
     items: [
       { label: 'Visite guidée', action: () => session.createFrom('tour') },
       { label: 'Raccourcis clavier…', action: showShortcuts },
+      { label: 'Nouveautés…', action: news.open },
       'separator',
       { label: "À propos d'OTex Editor…", action: () => openSettings('about') },
     ],

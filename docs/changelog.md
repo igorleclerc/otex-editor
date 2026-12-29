@@ -10,6 +10,7 @@ What changes in each version of OTex. The installers are on the [releases page](
 ## 0.2.0 (coming soon)
 
 - Print from OTex, with <kbd>Ctrl</kbd> <kbd>P</kbd> or the **File** menu: all pages or some of them, with or without the title page, one or two per sheet.
+- After an update, a window shows what changed. Find it again in **Help > What's new…**, with the earlier versions, even offline.
 
 ## 0.1.2
 

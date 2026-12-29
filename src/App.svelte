@@ -6,6 +6,7 @@
   import { editor } from './editor/editor.svelte'
   import { commandSearch } from './state/command-search.svelte'
   import { session } from './state/document.svelte'
+  import { news } from './state/news.svelte'
   import { print } from './state/print.svelte'
   import { recent } from './state/recent.svelte'
   import { searchPanel } from './state/search.svelte'
@@ -22,6 +23,7 @@
   import MenuBar from './ui/MenuBar.svelte'
   import { openSettings } from './ui/settings/view.svelte'
   import { isMac } from './ui/platform'
+  import NewsDialog from './ui/news/NewsDialog.svelte'
   import Opening from './ui/Opening.svelte'
   import Outline from './ui/Outline.svelte'
   import PageView from './ui/PageView.svelte'
@@ -46,8 +48,12 @@
       })
     }
     // La fenêtre reste cachée derrière l'écran d'accueil jusqu'à cet appel.
-    void Promise.all([recent.load(), session.openStartupDocument()]).then(() => {
-      if (isTauri()) void invoke('finish_startup').then(session.offerRecovery)
+    void Promise.all([recent.load(), session.openStartupDocument()]).then(async () => {
+      if (isTauri()) {
+        await invoke('finish_startup')
+        await session.offerRecovery()
+      }
+      news.welcome()
     })
     return session.watchWindow()
   })
@@ -137,6 +143,7 @@
 <CrossReferenceDialog />
 <EquationEditor />
 <LinkDialog />
+<NewsDialog />
 <PrintDialog />
 <SettingsDialog />
 <TitlePageWizard />
