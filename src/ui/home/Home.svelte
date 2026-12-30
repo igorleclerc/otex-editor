@@ -10,6 +10,7 @@
   import { ui, type HomeView } from '../../state/ui.svelte'
   import type { IconName } from '../icons/names'
   import Shortcut from '../Shortcut.svelte'
+  import OwnTemplates from './OwnTemplates.svelte'
   import RecentCard from './RecentCard.svelte'
   import RecentTable from './RecentTable.svelte'
   import TemplateCard from './TemplateCard.svelte'
@@ -92,6 +93,7 @@
       {/if}
     {:else if ui.homeView === 'templates'}
       <h1>{t('Modèles')}</h1>
+      <OwnTemplates />
       {#each SECTORS as [label, templates] (label)}
         <section>
           <header><h2>{t(label)}</h2></header>

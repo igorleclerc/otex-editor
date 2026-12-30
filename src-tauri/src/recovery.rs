@@ -65,13 +65,13 @@ fn root(app: &AppHandle) -> Result<PathBuf, String> {
 }
 
 /// Le nom vient de l'interface : il ne doit pas désigner un autre dossier.
-fn folder_of(root: &Path, id: &str) -> Result<PathBuf, String> {
+pub fn folder_of(root: &Path, id: &str) -> Result<PathBuf, String> {
     if id.is_empty()
         || !id
             .bytes()
             .all(|byte| byte.is_ascii_hexdigit() || byte == b'-')
     {
-        return Err("Le nom de la copie de secours est incorrect.".into());
+        return Err("Ce nom de dossier est incorrect.".into());
     }
     Ok(root.join(id))
 }

@@ -26,6 +26,7 @@ export const NAMES = {
   'clipboard-paste': row('clipboard-text', 'clipboard-text', 'clipboard-paste', 'content-paste', 'clipboard', 'paste', 'paste-clipboard', 'clipboard-paste', 'clipboard-paste', 'clipboard'),
   clock: row('clock', 'clock', 'clock', 'schedule', 'clock', 'time', 'clock', 'clock-01', 'clock-circle', 'clock'),
   copy: row('copy', 'copy', 'copy', 'content-copy', 'copy', 'copy', 'copy', 'copy-01', 'copy', 'copy'),
+  ellipsis: row('dots-three', 'dots', 'more-horizontal', 'more-horiz', 'three-dots', 'overflow-menu-horizontal', 'more-horiz', 'more-horizontal', 'menu-dots', 'more-horizontal'),
   eye: row('eye', 'eye', 'eye', 'visibility', 'eye', 'view', 'eye', 'eye', 'eye', 'eye'),
   file: row('file', 'file', 'document', 'draft', 'file-earmark', 'document-blank', 'empty-page', 'file-01', 'file', 'file'),
   'file-text': row('file-text', 'file-text', 'document-text', 'description', 'file-earmark-text', 'document', 'page', 'file-02', 'file-text', 'file-text'),
@@ -90,6 +91,7 @@ export const LIKE_LUCIDE = {
   sticker: {
     'arrow-up-to-line': 'arrow-up',
     'clipboard-paste': 'paste',
+    ellipsis: 'more-horizontal',
     house: 'home',
     import: 'file-input',
     info: 'info-circle',
@@ -112,7 +114,7 @@ export const LIKE_LUCIDE = {
 export const LOOKS = { line: 'Au trait', filled: 'Pleines', duotone: 'Deux tons', playful: 'Fantaisie' } as const
 
 /** Montrés en tout petit, sur les menus et la fenêtre : en couleurs ou pleins, on ne les reconnaît plus. Certaines séries les prennent dans Lucide. */
-export const TINY: ReadonlySet<string> = new Set<IconName>(['chevron-down', 'chevrons-left', 'minus', 'plus', 'square', 'x'])
+export const TINY: ReadonlySet<string> = new Set<IconName>(['chevron-down', 'chevrons-left', 'ellipsis', 'minus', 'plus', 'square', 'x'])
 
 /** Phosphor Fill enferme les signes dans un carré plein, illisible en petit : ils gardent leur version grasse. */
 export const SIGNS: ReadonlySet<string> = new Set<IconName>([

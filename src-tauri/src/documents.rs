@@ -45,8 +45,8 @@ pub struct NewImage {
 #[derive(Deserialize)]
 pub struct NewPart {
     /// À partir du dossier du document.
-    path: String,
-    contents: String,
+    pub path: String,
+    pub contents: String,
 }
 
 /// Les sources du document, à écrire dans un fichier `.bib` à côté de lui.
@@ -305,7 +305,7 @@ fn write_parts(folder: &Path, parts: &[NewPart], chosen: &ChosenPaths) -> Result
 }
 
 /// N'écrase jamais un fichier `.bib` qui ne vient pas d'OTex : il peut contenir bien plus que nos champs.
-fn write_bibliography(folder: &Path, bibliography: &NewBibliography) -> Result<(), String> {
+pub fn write_bibliography(folder: &Path, bibliography: &NewBibliography) -> Result<(), String> {
     let name = Path::new(&bibliography.name);
     if !has_extension(name, "bib") || name.file_name() != Some(name.as_os_str()) {
         return Err("Le nom du fichier de sources est incorrect.".into());

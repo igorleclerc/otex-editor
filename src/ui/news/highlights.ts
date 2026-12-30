@@ -23,5 +23,11 @@ export const HIGHLIGHTS: Record<string, Highlight[]> = {
       menu: ['Fichier', 'Imprimer…'],
       shortcut: 'Ctrl+P',
     },
+    {
+      drawing: 'template',
+      title: 'Vos propres modèles',
+      text: "Gardez un document comme modèle, puis commencez le suivant depuis l'accueil, dans Modèles.",
+      menu: ['Fichier', 'Enregistrer comme modèle…'],
+    },
   ],
 }
