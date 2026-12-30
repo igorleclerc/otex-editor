@@ -14,48 +14,12 @@ What is planned for OTex, version by version. The order can change, and there ar
 
 <div class="roadmap-path">
 
-- [**0.1** Available now](/changelog)
-- [**0.2** Print and reuse](#v0-2)
+- [**0.2** Available now](/changelog)
 - [**0.3** Complex documents](#v0-3)
 - [**0.4** Your other tools](#v0-4)
 - [**1.0** Complete and reliable](#v1-0)
 - [**Later** AI and plugins](#later)
 
-</div>
-
-## 0.2: print and reuse {#v0-2}
-
-Everyday tasks, with less waiting.
-
-<div class="roadmap-features">
-<Feature drawing="print">
-
-### Printing
-
-Print the document straight from OTex, without exporting a PDF first.
-
-</Feature>
-<Feature drawing="template">
-
-### Your own templates
-
-Save a document as a template, with its title page and settings, and start the next one from it.
-
-</Feature>
-<Feature drawing="news">
-
-### A “What's new” window
-
-After an update, see what changed without leaving OTex.
-
-</Feature>
-<Feature drawing="speed">
-
-### Faster long documents
-
-Open, scroll and edit documents of several hundred pages with less waiting.
-
-</Feature>
 </div>
 
 ## 0.3: complex documents {#v0-3}

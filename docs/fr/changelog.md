@@ -7,7 +7,7 @@ outline: 2
 
 Ce qui change dans chaque version d'OTex. Les installateurs sont sur la [page des versions](https://github.com/igorleclerc/otex-editor/releases).
 
-## 0.2.0 (à venir)
+## 0.2.0
 
 - Imprimer depuis OTex, avec <kbd>Ctrl</kbd> <kbd>P</kbd> ou le menu **Fichier** : toutes les pages ou certaines, avec ou sans la page de garde, une ou deux par feuille.
 - Enregistrer un document comme modèle, avec **Fichier > Enregistrer comme modèle…** : tout le document, ses titres sans le texte, ou seulement sa page de garde et ses réglages. Vos modèles sont en tête de la page **Modèles** de l'accueil.

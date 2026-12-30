@@ -14,48 +14,12 @@ Ce qui est prévu pour OTex, version par version. L'ordre peut changer, et il n'
 
 <div class="roadmap-path">
 
-- [**0.1** Disponible](/fr/changelog)
-- [**0.2** Imprimer et réutiliser](#v0-2)
+- [**0.2** Disponible](/fr/changelog)
 - [**0.3** Documents complexes](#v0-3)
 - [**0.4** Vos autres outils](#v0-4)
 - [**1.0** Complet et fiable](#v1-0)
 - [**Ensuite** IA et extensions](#later)
 
-</div>
-
-## 0.2 : imprimer et réutiliser {#v0-2}
-
-Les gestes de tous les jours, avec moins d'attente.
-
-<div class="roadmap-features">
-<Feature drawing="print">
-
-### Impression
-
-Imprimer le document directement depuis OTex, sans exporter de PDF d'abord.
-
-</Feature>
-<Feature drawing="template">
-
-### Vos propres modèles
-
-Enregistrer un document comme modèle, avec sa page de garde et ses réglages, pour commencer le suivant.
-
-</Feature>
-<Feature drawing="news">
-
-### Une fenêtre « Nouveautés »
-
-Après une mise à jour, voir ce qui a changé sans quitter OTex.
-
-</Feature>
-<Feature drawing="speed">
-
-### Longs documents plus rapides
-
-Ouvrir, parcourir et modifier des documents de plusieurs centaines de pages avec moins d'attente.
-
-</Feature>
 </div>
 
 ## 0.3 : documents complexes {#v0-3}
