@@ -7,7 +7,7 @@ outline: 2
 
 What changes in each version of OTex. The installers are on the [releases page](https://github.com/igorleclerc/otex-editor/releases).
 
-## 0.2.0 (coming soon)
+## 0.2.0
 
 - Print from OTex, with <kbd>Ctrl</kbd> <kbd>P</kbd> or the **File** menu: all pages or some of them, with or without the title page, one or two per sheet.
 - Save a document as a template, with **File > Save as template…**: the whole document, its headings without the text, or only its title page and settings. Your templates come first on the **Templates** page of the home screen.
