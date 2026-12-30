@@ -99,17 +99,27 @@ export default defineConfig({
   title: 'OTex Editor',
   cleanUrls: true,
   sitemap: { hostname: site },
-  head: [['link', { rel: 'icon', href: '/logo.png' }]],
+  // Google cherche une seule icône par site, d'après l'accueil. Garder ces adresses : il met des semaines à les relire.
+  head: [
+    ['link', { rel: 'icon', href: '/favicon.ico', sizes: '16x16 32x32 48x48 96x96' }],
+    ['link', { rel: 'icon', type: 'image/png', sizes: '256x256', href: '/logo.png' }],
+    ['link', { rel: 'apple-touch-icon', href: '/apple-touch-icon.png' }],
+  ],
   // L'adresse de référence pour les moteurs de recherche, et l'aperçu montré quand on partage un lien.
   transformHead: ({ page, title, description }) => {
     if (page === '404.md') return
-    const url = `${site}/${page.replace(/(index)?\.md$/, '')}`
+    const path = page.replace(/(index)?\.md$/, '')
+    const url = `${site}/${path}`
+    const pathInEnglish = path.replace(/^fr\//, '')
     const home: HeadConfig[] = /^(fr\/)?index\.md$/.test(page)
       ? [['script', { type: 'application/ld+json' }, structuredData(url, description)]]
       : []
     return [
       ...home,
       ['link', { rel: 'canonical', href: url }],
+      ['link', { rel: 'alternate', hreflang: 'en', href: `${site}/${pathInEnglish}` }],
+      ['link', { rel: 'alternate', hreflang: 'fr', href: `${site}/fr/${pathInEnglish}` }],
+      ['link', { rel: 'alternate', hreflang: 'x-default', href: `${site}/${pathInEnglish}` }],
       ['meta', { property: 'og:type', content: 'website' }],
       ['meta', { property: 'og:site_name', content: 'OTex Editor' }],
       ['meta', { property: 'og:url', content: url }],
