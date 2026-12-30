@@ -6,6 +6,7 @@
   import { editor } from '../editor/editor.svelte'
   import { dialog } from '../state/dialog.svelte'
   import { pdf } from '../state/pdf.svelte'
+  import { print } from '../state/print.svelte'
   import { ui } from '../state/ui.svelte'
   import { zoom } from '../state/zoom.svelte'
   import IconButton from './IconButton.svelte'
@@ -15,7 +16,6 @@
   const THUMBNAIL_WIDTH = 84
 
   let source = $state.raw<PDFDocumentProxy | null>(null)
-  let page = $state(1)
   let pages = $state<HTMLElement>()
 
   const width = $derived((editor.sheet.width * zoom.value) / 100)
@@ -54,13 +54,13 @@
   function onscroll() {
     const middle = pages!.scrollTop + pages!.clientHeight / 2
     const sheets = [...pages!.children] as HTMLElement[]
-    page = Math.max(1, sheets.findLastIndex((sheet) => sheet.offsetTop <= middle) + 1)
+    ui.previewPage = Math.max(1, sheets.findLastIndex((sheet) => sheet.offsetTop <= middle) + 1)
   }
 
   const goTo = (number: number) => pages?.children[number - 1]?.scrollIntoView({ block: 'start' })
 
   function onkeydown(event: KeyboardEvent) {
-    if (event.key !== 'Escape' || event.defaultPrevented || dialog.current) return
+    if (event.key !== 'Escape' || event.defaultPrevented || dialog.current || print.isOpen) return
     event.preventDefault()
     ui.closePreview()
   }
@@ -75,7 +75,7 @@
       {t('Revenir au document')}
     </button>
     {#if count}
-      <span>{t('Page {page} sur {pages}', { page: Math.min(page, count), pages: count })}</span>
+      <span>{t('Page {page} sur {pages}', { page: Math.min(ui.previewPage, count), pages: count })}</span>
       <div class="zoom">
         <IconButton label="Zoom arrière" disabled={!zoom.canZoomOut} onclick={zoom.out}>
           <Icon name="zoom-out" size={16} />
@@ -91,6 +91,10 @@
       {#if pdf.compiling}
         <button type="button" class="secondary" onclick={pdf.cancel}>{t('Annuler')}</button>
       {:else}
+        <button type="button" class="secondary" onclick={print.open}>
+          <Icon name="printer" size={14} />
+          {t('Imprimer')}
+        </button>
         <button type="button" class="primary" onclick={pdf.export}>{t('Exporter en PDF')}</button>
       {/if}
     </div>
@@ -118,7 +122,7 @@
     {#if source}
       <nav aria-label={t('Pages')}>
         {#each { length: count }, i (i)}
-          <button type="button" aria-current={page === i + 1 ? 'page' : undefined} onclick={() => goTo(i + 1)}>
+          <button type="button" aria-current={ui.previewPage === i + 1 ? 'page' : undefined} onclick={() => goTo(i + 1)}>
             <PdfPage {source} number={i + 1} width={THUMBNAIL_WIDTH} />
             {i + 1}
           </button>

@@ -17,6 +17,7 @@
     "tauri": "npm run --silent tectonic && tauri"
   },
   "dependencies": {
+    "@cantoo/pdf-lib": "^2.11.1",
     "@fontsource-variable/inter": "^5.3.2",
     "@fontsource/jetbrains-mono": "^5.3.1",
     "@tauri-apps/api": "^2.13.0",

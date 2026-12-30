@@ -163,6 +163,7 @@ These have no version yet.
 - **Two-column layout**: as in many scientific journals.
 - **Focus mode**: only the page, and nothing around it.
 - **Endnotes**: notes gathered at the end of the document.
+- **Faster printing on Windows**: send the PDF itself to the printer, as on Mac, instead of one image per sheet.
 - **Writing together**: several people in the same document. Much later, because it needs servers.
 
 What is already done is in the [changelog](/changelog).

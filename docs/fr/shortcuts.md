@@ -11,6 +11,7 @@ description: "Les raccourcis clavier d'OTex Editor sur Windows et Mac."
 | Ouvrir | <kbd>Ctrl</kbd> <kbd>O</kbd> | <kbd>⌘</kbd> <kbd>O</kbd> |
 | Enregistrer | <kbd>Ctrl</kbd> <kbd>S</kbd> | <kbd>⌘</kbd> <kbd>S</kbd> |
 | Enregistrer sous | <kbd>Ctrl</kbd> <kbd>Maj</kbd> <kbd>S</kbd> | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>S</kbd> |
+| Imprimer | <kbd>Ctrl</kbd> <kbd>P</kbd> | <kbd>⌘</kbd> <kbd>P</kbd> |
 | Réglages | <kbd>Ctrl</kbd> <kbd>,</kbd> | <kbd>⌘</kbd> <kbd>,</kbd> |
 | Annuler | <kbd>Ctrl</kbd> <kbd>Z</kbd> | <kbd>⌘</kbd> <kbd>Z</kbd> |
 | Rétablir | <kbd>Ctrl</kbd> <kbd>Y</kbd> | <kbd>⇧</kbd> <kbd>⌘</kbd> <kbd>Z</kbd> |

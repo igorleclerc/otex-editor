@@ -8,6 +8,7 @@ mod lookup;
 #[cfg(target_os = "macos")]
 mod mac_menu;
 mod pdf;
+mod print;
 mod recent;
 mod recovery;
 mod spelling;
@@ -83,7 +84,11 @@ pub fn run() {
             pdf::draw_latex,
             pdf::cancel_pdf,
             pdf::read_pdf,
-            pdf::export_pdf
+            pdf::export_pdf,
+            #[cfg(target_os = "macos")]
+            print::print_pdf,
+            #[cfg(not(target_os = "macos"))]
+            print::print_window
         ])
         .build(tauri::generate_context!())
         .expect("impossible de démarrer OTex Editor")

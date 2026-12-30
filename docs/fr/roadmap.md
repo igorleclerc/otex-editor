@@ -163,6 +163,7 @@ Elles n'ont pas encore de version.
 - **Mise en page sur deux colonnes** : comme dans beaucoup de revues scientifiques.
 - **Mode concentration** : seulement la page, sans rien autour.
 - **Notes de fin** : des notes réunies à la fin du document.
+- **Impression plus rapide sous Windows** : envoyer le PDF tel quel à l'imprimante, comme sur Mac, au lieu d'une image par feuille.
 - **Écrire à plusieurs** : plusieurs personnes dans le même document. Bien plus tard, car il faut des serveurs.
 
 Ce qui est déjà fait se trouve dans les [nouveautés](/fr/changelog).

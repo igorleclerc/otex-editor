@@ -6,6 +6,7 @@
   import { editor } from './editor/editor.svelte'
   import { commandSearch } from './state/command-search.svelte'
   import { session } from './state/document.svelte'
+  import { print } from './state/print.svelte'
   import { recent } from './state/recent.svelte'
   import { searchPanel } from './state/search.svelte'
   import { settings } from './state/settings.svelte'
@@ -25,6 +26,7 @@
   import Outline from './ui/Outline.svelte'
   import PageView from './ui/PageView.svelte'
   import PdfPreview from './ui/PdfPreview.svelte'
+  import PrintDialog from './ui/PrintDialog.svelte'
   import Ribbon from './ui/ribbon/Ribbon.svelte'
   import SettingsDialog from './ui/settings/SettingsDialog.svelte'
   import SidePanel from './ui/SidePanel.svelte'
@@ -62,6 +64,7 @@
     ...everywhere,
     s: session.save,
     'shift+s': session.saveAs,
+    p: print.open,
     f: searchPanel.find,
     [isMac ? 'shift+h' : 'h']: searchPanel.replace,
     k: commandSearch.open,
@@ -134,6 +137,7 @@
 <CrossReferenceDialog />
 <EquationEditor />
 <LinkDialog />
+<PrintDialog />
 <SettingsDialog />
 <TitlePageWizard />
 

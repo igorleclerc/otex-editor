@@ -7,6 +7,10 @@ outline: 2
 
 What changes in each version of OTex. The installers are on the [releases page](https://github.com/igorleclerc/otex-editor/releases).
 
+## 0.2.0 (coming soon)
+
+- Print from OTex, with <kbd>Ctrl</kbd> <kbd>P</kbd> or the **File** menu: all pages or some of them, with or without the title page, one or two per sheet.
+
 ## 0.1.2
 
 - Choose the main color of OTex, from eight swatches or any color you like.

@@ -7,6 +7,10 @@ outline: 2
 
 Ce qui change dans chaque version d'OTex. Les installateurs sont sur la [page des versions](https://github.com/igorleclerc/otex-editor/releases).
 
+## 0.2.0 (à venir)
+
+- Imprimer depuis OTex, avec <kbd>Ctrl</kbd> <kbd>P</kbd> ou le menu **Fichier** : toutes les pages ou certaines, avec ou sans la page de garde, une ou deux par feuille.
+
 ## 0.1.2
 
 - Choisir la couleur principale d'OTex, parmi huit pastilles ou n'importe quelle autre couleur.

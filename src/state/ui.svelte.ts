@@ -10,12 +10,15 @@ class UiState {
   homeView = $state<HomeView>('home')
   /** Le PDF occupe la place du document. */
   previewOpen = $state(false)
+  /** La page au milieu de l'aperçu PDF. */
+  previewPage = $state(1)
   outlineOpen = $state(true)
   sidePanelOpen = $state(true)
   statusBarOpen = $state(true)
 
   openPreview = () => {
     this.ribbonTab = 'view'
+    if (!this.previewOpen) this.previewPage = 1
     this.previewOpen = true
   }
 
