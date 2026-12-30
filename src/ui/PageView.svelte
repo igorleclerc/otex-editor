@@ -687,6 +687,10 @@
     &.measuring .page-spacer {
       display: none;
     }
+    /* Loin de l'écran : ni dessiné, ni remis en page. Voir `far-blocks.ts`. */
+    .far {
+      content-visibility: auto;
+    }
     .part-edge {
       position: relative;
       height: 0;

@@ -12,6 +12,7 @@ What changes in each version of OTex. The installers are on the [releases page](
 - Print from OTex, with <kbd>Ctrl</kbd> <kbd>P</kbd> or the **File** menu: all pages or some of them, with or without the title page, one or two per sheet.
 - Save a document as a template, with **File > Save as template…**: the whole document, its headings without the text, or only its title page and settings. Your templates come first on the **Templates** page of the home screen.
 - After an update, a window shows what changed. Find it again in **Help > What's new…**, with the earlier versions, even offline.
+- Long documents respond faster: typing is smoother, and pages are laid out from the one you change, not from the start.
 
 ## 0.1.2
 
