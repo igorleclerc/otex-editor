@@ -155,14 +155,20 @@ export function countAll(doc: Node): Statistics {
   }
 }
 
+const wordsIn = new WeakMap<Node, number>()
+
 /** Compte les mots comme un traitement de texte : « l'équation » compte pour un seul mot. */
 export function countWords(doc: Node): number {
+  // Une lettre ne change qu'un paragraphe : les autres sont déjà comptés.
+  const known = wordsIn.get(doc)
+  if (known !== undefined) return known
   let words = 0
-  doc.descendants((node) => {
-    if (!node.inlineContent) return
+  if (doc.inlineContent) {
     // Une note se compte à part : son appel touche le mot qui le précède.
-    const text = node.children.map((child) => child.text ?? (child.type.name === 'footnote' ? '' : ' ')).join('')
-    words += text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length
-  })
+    const text = doc.children.map((child) => child.text ?? (child.type.name === 'footnote' ? '' : ' ')).join('')
+    words = text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length
+  }
+  for (const child of doc.children) if (!child.isLeaf) words += countWords(child)
+  wordsIn.set(doc, words)
   return words
 }

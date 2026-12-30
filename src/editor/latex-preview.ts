@@ -263,8 +263,21 @@ export const selectLatexBeside =
 export const latexSettings = (state: EditorState) => key.getState(state)!.paintings.settings
 
 /** Vrai si un bloc a changé d'aspect, donc de hauteur. */
-export const previewsChanged = (before: EditorState, after: EditorState) =>
-  key.getState(before)?.decorations !== key.getState(after)?.decorations
+export function previewsChanged(before: EditorState, after: EditorState): boolean {
+  const [old, now] = [before, after].map((state) => key.getState(state)?.decorations)
+  if (old === now) return false
+  // Sans autre changement, le plugin garde les mêmes décorations.
+  if (!old || !now || before.doc === after.doc) return true
+  const [olds, nows] = [old.find(), now.find()]
+  // Une frappe déplace les blocs, sans rien changer à ce qu'ils montrent.
+  return (
+    olds.length !== nows.length ||
+    olds.some(({ spec }, index) => {
+      const next = nows[index].spec
+      return spec.drawing !== next.drawing || spec.state !== next.state || spec.painting !== next.painting
+    })
+  )
+}
 
 /** Montre les passages LaTeX mis en forme, tout de suite. Le code ne revient que si l'auteur le demande. */
 export function latexPreviews(draw: (sketches: Sketch[]) => Promise<DrawingResult[] | null>): Plugin<State> {

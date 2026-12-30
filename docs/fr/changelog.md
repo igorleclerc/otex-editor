@@ -12,6 +12,7 @@ Ce qui change dans chaque version d'OTex. Les installateurs sont sur la [page de
 - Imprimer depuis OTex, avec <kbd>Ctrl</kbd> <kbd>P</kbd> ou le menu **Fichier** : toutes les pages ou certaines, avec ou sans la page de garde, une ou deux par feuille.
 - Enregistrer un document comme modèle, avec **Fichier > Enregistrer comme modèle…** : tout le document, ses titres sans le texte, ou seulement sa page de garde et ses réglages. Vos modèles sont en tête de la page **Modèles** de l'accueil.
 - Après une mise à jour, une fenêtre montre ce qui a changé. Elle se retrouve dans **Aide > Nouveautés…**, avec les versions précédentes, même sans connexion.
+- Les longs documents répondent plus vite : la frappe est plus fluide, et les pages se recalculent à partir de celle que vous modifiez, et non depuis le début.
 
 ## 0.1.2
 
