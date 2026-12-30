@@ -9,7 +9,6 @@ import { formatReferences } from '../editor/references'
 import { dialog } from './dialog.svelte'
 import { session } from './document.svelte'
 import { messageOf } from './error'
-import { suggestName } from './file-name'
 import { hasLatex, isTrusted } from './trust'
 
 export type PdfStatus = 'none' | 'compiling' | 'ready' | 'stale' | 'error'
@@ -64,9 +63,7 @@ class PdfState {
     try {
       if (this.error) throw this.error
       this.#exported = await invoke<string | null>('export_pdf', {
-        suggestedName: session.path
-          ? session.name.replace(/\.tex$/i, '.pdf')
-          : suggestName(editor.title, 'pdf'),
+        suggestedName: session.fileName('pdf'),
       })
     } catch (error) {
       await dialog.notify("Le PDF n'a pas été exporté", messageOf(error))

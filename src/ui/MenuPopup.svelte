@@ -52,7 +52,7 @@
 
 <style>
   .popup {
-    width: 290px;
+    width: var(--menu-width, 290px);
     padding: var(--space-2) 0;
     border: 1px solid var(--line);
     border-radius: var(--radius-lg);

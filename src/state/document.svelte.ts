@@ -7,15 +7,18 @@ import { editor } from '../editor/editor.svelte'
 import { newTexFile, writeTex, type TexFile } from '../editor/to-tex'
 import { createDocument, type TemplateId } from '../editor/templates'
 import { splitParts } from '../editor/parts'
+import { keepOnly, unsavedTex, type Kept } from '../editor/own-templates'
 import { prepareReferences, type Known } from '../editor/references'
 import { dialog } from './dialog.svelte'
 import { knownDrawings } from './known-drawings'
 import { measureLayout, withKnownLayout } from './page-layout'
 import { messageOf } from './error'
 import { bibliographyName, suggestName } from './file-name'
+import { notice } from './notice.svelte'
 import { recent } from './recent.svelte'
 import { recovery } from './recovery'
 import { settings } from './settings.svelte'
+import { detailsOf, templates, type OwnTemplate } from './templates.svelte'
 import { openTex } from './tex'
 import { isTrusted, trust } from './trust'
 import { ui, type HomeView } from './ui.svelte'
@@ -45,7 +48,11 @@ class DocumentSession {
   opening = $state<string | null>(null)
   /** Un document a été créé ou ouvert : l'écran d'accueil peut y revenir. */
   isActive = $state(false)
-  readonly name = $derived(this.path?.split(/[\\/]/).at(-1) ?? t('Sans titre'))
+  /** Le modèle de l'utilisateur en cours de modification. */
+  readonly #template = $derived(templates.at(this.path))
+  readonly name = $derived(
+    this.#template ? t('Modèle : {name}', { name: this.#template.name }) : (this.path?.split(/[\\/]/).at(-1) ?? t('Sans titre')),
+  )
   readonly title = $derived(ui.homeOpen ? 'OTex Editor' : `${this.name}${editor.modified ? ` ${t('(modifié)')}` : ''} — OTex Editor`)
   /** Ce que contient chaque chapitre gardé dans son propre fichier, au dernier enregistrement. */
   #parts = new Map<string, string>()
@@ -66,6 +73,12 @@ class DocumentSession {
     }
   }
 
+  /** Le nom proposé pour un fichier tiré du document. */
+  fileName(extension: string): string {
+    if (this.path && !this.#template) return this.name.replace(/\.tex$/i, `.${extension}`)
+    return suggestName(this.#template?.name ?? editor.title, extension)
+  }
+
   /** Renvoie `false` si rien n'a été enregistré. */
   async #save(path: string | null): Promise<boolean> {
     const doc = editor.document
@@ -73,7 +86,7 @@ class DocumentSession {
       const tex = this.tex ?? newTexFile(doc)
       // Le nom des sources dépend de celui du fichier : il faut d'abord le choisir.
       const target =
-        path ?? (await invoke<string | null>('choose_document_path', { suggestedName: this.path ? this.name : suggestName(editor.title) }))
+        path ?? (await invoke<string | null>('choose_document_path', { suggestedName: this.fileName('tex') }))
       if (target === null) return false
       const bibliography = bibliographyName(target)
       const written = writeTex(doc, tex, bibliography)
@@ -97,7 +110,9 @@ class DocumentSession {
       // Le texte a pu changer pendant l'écriture : seul ce qui a été écrit est enregistré.
       editor.markSaved(doc)
       if (!editor.modified) void recovery.clear()
-      void recent.note(target, doc.attrs.template)
+      const template = templates.at(target)
+      if (template) await templates.update(template.id, { details: await detailsOf(doc, needsFolder || !isTrustedHere, isTrustedHere) })
+      else void recent.note(target, doc.attrs.template)
       return true
     } catch (error) {
       await dialog.notify("Le document n'a pas été enregistré", messageOf(error))
@@ -163,7 +178,7 @@ class DocumentSession {
     const doc = await withKnownLayout(read, tex)
     this.#show(doc, path, tex, await this.#prepare(doc, tex))
     void measureLayout(tex, path)
-    void recent.note(path, doc.attrs.template)
+    if (!templates.at(path)) void recent.note(path, doc.attrs.template)
   }
 
   /** Commence un document d'après un modèle, vierge par défaut. */
@@ -201,6 +216,130 @@ class DocumentSession {
           cancel: 'close',
         })
         if (answer === 'forget') await recent.forget(path)
+      }
+    })
+
+  /** Garde le document comme modèle, sans rien y changer. Renvoie `false` si le modèle n'a pas été enregistré. */
+  saveTemplate = async (name: string, kept: Kept): Promise<boolean> => {
+    let isSaved = false
+    await this.#exclusive(async () => {
+      const { document: whole } = editor
+      const current = this.tex ?? newTexFile(whole)
+      const same = templates.list.find((template) => template.name === name && template.path !== this.path)
+      if (same) {
+        const answer = await dialog.ask({
+          title: 'Remplacer ce modèle ?',
+          message: t('Un de vos modèles s\'appelle déjà « {name} ».', { name }),
+          actions: [
+            { id: 'cancel', label: 'Annuler' },
+            { id: 'replace', label: 'Remplacer' },
+          ],
+          cancel: 'cancel',
+        })
+        if (answer === 'cancel') return
+      }
+      try {
+        const doc = keepOnly(whole, kept, current)
+        const tex = current.native ? unsavedTex(doc, current) : current
+        const bibliography = bibliographyName('template.tex')
+        const { source, images, needsFolder } = writeTex(doc, tex, bibliography)
+        const { source: contents, files: parts } = splitParts(source, tex.parts)
+        const isTrustedHere = await isTrusted(this.path, tex, doc, false)
+        await invoke('save_template', {
+          id: same?.id ?? crypto.randomUUID(),
+          template: {
+            name,
+            contents,
+            parts,
+            images,
+            bibliography: tex.native && doc.attrs.sources.length ? { name: bibliography, sources: doc.attrs.sources } : null,
+            origin: needsFolder ? this.path : null,
+            // Sans fichier, les commandes d'un inconnu ne seraient plus soumises à l'accord de l'utilisateur.
+            details: await detailsOf(doc, needsFolder || !isTrustedHere, isTrustedHere),
+          },
+        })
+        await templates.load()
+        notice.show(t("Le modèle « {name} » est sur l'accueil, dans Modèles.", { name }))
+        isSaved = true
+      } catch (error) {
+        await dialog.notify("Le modèle n'a pas été enregistré", messageOf(error))
+      }
+    })
+    return isSaved
+  }
+
+  /** Ce que l'utilisateur a écrit lui-même ne doit pas lui être demandé à nouveau. */
+  async #showTemplateFile({ isTrusted }: OwnTemplate, file: OpenedFile) {
+    if (isTrusted) trust(file.path)
+    await this.#showFile(file)
+  }
+
+  /** Commence un document d'après un modèle de l'utilisateur. */
+  createFromOwn = (template: OwnTemplate) =>
+    this.#exclusive(async () => {
+      if (!(await this.#canLeave())) return
+      const { id, name } = template
+      try {
+        if (!template.needsFolder) {
+          await this.#whileOpening(name, async () => {
+            const { path, contents } = await invoke<OpenedFile>('open_template', { id })
+            const { doc, tex: read } = await openTex(path, contents)
+            const tex = unsavedTex(doc, read)
+            this.#show(doc, null, tex, await this.#prepare(doc, tex))
+          })
+          return
+        }
+        const answer = await dialog.ask({
+          title: 'Choisir où créer le document',
+          message: "Ce modèle utilise plusieurs fichiers. Ils seront copiés à côté du nouveau document : choisissez de préférence un dossier vide.",
+          actions: [
+            { id: 'cancel', label: 'Annuler' },
+            { id: 'choose', label: 'Choisir…' },
+          ],
+          cancel: 'cancel',
+        })
+        const path = answer === 'choose' && (await invoke<string | null>('choose_document_path', { suggestedName: suggestName(name) }))
+        if (!path) return
+        await this.#whileOpening(path, async () => this.#showTemplateFile(template, await invoke<OpenedFile>('copy_template', { id, path })))
+      } catch (error) {
+        await dialog.notify("Le document n'a pas été créé", messageOf(error))
+      }
+    })
+
+  /** Ouvre le modèle lui-même : l'enregistrer le met à jour. */
+  editTemplate = (template: OwnTemplate) =>
+    this.#exclusive(async () => {
+      if (!(await this.#canLeave())) return
+      try {
+        await this.#whileOpening(template.name, async () =>
+          this.#showTemplateFile(template, await invoke<OpenedFile>('open_template', { id: template.id })),
+        )
+      } catch (error) {
+        await dialog.notify("Le modèle n'a pas été ouvert", messageOf(error))
+      }
+    })
+
+  deleteTemplate = (template: OwnTemplate) =>
+    this.#exclusive(async () => {
+      const answer = await dialog.ask({
+        title: 'Supprimer ce modèle ?',
+        message: t('« {name} » sera supprimé. Les documents déjà créés avec lui ne changent pas.', { name: template.name }),
+        actions: [
+          { id: 'cancel', label: 'Annuler' },
+          { id: 'delete', label: 'Supprimer' },
+        ],
+        cancel: 'cancel',
+      })
+      if (answer === 'cancel') return
+      try {
+        await templates.remove(template.id)
+        if (this.path !== template.path) return
+        // Le modèle encore ouvert disparaît avec son fichier.
+        this.#show(createDocument('blank', language()), null)
+        this.isActive = false
+        ui.homeOpen = true
+      } catch (error) {
+        await dialog.notify("Le modèle n'a pas été supprimé", messageOf(error))
       }
     })
 
@@ -286,6 +425,7 @@ class DocumentSession {
 
   showHome = (view: HomeView = 'home') => {
     void recent.load()
+    void templates.load()
     ui.homeView = view
     ui.homeOpen = true
   }

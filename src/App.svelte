@@ -11,6 +11,7 @@
   import { recent } from './state/recent.svelte'
   import { searchPanel } from './state/search.svelte'
   import { settings } from './state/settings.svelte'
+  import { templates } from './state/templates.svelte'
   import { ui } from './state/ui.svelte'
   import { zoom } from './state/zoom.svelte'
   import BandsDialog from './ui/BandsDialog.svelte'
@@ -23,6 +24,7 @@
   import MenuBar from './ui/MenuBar.svelte'
   import { openSettings } from './ui/settings/view.svelte'
   import { isMac } from './ui/platform'
+  import Notice from './ui/Notice.svelte'
   import NewsDialog from './ui/news/NewsDialog.svelte'
   import Opening from './ui/Opening.svelte'
   import Outline from './ui/Outline.svelte'
@@ -30,6 +32,7 @@
   import PdfPreview from './ui/PdfPreview.svelte'
   import PrintDialog from './ui/PrintDialog.svelte'
   import Ribbon from './ui/ribbon/Ribbon.svelte'
+  import SaveTemplateDialog from './ui/SaveTemplateDialog.svelte'
   import SettingsDialog from './ui/settings/SettingsDialog.svelte'
   import SidePanel from './ui/SidePanel.svelte'
   import StatusBar from './ui/StatusBar.svelte'
@@ -48,7 +51,7 @@
       })
     }
     // La fenêtre reste cachée derrière l'écran d'accueil jusqu'à cet appel.
-    void Promise.all([recent.load(), session.openStartupDocument()]).then(async () => {
+    void Promise.all([recent.load(), templates.load(), session.openStartupDocument()]).then(async () => {
       if (isTauri()) {
         await invoke('finish_startup')
         await session.offerRecovery()
@@ -145,8 +148,10 @@
 <LinkDialog />
 <NewsDialog />
 <PrintDialog />
+<SaveTemplateDialog />
 <SettingsDialog />
 <TitlePageWizard />
+<Notice />
 
 <style>
   .app {

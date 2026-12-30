@@ -13,6 +13,7 @@ mod recent;
 mod recovery;
 mod spelling;
 mod startup;
+mod templates;
 mod tex_files;
 mod update;
 
@@ -75,6 +76,12 @@ pub fn run() {
             recovery::list_recoveries,
             recovery::open_recovery,
             recovery::drop_recovery,
+            templates::list_templates,
+            templates::save_template,
+            templates::open_template,
+            templates::copy_template,
+            templates::update_template,
+            templates::delete_template,
             spelling::check_words,
             spelling::suggest_words,
             spelling::list_words,

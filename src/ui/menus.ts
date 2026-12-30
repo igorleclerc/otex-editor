@@ -43,6 +43,7 @@ import { searchPanel } from '../state/search.svelte'
 import { openSettings, SECTIONS } from './settings/view.svelte'
 import { settings } from '../state/settings.svelte'
 import { spelling } from '../state/spelling.svelte'
+import { templates } from '../state/templates.svelte'
 import { titlePageWizard } from '../state/title-page.svelte'
 import { ui } from '../state/ui.svelte'
 import { zoom } from '../state/zoom.svelte'
@@ -111,6 +112,7 @@ export const menus: { label: string; items: MenuEntry[]; /** Ses commandes agiss
       'separator',
       { label: 'Enregistrer', shortcut: 'Ctrl+S', action: session.save },
       { label: 'Enregistrer sous…', shortcut: 'Ctrl+Maj+S', action: session.saveAs },
+      { label: 'Enregistrer comme modèle…', action: templates.openDialog },
       { label: 'Exporter en PDF…', action: pdf.export },
       { label: 'Imprimer…', shortcut: 'Ctrl+P', action: print.open },
       'separator',
